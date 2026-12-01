@@ -5,6 +5,7 @@ import (
 	"fmt"
 
 	"github.com/jackc/pgx/v5/pgxpool"
+	"github.com/lmullen/legal-modernism/go/sources"
 )
 
 // LinkerDBStore implements LinkerStore using PostgreSQL via pgx.
@@ -370,7 +371,8 @@ func (s *LinkerDBStore) LoadCodeReporterCitations(ctx context.Context) (map[stri
 // is only one value to take.
 func (s *LinkerDBStore) LoadEnglishReportsCitations(ctx context.Context) (map[string]ERCase, error) {
 	query := `
-	SELECT cite, min(id) AS id, count(DISTINCT id) AS cases
+	SELECT cite, min(id) AS id, count(DISTINCT id) AS cases,
+	       array_agg(DISTINCT id ORDER BY id) AS ids
 	FROM (
 		SELECT er_cite AS cite, id FROM english_reports.cases
 		UNION ALL
@@ -390,11 +392,14 @@ func (s *LinkerDBStore) LoadEnglishReportsCitations(ctx context.Context) (map[st
 	for rows.Next() {
 		var cite, id string
 		var cases int
-		if err := rows.Scan(&cite, &id, &cases); err != nil {
+		var ids []string
+		if err := rows.Scan(&cite, &id, &cases, &ids); err != nil {
 			return nil, fmt.Errorf("scanning English Reports citation: %w", err)
 		}
 		if cases > 1 {
-			m[cite] = ERCase{Ambiguous: true, Cases: cases}
+			// The cases are kept so that a printed case name can choose among
+			// them (issue #323).
+			m[cite] = ERCase{Ambiguous: true, Cases: cases, IDs: ids}
 			continue
 		}
 		m[cite] = ERCase{ID: id, Cases: 1}
@@ -448,6 +453,81 @@ func (s *LinkerDBStore) LoadERCaseYears(ctx context.Context) (map[string]int, er
 	return loadYears[string](ctx, s.DB, "English Reports case years",
 		`SELECT id, coalesce(murrell_year, er_year) FROM english_reports.cases
 		WHERE coalesce(murrell_year, er_year) IS NOT NULL`, 125_000)
+}
+
+// LoadCAPCaseNames loads cap.cases.name_abbreviation by case id: the short
+// form of the name, "Smith v. Jones", which is how a treatise or an opinion
+// prints the case it cites.
+func (s *LinkerDBStore) LoadCAPCaseNames(ctx context.Context) (map[int64]string, error) {
+	rows, err := s.DB.Query(ctx, `SELECT id, name_abbreviation FROM cap.cases WHERE name_abbreviation <> ''`)
+	if err != nil {
+		return nil, fmt.Errorf("loading CAP case names: %w", err)
+	}
+	defer rows.Close()
+
+	m := make(map[int64]string, 7_000_000)
+	for rows.Next() {
+		var id int64
+		var name string
+		if err := rows.Scan(&id, &name); err != nil {
+			return nil, fmt.Errorf("scanning CAP case name: %w", err)
+		}
+		m[id] = name
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("iterating CAP case names: %w", err)
+	}
+	return m, nil
+}
+
+// LoadERCaseNames loads er_name and murrell_title for each English Reports
+// case by id. A case with neither is left out.
+func (s *LinkerDBStore) LoadERCaseNames(ctx context.Context) (map[string]ERNames, error) {
+	rows, err := s.DB.Query(ctx, `
+		SELECT id, COALESCE(er_name, ''), COALESCE(murrell_title, '')
+		FROM english_reports.cases
+		WHERE COALESCE(er_name, '') <> '' OR COALESCE(murrell_title, '') <> ''`)
+	if err != nil {
+		return nil, fmt.Errorf("loading English Reports case names: %w", err)
+	}
+	defer rows.Close()
+
+	m := make(map[string]ERNames, 125_000)
+	for rows.Next() {
+		var id string
+		var n ERNames
+		if err := rows.Scan(&id, &n.Name, &n.Title); err != nil {
+			return nil, fmt.Errorf("scanning English Reports case name: %w", err)
+		}
+		m[id] = n
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("iterating English Reports case names: %w", err)
+	}
+	return m, nil
+}
+
+// LoadOCRCorrections loads the detectors' OCR corrections, the same rows
+// sources.PgxStore.GetOCRSubstitutions gives a detector.
+func (s *LinkerDBStore) LoadOCRCorrections(ctx context.Context) ([]*sources.OCRSubstitution, error) {
+	rows, err := s.DB.Query(ctx, `SELECT mistake, correction FROM legalhist.ocr_corrections`)
+	if err != nil {
+		return nil, fmt.Errorf("loading OCR corrections: %w", err)
+	}
+	defer rows.Close()
+
+	var subs []*sources.OCRSubstitution
+	for rows.Next() {
+		var sub sources.OCRSubstitution
+		if err := rows.Scan(&sub.Mistake, &sub.Correction); err != nil {
+			return nil, fmt.Errorf("scanning OCR correction: %w", err)
+		}
+		subs = append(subs, &sub)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("iterating OCR corrections: %w", err)
+	}
+	return subs, nil
 }
 
 // loadYears runs a query that returns (id, year) rows and collects them into a
