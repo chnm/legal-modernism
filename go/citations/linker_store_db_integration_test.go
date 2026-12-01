@@ -56,7 +56,9 @@ func newTestStore(t *testing.T) *LinkerDBStore {
 			reporter_abbr text NOT NULL,
 			page integer NOT NULL,
 			created_at timestamp without time zone NOT NULL DEFAULT now(),
-			year integer
+			year integer,
+			case_name text,
+			case_name_source text
 		)`,
 		`CREATE TABLE moml_citations.citation_links (
 			citation_id uuid PRIMARY KEY,
@@ -69,7 +71,8 @@ func newTestStore(t *testing.T) *LinkerDBStore {
 			cite_normalized text,
 			cite_linked text,
 			created_at timestamp with time zone DEFAULT now() NOT NULL,
-			stub_cite text
+			stub_cite text,
+			name_check text
 		)`,
 	}
 	for _, stmt := range setup {
@@ -113,6 +116,14 @@ func TestStreamUnprocessedCitationsIntegration(t *testing.T) {
 	require.NoError(t, err)
 	all = append(all, undated)
 
+	// One of the citations carries the case name the detector read before it
+	// (issue #387), which the stream delivers for the linker's name check
+	// (issue #323); the rest have none.
+	named := all[1]
+	_, err = s.DB.Exec(ctx,
+		`UPDATE moml_citations.citations_unlinked SET case_name = 'Smith v. Jones', case_name_source = 'direct' WHERE id = $1`, named)
+	require.NoError(t, err)
+
 	// Stream with a small batch size and collect everything delivered.
 	var got []uuid.UUID
 	var batchSizes []int
@@ -120,6 +131,13 @@ func TestStreamUnprocessedCitationsIntegration(t *testing.T) {
 		batchSizes = append(batchSizes, len(batch))
 		for _, c := range batch {
 			got = append(got, c.ID)
+			if c.ID == named {
+				assert.Equal(t, "Smith v. Jones", c.CaseName)
+				assert.Equal(t, CaseNameDirect, c.CaseNameSource)
+			} else {
+				assert.Empty(t, c.CaseName, "a citation with no printed name streams an empty one")
+				assert.Empty(t, c.CaseNameSource)
+			}
 			// The store dates each citation by its volume (moml.volumes.year)
 			// before the cascade sees it; a volume with no year leaves it nil.
 			if c.ID == undated {
@@ -226,7 +244,7 @@ func TestSaveLinkResultsIntegration(t *testing.T) {
 	results := []*LinkResult{
 		// A CAP link: cap_case_id set, the rest of the case IDs nil.
 		{CitationID: idCAP, Status: StatusLinkedCAP, MatchTier: TierCAPDirect, CAPCaseID: &capID,
-			CiteCleaned: &cleaned, CiteNormalized: &normalized, CiteLinked: &linked},
+			CiteCleaned: &cleaned, CiteNormalized: &normalized, CiteLinked: &linked, NameCheck: "full"},
 		// A code-reporter link.
 		{CitationID: idCode, Status: StatusLinkedCodeReporter, MatchTier: TierCodeDirect, CodeReporterID: &codeID,
 			CiteCleaned: &cleaned, CiteNormalized: &normalized, CiteLinked: &linked},
@@ -249,16 +267,24 @@ func TestSaveLinkResultsIntegration(t *testing.T) {
 		tier                            *string
 		capCaseID, codeReporterID       *int64
 		erCaseID, cleaned, norm, linked *string
+		nameCheck                       *string
 	}
 	read := func(id uuid.UUID) row {
 		var r row
 		err := s.DB.QueryRow(ctx,
-			`SELECT status, match_tier, cap_case_id, code_reporter_id, er_case_id, cite_cleaned, cite_normalized, cite_linked
+			`SELECT status, match_tier, cap_case_id, code_reporter_id, er_case_id, cite_cleaned, cite_normalized, cite_linked, name_check
 			 FROM moml_citations.citation_links WHERE citation_id = $1`, id).
-			Scan(&r.status, &r.tier, &r.capCaseID, &r.codeReporterID, &r.erCaseID, &r.cleaned, &r.norm, &r.linked)
+			Scan(&r.status, &r.tier, &r.capCaseID, &r.codeReporterID, &r.erCaseID, &r.cleaned, &r.norm, &r.linked, &r.nameCheck)
 		require.NoError(t, err)
 		return r
 	}
+
+	// name_check round-trips, and an empty one arrives as SQL NULL (issue #323).
+	if nc := read(idCAP).nameCheck; assert.NotNil(t, nc) {
+		assert.Equal(t, "full", *nc)
+	}
+	assert.Nil(t, read(idER).nameCheck)
+	assert.Nil(t, read(idSkipped).nameCheck)
 
 	cap := read(idCAP)
 	assert.Equal(t, StatusLinkedCAP, cap.status)
@@ -591,18 +617,20 @@ func TestLoadEnglishReportsCitationsIntegration(t *testing.T) {
 
 	// Ambiguous cites are KEPT and flagged rather than dropped, which is where
 	// this diverges from LoadCAPCitations: the linker needs the key present to
-	// report uk_page_ambiguous instead of uk_page_absent (#256).
+	// report uk_page_ambiguous instead of uk_page_absent (#256). They carry the
+	// cases that share them, in order of id, so that a printed case name can
+	// choose one (#323).
 	assert.Equal(t, map[string]ERCase{
 		// Unambiguous under both the reprint cite and the nominate cite.
 		"24 E.R. 1053": {ID: "c1", Cases: 1},
 		"3 P Wms 258":  {ID: "c1", Cases: 1},
 		// One reprint page carrying two decisions: no case, flagged.
-		"84 E.R. 256": {Ambiguous: true, Cases: 2},
+		"84 E.R. 256": {Ambiguous: true, Cases: 2, IDs: []string{"c2", "c3"}},
 		// ...whose nominate cites are themselves distinct and still resolve.
 		"2 Keb 408": {ID: "c2", Cases: 1},
 		"2 Keb 409": {ID: "c3", Cases: 1},
 		// A nominate cite shared by three cases, each with its own reprint page.
-		"3 Sim 273":    {Ambiguous: true, Cases: 3},
+		"3 Sim 273":    {Ambiguous: true, Cases: 3, IDs: []string{"c4", "c5", "c6"}},
 		"57 E.R. 1001": {ID: "c4", Cases: 1},
 		"57 E.R. 1002": {ID: "c5", Cases: 1},
 		"57 E.R. 1003": {ID: "c6", Cases: 1},
@@ -727,4 +755,45 @@ func TestSaveLinkResultsStubIntegration(t *testing.T) {
 	assert.Equal(t, TierUKReporterAbsent, tier)
 	assert.Nil(t, stubCite)
 	assert.Nil(t, linked)
+}
+
+// TestLoadCaseNamesIntegration covers the two loaders of the names the linker
+// compares with the case name printed before a citation (issue #323).
+func TestLoadCaseNamesIntegration(t *testing.T) {
+	s := newTestStore(t)
+	ctx := context.Background()
+
+	setup := []string{
+		`DROP SCHEMA IF EXISTS cap CASCADE`,
+		`CREATE SCHEMA cap`,
+		`CREATE TABLE cap.cases (id bigint PRIMARY KEY, name_abbreviation text NOT NULL)`,
+		`INSERT INTO cap.cases VALUES (1, 'Smith v. Jones'), (2, 'In re Kahley'), (3, '')`,
+		`DROP SCHEMA IF EXISTS english_reports CASCADE`,
+		`CREATE SCHEMA english_reports`,
+		`CREATE TABLE english_reports.cases (id text PRIMARY KEY, er_name text, murrell_title text)`,
+		`INSERT INTO english_reports.cases VALUES
+			('c1', 'Wetherell against Clerkson', 'Wetherell v Clerkson'),
+			('c2', 'Medina vers Stoughton', NULL),
+			('c3', NULL, 'Bailey v Harris'),
+			('c4', NULL, NULL),
+			('c5', '', '')`,
+	}
+	for _, stmt := range setup {
+		_, err := s.DB.Exec(ctx, stmt)
+		require.NoError(t, err, "setup: %s", stmt)
+	}
+
+	capNames, err := s.LoadCAPCaseNames(ctx)
+	require.NoError(t, err)
+	// A case with an empty name is left out: there is nothing to compare.
+	assert.Equal(t, map[int64]string{1: "Smith v. Jones", 2: "In re Kahley"}, capNames)
+
+	erNames, err := s.LoadERCaseNames(ctx)
+	require.NoError(t, err)
+	// Either name may be missing; a case with neither is left out.
+	assert.Equal(t, map[string]ERNames{
+		"c1": {Name: "Wetherell against Clerkson", Title: "Wetherell v Clerkson"},
+		"c2": {Name: "Medina vers Stoughton"},
+		"c3": {Title: "Bailey v Harris"},
+	}, erNames)
 }

@@ -49,6 +49,12 @@ type Tables struct {
 	// treatise volume or an opinion's case (issue #319). Its zero value holds
 	// no years and refuses nothing.
 	years Years
+
+	// names holds the recorded names of the cases and each source's cases by
+	// volume, for comparing with the case name printed before a citation
+	// (issue #323). Nil until SetNames is called, and then nothing is
+	// compared.
+	names *nameIndex
 }
 
 // NewTables assembles the linking tables from the loaded lookups, building the

@@ -42,6 +42,8 @@ func newTestOpinionCorpusStore(t *testing.T) *CorpusStore {
 			reporter_abbr text NOT NULL,
 			page integer NOT NULL,
 			year integer,
+			case_name text,
+			case_name_source text,
 			created_at timestamp without time zone NOT NULL DEFAULT now()
 		)`,
 		`CREATE TABLE opinion_citations.citation_links (
@@ -55,12 +57,19 @@ func newTestOpinionCorpusStore(t *testing.T) *CorpusStore {
 			cite_cleaned text,
 			cite_normalized text,
 			cite_linked text,
+			name_check text,
 			created_at timestamp with time zone DEFAULT now() NOT NULL
 		)`,
 		`DROP SCHEMA IF EXISTS cap CASCADE`,
 		`CREATE SCHEMA cap`,
-		`CREATE TABLE cap.cases (id bigint PRIMARY KEY, decision_year integer)`,
-		`INSERT INTO cap.cases VALUES (3, 1899), (4, NULL)`,
+		`CREATE TABLE cap.cases (id bigint PRIMARY KEY, decision_year integer, jurisdiction bigint)`,
+		`INSERT INTO cap.cases VALUES (3, 1899, 34), (4, NULL, NULL)`,
+		// The stream reads the citing case's state through this table (issue
+		// #401), and Prepare checks that it exists.
+		`CREATE SCHEMA IF NOT EXISTS legalhist`,
+		`DROP TABLE IF EXISTS legalhist.cap_jurisdiction_codes`,
+		`CREATE TABLE legalhist.cap_jurisdiction_codes (cap_jurisdiction bigint PRIMARY KEY, jurisdiction text NOT NULL)`,
+		`INSERT INTO legalhist.cap_jurisdiction_codes VALUES (34, 'us:ny')`,
 	}
 	for _, stmt := range setup {
 		_, err := pool.Exec(ctx, stmt)
@@ -92,6 +101,11 @@ func TestStreamUnprocessedOpinionCitationsIntegration(t *testing.T) {
 	seedOpinionUnlinked(t, s, done, 3, 31)    // already linked
 	_, err := s.DB.Exec(ctx, `INSERT INTO opinion_citations.citation_links (citation_id, status) VALUES ($1, 'no_match')`, done)
 	require.NoError(t, err)
+	// One citation carries the case name the detector read before it (issue
+	// #387), which the stream delivers for the name check (issue #323).
+	_, err = s.DB.Exec(ctx,
+		`UPDATE opinion_citations.citations_unlinked SET case_name = 'Smith v. Jones', case_name_source = 'parallel' WHERE id = $1`, dated)
+	require.NoError(t, err)
 
 	got := map[uuid.UUID]UnlinkedCitation{}
 	var batchSizes []int
@@ -118,6 +132,13 @@ func TestStreamUnprocessedOpinionCitationsIntegration(t *testing.T) {
 		assert.Equal(t, 5, *got[dated].Volume)
 	}
 	assert.Equal(t, 10, got[dated].Page)
+
+	// The citing case's state and the printed case name arrive with it.
+	assert.Equal(t, "us:ny", got[dated].SourceJurisdiction)
+	assert.Empty(t, got[undated].SourceJurisdiction)
+	assert.Equal(t, "Smith v. Jones", got[dated].CaseName)
+	assert.Equal(t, CaseNameParallel, got[dated].CaseNameSource)
+	assert.Empty(t, got[undated].CaseName)
 }
 
 // TestSaveOpinionLinkResultsIntegration: the ten columns land in
