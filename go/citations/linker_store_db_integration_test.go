@@ -797,3 +797,32 @@ func TestLoadCaseNamesIntegration(t *testing.T) {
 		"c3": {Title: "Bailey v Harris"},
 	}, erNames)
 }
+
+func TestLoadReporterTitlesIntegration(t *testing.T) {
+	s := newTestStore(t)
+	ctx := context.Background()
+
+	setup := []string{
+		`DROP SCHEMA IF EXISTS legalhist CASCADE`,
+		`CREATE SCHEMA legalhist`,
+		`CREATE TABLE legalhist.reporters (reporter_standard text PRIMARY KEY, reporter_title text, type text)`,
+		`INSERT INTO legalhist.reporters VALUES
+			('Car & P', 'Carrington & Payne''s Nisi Prius Reports', 'nominate'),
+			('Kan.', 'Kansas Reports', NULL),
+			('Untitled', NULL, 'nominate'),
+			('Stat. Vict.', 'Regnal-year statute citations, reign of Victoria', 'statute')`,
+	}
+	for _, stmt := range setup {
+		_, err := s.DB.Exec(ctx, stmt)
+		require.NoError(t, err, "setup: %s", stmt)
+	}
+
+	titles, err := s.LoadReporterTitles(ctx)
+	require.NoError(t, err)
+	// A reporter with no title has nothing to abbreviate, and a statute row
+	// is not a reporter of cases.
+	assert.Equal(t, map[string]string{
+		"Car & P": "Carrington & Payne's Nisi Prius Reports",
+		"Kan.":    "Kansas Reports",
+	}, titles)
+}
