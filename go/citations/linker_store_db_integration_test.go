@@ -45,8 +45,14 @@ func newTestStore(t *testing.T) *LinkerDBStore {
 		// The corpus store dates each citation by its volume before it streams.
 		`DROP SCHEMA IF EXISTS moml CASCADE`,
 		`CREATE SCHEMA moml`,
-		`CREATE TABLE moml.volumes (psmid text PRIMARY KEY, year integer)`,
-		`INSERT INTO moml.volumes VALUES ('treatise', 1850), ('undated', NULL)`,
+		`CREATE TABLE moml.volumes (psmid text PRIMARY KEY, year integer, bibliographicid text)`,
+		`INSERT INTO moml.volumes VALUES ('treatise', 1850, 'b-us'), ('undated', NULL, 'b-none'), ('british', 1860, 'b-uk-copy')`,
+		// The corpus store marks the citations of British treatises (issue
+		// #461): a copy is British when the edition it is a copy of is.
+		`CREATE TABLE moml.editions (bibliographicid text PRIMARY KEY, copy_of text)`,
+		`INSERT INTO moml.editions VALUES ('b-us', NULL), ('b-none', NULL), ('b-uk', NULL), ('b-uk-copy', 'b-uk')`,
+		`CREATE TABLE moml.treatises (bibliographicid text PRIMARY KEY, jurisdiction text)`,
+		`INSERT INTO moml.treatises VALUES ('b-us', 'US'), ('b-uk', 'UK')`,
 		`CREATE TABLE moml_citations.citations_unlinked (
 			id uuid PRIMARY KEY,
 			moml_treatise text NOT NULL,
@@ -116,6 +122,16 @@ func TestStreamUnprocessedCitationsIntegration(t *testing.T) {
 	require.NoError(t, err)
 	all = append(all, undated)
 
+	// And one from a British treatise, which the store marks "uk"; the
+	// others, from an American treatise and from a volume that is not a
+	// treatise, carry no jurisdiction (issue #461).
+	british := uuid.New()
+	_, err = s.DB.Exec(ctx,
+		`INSERT INTO moml_citations.citations_unlinked (id, moml_treatise, moml_page, raw, volume, reporter_abbr, page)
+		 VALUES ($1, 'british', 'p1', 'raw cite', 1, 'U.S.', 10)`, british)
+	require.NoError(t, err)
+	all = append(all, british)
+
 	// One of the citations carries the case name the detector read before it
 	// (issue #387), which the stream delivers for the linker's name check
 	// (issue #323); the rest have none.
@@ -140,31 +156,38 @@ func TestStreamUnprocessedCitationsIntegration(t *testing.T) {
 			}
 			// The store dates each citation by its volume (moml.volumes.year)
 			// before the cascade sees it; a volume with no year leaves it nil.
-			if c.ID == undated {
+			switch {
+			case c.ID == undated:
 				assert.Nil(t, c.SourceYear, "a volume with no year gives no SourceYear")
-			} else if assert.NotNil(t, c.SourceYear, "SourceYear from moml.volumes") {
-				assert.Equal(t, 1850, *c.SourceYear)
+				assert.Empty(t, c.SourceJurisdiction)
+			case c.ID == british:
+				assert.Equal(t, "uk", c.SourceJurisdiction, "a British treatise's citations are marked")
+			default:
+				if assert.NotNil(t, c.SourceYear, "SourceYear from moml.volumes") {
+					assert.Equal(t, 1850, *c.SourceYear)
+				}
+				assert.Empty(t, c.SourceJurisdiction, "an American treatise's citations carry no jurisdiction")
 			}
 		}
 		return nil
 	})
 	require.NoError(t, err)
 
-	// Should deliver exactly the 8 unprocessed citations, none of the processed.
-	want := make([]uuid.UUID, 0, 8)
+	// Should deliver exactly the 9 unprocessed citations, none of the processed.
+	want := make([]uuid.UUID, 0, 9)
 	for _, id := range all {
 		if !processed[id] {
 			want = append(want, id)
 		}
 	}
-	assert.Len(t, got, 8)
+	assert.Len(t, got, 9)
 	for _, id := range got {
 		assert.False(t, processed[id], "streamed an already-processed citation %s", id)
 	}
 	assert.ElementsMatch(t, want, got)
 
-	// Batching: 8 rows at batch size 3 => batches of 3, 3, 2.
-	assert.Equal(t, []int{3, 3, 2}, batchSizes)
+	// Batching: 9 rows at batch size 3 => batches of 3, 3, 3.
+	assert.Equal(t, []int{3, 3, 3}, batchSizes)
 }
 
 // errStopStream aborts a stream from inside the callback, standing in for a
@@ -422,7 +445,8 @@ func TestGetReporterWhitelistFallbackIntegration(t *testing.T) {
 		`CREATE SCHEMA legalhist`,
 		`CREATE TABLE legalhist.reporters (
 			reporter_standard text PRIMARY KEY, jurisdiction text, single_vol boolean,
-			type text, reporter_cap text, cited_by_year_from integer, paged_volumes integer
+			type text, reporter_cap text, cited_by_year_from integer, paged_volumes integer,
+			year_start integer
 		)`,
 		`CREATE TABLE legalhist.reporters_diffvols (reporter_standard text NOT NULL, vol integer, cap_vol integer, cap_reporter text)`,
 		`CREATE TABLE legalhist.whitelist (
@@ -437,6 +461,8 @@ func TestGetReporterWhitelistFallbackIntegration(t *testing.T) {
 			('N.J.L.', 'us:nj', NULL), ('N.J. Eq.', 'us:nj', NULL)`,
 		`INSERT INTO legalhist.reporters (reporter_standard, jurisdiction, single_vol, paged_volumes) VALUES
 			('Dick', 'uk:ch', true, 2)`,
+		`UPDATE legalhist.reporters SET year_start = 1844 WHERE reporter_standard = 'Den'`,
+		`UPDATE legalhist.reporters SET year_start = 1845 WHERE reporter_standard = 'Denio'`,
 		`INSERT INTO legalhist.reporters_diffvols VALUES ('How.', 1, 42, 'U.S.')`,
 		`INSERT INTO legalhist.whitelist (reporter_found, reporter_standard, junk, fallback_standard) VALUES
 			('Den.', 'Den', false, 'Denio'),
@@ -479,6 +505,12 @@ func TestGetReporterWhitelistFallbackIntegration(t *testing.T) {
 	assert.Equal(t, 2, dick.PagedVolumes)
 	assert.Equal(t, 0, dick.Fallback.PagedVolumes, "the fallback's paged_volumes are its own")
 	assert.Equal(t, 0, den.PagedVolumes, "a NULL paged_volumes loads as 0")
+
+	// The first year of each reading's reporter (issue #461); a NULL loads
+	// as 0, which is no year.
+	assert.Equal(t, 1844, den.YearStart)
+	assert.Equal(t, 1845, den.Fallback.YearStart, "the fallback's year is its own")
+	assert.Equal(t, 0, howard.YearStart)
 }
 
 func TestLoadCAPCitationsIntegration(t *testing.T) {

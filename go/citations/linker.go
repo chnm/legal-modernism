@@ -37,6 +37,11 @@ type WhitelistEntry struct {
 	// too; a volume past the run is a real volume number and is not (issue
 	// #331).
 	PagedVolumes int
+	// YearStart is the first year of the reporter
+	// (legalhist.reporters.year_start), or 0 when the table gives none. A
+	// document published before it cannot cite the reporter, which decides
+	// between a spelling's two readings (issue #461).
+	YearStart int
 	// Jurisdiction is the reporter's legalhist.reporters.jurisdiction
 	// ("us:sc", "uk:kb"), or "" when it has none. The linker compares it with
 	// a citation's SourceJurisdiction to choose which of a spelling's two
@@ -136,12 +141,13 @@ type UnlinkedCitation struct {
 	// cascade knowing the corpus.
 	SourceYear *int
 	// SourceJurisdiction is the jurisdiction of the document the citation
-	// appears in, in legalhist.reporters.jurisdiction's codes ("us:ny"): the
-	// citing case's state for a CAP opinion, through
-	// legalhist.cap_jurisdiction_codes, and "" for a treatise page or a case
-	// with no code. A spelling whose fallback reporter is of this
-	// jurisdiction, and whose own reporter is not, is read as the fallback
-	// first (issue #401).
+	// appears in, in legalhist.reporters.jurisdiction's codes: the citing
+	// case's state for a CAP opinion ("us:ny"), through
+	// legalhist.cap_jurisdiction_codes; "uk" for a page of a British treatise
+	// (moml.treatises.jurisdiction, issue #461); and "" for a case with no
+	// code, an American treatise, or a volume that is not a treatise. A spelling
+	// whose fallback reporter is of this jurisdiction, and whose own reporter
+	// is not, is read as the fallback first (issue #401).
 	SourceJurisdiction string
 	// CaseName is the case name the detector read before the citation
 	// (citations_unlinked.case_name, issue #387), or "" when it found none.
