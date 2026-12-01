@@ -6,8 +6,9 @@
 #
 #   >Std        the reporter, or the Stat. row, with that reporter_standard
 #   =Spelling   whatever the whitelist makes of that listed spelling
-#   junk:kind   not a report of cases: treatise, statute, periodical,
-#               crossref, date or noise
+#   junk:kind   not a report of cases: treatise, periodical, crossref, date
+#               or noise (whitelist.junk_kind). A statute is not junk: it is
+#               >Stat. at L., >Stat. U.S., >Stat. Acts or a monarch's row
 #   new:Name    a report legalhist.reporters has no row for, under the name a
 #               row might take; nothing is seeded until there is one
 #   leave       not to be seeded whatever the probe finds, because how to read
@@ -250,7 +251,7 @@ ict. c.	>Stat. Vict.
 IIen.	>Stat. Hen.
 Hlen.	>Stat. Hen.
 Eli. c.	>Stat. Eliz.
-# --- not reports: treatises, statutes, periodicals, cross-references, noise
+# --- not reports (treatises, periodicals, cross-references, noise), and statutes not cited by regnal year
 Parsons N. & B.	junk:treatise
 Reeves	junk:treatise
 Hats.	junk:treatise
@@ -291,14 +292,14 @@ Blackstone	junk:treatise
 Am. & Eng. Enc. Law	junk:treatise
 Prest. Abstr.	junk:treatise
 Am. Jur.	junk:periodical
-Cong.	junk:statute
-Sm. Laws	junk:statute
-S. Laws	junk:statute
-(& Rev. St.), Art.	junk:statute
-R. St.	junk:statute
-of the act of March	junk:statute
-Bankruptcy Act	junk:statute
-The Act of	junk:statute
+Cong.	>Stat. U.S.
+Sm. Laws	>Stat. U.S.
+S. Laws	>Stat. U.S.
+(& Rev. St.), Art.	>Stat. U.S.
+R. St.	>Stat. U.S.
+of the act of March	>Stat. U.S.
+Bankruptcy Act	>Stat. Acts
+The Act of	>Stat. U.S.
 Ditto	junk:crossref
 SEc.	junk:crossref
 b, pl.	junk:crossref
@@ -355,12 +356,12 @@ Hawk. ch.	junk:treatise
 Greenl. Cruise	junk:treatise
 Viner	junk:treatise
 Law Chron.	junk:periodical
-Statute	junk:statute
-Equity Rule	junk:statute
-of the act of June	junk:statute
-Mar. st.	junk:statute
-Cong. pp.	junk:statute
-Cons. Ord., r.	junk:statute
+Statute	junk:noise
+Equity Rule	>Stat. U.S.
+of the act of June	>Stat. U.S.
+Mar. st.	>Stat. Ph. & M.
+Cong. pp.	>Stat. U.S.
+Cons. Ord., r.	>Stat. Acts
 Revg.	junk:crossref
 a, pl.	junk:crossref
 b. bis.	junk:crossref

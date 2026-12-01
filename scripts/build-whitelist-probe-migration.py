@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build the whitelist seed migration from the spelling probe's evidence.
+r"""Build the whitelist seed migration from the spelling probe's evidence.
 
 TestWhitelistProbe (go/linker/whitelist_probe_test.go) takes every reporter
 spelling the linker skips, links a sample of its citations as each reporter
@@ -19,25 +19,34 @@ A spelling becomes one of four things (issue #407):
   reporter  The probe's best reading, where the evidence carries it (sections
             PROPOSED, PROPOSED_UNNAMED and STUBONLY of the probe), or a
             reading given by hand.
-  statute   A regnal-year statute ("Geo. III. c.", "H. VIll. c."), sent to
-            the Stat. row of its monarch, as migration 20260905120000 did.
-  junk      Something that is not a report of cases: a treatise, a statute
-            cited some other way, a periodical, a cross-reference, a date,
-            prose, or a fragment too short to be read.
+  statute   A regnal-year statute ("Geo. III. c.", "H. VIll. c.") goes to the
+            Stat. row of its monarch, as migration 20260905120000 did. A
+            statute cited any other way goes to one of three rows by the form
+            of the citation (issue #503): Stat. at L., Stat. U.S., Stat. Acts.
+  junk      Something that is not a report of cases, with what it is in
+            whitelist.junk_kind (issue #503): a treatise, a periodical, a
+            cross-reference, a date, noise, or a fragment too short to read.
   nothing   Everything else stays as it is, to be read another day, and so
             does a spelling the hand file says to leave.
 
 A spelling the whitelist already calls junk is changed only where the probe
-or a hand reading shows it is a reporter or a regnal statute.
+or a hand reading shows it is a reporter, or its form that it is a statute.
+Otherwise it stays junk and is given its kind where the rules can tell.
 
-Usage: build-whitelist-probe-migration.py PROBE.tsv HAND.tsv OUT.sql CANDIDATES.tsv
+JUNK.tsv lists the whitelist's junk rows, each with the number of citations
+skipped for it, so that the ones the probe did not sample (those with under
+20 citations) are sorted too:
+
+  \copy (SELECT w.reporter_found, count(cl.citation_id) FROM legalhist.whitelist w LEFT JOIN moml_citations.citations_unlinked cu ON cu.reporter_abbr = w.reporter_found LEFT JOIN moml_citations.citation_links cl ON cl.citation_id = cu.id AND cl.status = 'skipped_junk' WHERE w.junk GROUP BY 1) TO 'whitelist-junk.tsv'
+
+Usage: build-whitelist-probe-migration.py PROBE.tsv HAND.tsv JUNK.tsv OUT.sql CANDIDATES.tsv
 """
 import ast
 import math
 import re
 import sys
 
-PROBE, HAND, OUT_SQL, OUT_TSV = sys.argv[1:5]
+PROBE, HAND, JUNK, OUT_SQL, OUT_TSV = sys.argv[1:6]
 
 # --- regnal-year statutes ----------------------------------------------------
 
@@ -87,6 +96,8 @@ RE_STATUTE = re.compile(
     r"""(?x)
     ^of\ (?:the\ |an\ |that\ |this\ |said\ )?(?:[A-Z][\w'.,&-]*\ ){0,7}(?:Acts?|Code|Statutes?|Laws|Ordinance|Constitution|Charter|Regulations?|Rules|Bill|Order|Treaty)\b
     | ^of\ (?:the\ )?(?:Act|Laws|Statutes|Code|Revised|General|Public|Compiled|Consolidated|Political|Civil|Penal|Criminal|Practice)\b
+    | ^(?:of\ )?(?:the\ |an\ |that\ |this\ |said\ )?(?:acts?|laws|statutes?|code|constitution)\ of\b
+    | ^\(?(?:R|G|P)\.\ ?S\.?,?$
     | \b(?:Stat(?:s|utes)?\.?\ at\ (?:L|Large))
     | ^(?:U\.?\ ?S\.?\ )?(?:Rev(?:ised)?\.?\ ?|Gen(?:eral)?\.?\ ?|Comp(?:iled)?\.?\ ?|Pub(?:lic)?\.?\ ?|Cons(?:ol)?\.?\ ?|Ann(?:otated)?\.?\ ?|Sess(?:ion)?\.?\ ?|Priv(?:ate)?\.?\ ?|Local\ ?)+(?:St(?:at)?s?|Statutes|Laws?|L|Code|Acts?|S)\b
     | ^(?:(?:[A-Z][a-z]*\.?\ ){0,3})(?:Rev(?:ised)?\.\ ?St(?:at)?s?|Gen(?:eral)?\.\ ?St(?:at)?s?|Comp(?:iled)?\.\ ?(?:St(?:at)?s?|Laws)|Sess(?:ion)?\.\ ?(?:Laws|Acts)|Pub(?:lic)?\.\ ?(?:Laws|Acts|St(?:at)?s?)|Code\ (?:Civ|Proc|Pr|Crim|Pub|Gen)|(?:Civ|Pol|Pen|Prob)\.\ ?Code|Laws\ (?:of\ )?\d*)
@@ -94,6 +105,27 @@ RE_STATUTE = re.compile(
     | \b(?:Laws|Acts|Sess\.\ Laws|Pub\.\ Acts|Code|Stats?\.?|Statutes|R\.\ S|Rev\.\ St(?:at)?s?|Gen\.\ St(?:at)?s?|Comp\.\ St(?:at)?s?|Const|Burns|Hurd|Starr\ &\ C|Mansf|Sand\.\ &\ H|Kirby|Ballinger|Pierce|Rem\.\ &\ Bal|Throop|Bliss|Wag|Batts|Sayles|Shannon|Mill\.\ &\ V|How\.\ Ann|Purd|Brightly|Bright)[.,]?\ ?(?:Dig|St|Ann|Code|Laws)?[.,]?\ ?(?:c|ch|chap|s|sec|sect|ss|art|tit|p|pp|§)[.,]?$
     """
 )
+
+# Which row a statute not cited by regnal year belongs to. The Statutes at
+# Large are cited by volume and page, and "12 Stat. 657" means nothing else.
+RE_AT_LARGE = re.compile(r"\bStat(?:s|utes)?\.?,? at (?:L|Large)\b|\bSt\.? at (?:L|Large)\b|\bStat\.? Larg|^(?:U\.? ?S\.? )?Stat(?:s|utes)?\.?,?$")
+# A revision, a code, a constitution, session laws, or an act cited by its
+# date is American usage; a short title ("the Companies Act, 1862") British.
+RE_AMERICAN = re.compile(
+    r"\b(?:Rev|Revised|Gen|General|Comp|Compiled|Pub|Public|Sess|Session|Consol|Priv|Local|Annotated)\b"
+    r"|\b(?:Laws?|Code|Const|Constitution|R\. ?S|R\. ?St|G\. ?S|P\. ?S|Stat\. L|Purd|Burns|Hurd|Starr|Mansf|Kirby|Ballinger|Pierce|Throop|Bliss|Wag|Batts|Sayles|Shannon|Brightly|Bright|Congress|Cong)\b"
+    r"|\b[Aa]cts? of (?:the )?(?:(?:%s)[a-z]*|Congress|Assembly)\b|\bacts? of\b|\blaws of\b|^The [Aa]ct of$"
+    r"|\bRevenue Act of\b|\bPractice Act\b|\bN\. ?Y\b|\bNew York\b|\bEquity Rule" % "Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec"
+)
+
+
+def statute_row(t):
+    if RE_AT_LARGE.search(t):
+        return "Stat. at L."
+    if RE_AMERICAN.search(t):
+        return "Stat. U.S."
+    return "Stat. Acts"
+
 
 # --- treatises, abridgments, digests, encyclopedias --------------------------
 
@@ -158,9 +190,15 @@ RE_CROSSREF = re.compile(
     r"""(?x)
     ^(?:and\ |see\ |See\ |cf\.?\ |Cf\.?\ |\()?(?:ante|Ante|supra|Supra|infra|Infra|post|Post|ibid|Ibid|vide|Vide|ubi\ sup(?:ra)?|et\ seq|seq|passim)[.,]?(?:\ (?:p|pp|pl|s|ss|sec|sect|n|note|vol|c|ch|chap|§|at|page|pages)[.,]?)*\)?$
     | ^(?:and\ |to\ |at\ |on\ |in\ |from\ |see\ |See\ |also\ |\()?(?:p|pp|pag|page|pages|pl|plac|placit(?:um)?|s|ss|sec|secs|sect|sects|section|sections|Sec|SEC|Sect|SECT|Section|SECTION|§|§§|n|nn|note|notes|Note|NOTE|No|Nos|NO|no|nos|num|vol|vols|Vol|VOL|c|ch|cap|chap|chapter|Chap|CHAP|Chapter|CHAPTER|art|arts|Art|ART|article|Article|ARTICLE|tit|Tit|title|Title|TITLE|lib|Lib|book|Book|BOOK|bk|Bk|pt|Pt|part|Part|PART|par|pars|para|paragraph|cl|clause|Clause|rule|rules|Rule|RULE|Rules|order|Order|ORDER|Ord|form|Form|FORM|Forms|Sched(?:ule)?|sched(?:ule)?|App(?:endix)?|app(?:endix)?|line|lines|col|cols|fol|fo|ed|edit|edition|Ed|Edit|subd|subdiv|subs|subsec|subsect|sub-s|sub-sec|sub-sect|Lect|Lecture|LECTURE|Case|Cases|case|cases|CASE|Count|count|Item|item|Class|class|Table|table|Fig|fig|Plate|plate|Exhibit|Question|Answer)[.,:]?(?:\ (?:of|to|and|&|at|in|p|pp|s|ss|sec|sect|n|note|c|ch|chap|No|Nos|vol|cl|art|tit|r|Ord|Order|Rule)[.,]?)*\)?$
-    | ^(?:and|or|to|at|in|on|of|by|for|from|with|the|see|See|also|per|than|as|is|was|are|were|be|been|not|no|a|an|if|it|its|his|her|their|this|that|these|those|which|who|whom|but|nor|so|then|when|where|upon|under|after|before|between|within|about|above|below|over|into|until|till|since|during|against|among|only|some|any|each|every|all|both|such|other|more|less|least|most|much|many|few|one|two|three|four|five|six|seven|eight|nine|ten|twenty|thirty|forty|fifty|hundred|thousand|first|second|third|next|last|same|said|aforesaid|and\ \w+|or\ \w+|to\ \w+|of\ \w+|in\ \w+|at\ \w+)\.?$
     """
 )
+
+# The same citation again: "Ib.", "Id.", and what the OCR makes of them.
+RE_IDEM = re.compile(r"^\(?(?:[IiLl1]b(?:id)?|[IiLl1]d(?:em)?)[.,]?(?:\ (?:p|pp|s|ss|sec|sect|n|note|c|ch|at)[.,]?)*\)?$")
+# Words of the sentence that fell between two numbers.
+RE_STOPWORDS = re.compile(r"""(?x)
+    ^(?:and|or|to|at|in|on|of|by|for|from|with|the|see|See|also|per|than|as|is|was|are|were|be|been|not|no|a|an|if|it|its|his|her|their|this|that|these|those|which|who|whom|but|nor|so|then|when|where|upon|under|after|before|between|within|about|above|below|over|into|until|till|since|during|against|among|only|some|any|each|every|all|both|such|other|more|less|least|most|much|many|few|one|two|three|four|five|six|seven|eight|nine|ten|twenty|thirty|forty|fifty|hundred|thousand|first|second|third|next|last|same|said|aforesaid|and\ \w+|or\ \w+|to\ \w+|of\ \w+|in\ \w+|at\ \w+)\.?$
+    """)
 
 RE_MONEY = re.compile(
     r"""(?x)
@@ -186,14 +224,17 @@ def prose(s):
     return len(words) >= 2 and sum(len(w) for w in words) >= 6
 
 
+JUNK_KINDS = ("treatise", "periodical", "crossref", "date", "noise", "fragment")
+
+
 def classify(s):
     """What a spelling is, if it is not a reporter: (kind, statute row)."""
     t = s.strip()
     fam = regnal(t)
     if fam:
         return ("regnal", fam)
-    if RE_STATUTE.search(t):
-        return ("statute", "")
+    if RE_STATUTE.search(t) or RE_AT_LARGE.search(t):
+        return ("statute", statute_row(t))
     # A law review or magazine, but not one of those that also reported cases
     # and have a row in legalhist.reporters (the American Law Register, the
     # Albany Law Journal, the Solicitors' Journal): those are for the probe.
@@ -203,9 +244,9 @@ def classify(s):
         return ("treatise", "")
     if RE_DATE.match(t) or RE_DATE2.match(t):
         return ("date", "")
-    if RE_CROSSREF.match(t):
+    if RE_IDEM.match(t) or RE_CROSSREF.match(t):
         return ("crossref", "")
-    if RE_MONEY.match(t) or prose(t):
+    if RE_STOPWORDS.match(t) or RE_MONEY.match(t) or prose(t):
         return ("noise", "")
     # One letter or none, with whatever punctuation the OCR left round it.
     # A lone capital is left alone: "D.", "M." and "R." are how the Session
@@ -283,13 +324,23 @@ def evidence(r):
 
 # --- decisions ------------------------------------------------------------------
 
-STATUTE_ROWS = {"Stat. Anne", "Stat. Car.", "Stat. Edw.", "Stat. Eliz.", "Stat. Geo.", "Stat. Hen.", "Stat. Jac.",
-                "Stat. Ph. & M.", "Stat. Ric.", "Stat. Vict.", "Stat. Will.", "Stat. W. & M."}
+REGNAL_ROWS = {"Stat. Anne", "Stat. Car.", "Stat. Edw.", "Stat. Eliz.", "Stat. Geo.", "Stat. Hen.", "Stat. Jac.",
+               "Stat. Ph. & M.", "Stat. Ric.", "Stat. Vict.", "Stat. Will.", "Stat. W. & M."}
+STATUTE_ROWS = REGNAL_ROWS | {"Stat. at L.", "Stat. U.S.", "Stat. Acts"}
 
-decided = []   # (row, decision, target, why)
+# (row, decision, target, why). The decisions: "reporter" and "statute" give
+# the spelling a reading; "junk" adds it as junk of a kind; "kind" says what
+# kind a spelling the whitelist already calls junk is.
+decided = []
 pending = []   # (row, proposed reporter)
 doubted = []   # hand readings the evidence is against
 left = []      # undecided rows
+
+
+def not_a_report(r, kind, target, why):
+    """Record that a spelling is junk of a kind, new or already junk."""
+    decided.append((r, "kind" if r["status"] == "junk" else "junk", target, why))
+
 
 for r in rows:
     sp, junk_now = r["found"], r["status"] == "junk"
@@ -302,13 +353,15 @@ for r in rows:
             pending.append((r, h[4:]))
             continue
         if h.startswith("junk:"):
-            if not junk_now:
-                decided.append((r, "junk", h[5:], "by hand"))
+            if h[5:] not in JUNK_KINDS:
+                sys.exit("hand reading for %r: no such kind of junk as %r" % (sp, h[5:]))
+            not_a_report(r, "junk", h[5:], "by hand")
             continue
-        # A statute row links nothing, so there is nothing to probe: what
-        # can be checked is that the "page" is a regnal ordinal ("4 Will. 4").
+        # A statute row links nothing, so there is nothing to probe. For a
+        # regnal year what can be checked is that the "page" is a regnal
+        # ordinal ("4 Will. 4").
         if h[0] == ">" and h[1:] in STATUTE_ROWS:
-            if r["small_page"] * 10 < r["sampled"] * 7 and not re.search(r"\b(?:c|cap|ch|st|e|o)[.,]?$", sp):
+            if h[1:] in REGNAL_ROWS and r["small_page"] * 10 < r["sampled"] * 7 and not re.search(r"\b(?:c|cap|ch|st|e|o)[.,]?$", sp):
                 r["std"] = h[1:]
                 doubted.append((r, "under 70%% of its cites have a regnal ordinal for a page (%d of %d)" % (r["small_page"], r["sampled"])))
                 continue
@@ -318,14 +371,13 @@ for r in rows:
         # it first, so r["std"] is the reporter and the tallies are its own.
         if r["near"] != "hand" or not r["std"]:
             sys.exit("hand reading for %r was not probed: is it in the hand file the probe read?" % sp)
-        kind = "reporter"
-        if kind == "reporter" and (r["differs"] >= 3 and r["differs"] > r["agrees"]):
+        if r["differs"] >= 3 and r["differs"] > r["agrees"]:
             doubted.append((r, "more of its cites are cases of another name (%d) than of the printed one (%d)" % (r["differs"], r["agrees"])))
             continue
-        if kind == "reporter" and r["ru_hits"] - r["ru_chance"] > 2 * max(r["hits"] - r["chance"], 0) + 6:
+        if r["ru_hits"] - r["ru_chance"] > 2 * max(r["hits"] - r["chance"], 0) + 6:
             doubted.append((r, "%s fits its cites better (%d first pages against %d by chance)" % (r["runner_up"], r["ru_hits"], r["ru_chance"])))
             continue
-        decided.append((r, kind, r["std"], "by hand"))
+        decided.append((r, "reporter", r["std"], "by hand"))
         continue
 
     if r["section"] in ("PROPOSED", "PROPOSED_UNNAMED", "STUBONLY"):
@@ -341,34 +393,56 @@ for r in rows:
     if not k:
         left.append(r)
         continue
-    kind, fam = k
-    sampled = max(r["sampled"], 1)
+    kind, row = k
     if kind == "regnal":
-        decided.append((r, "statute", fam, "regnal form"))
+        decided.append((r, "statute", row, "regnal form"))
         continue
-    if junk_now:
-        continue  # junk already, and junk is what the rules say
     # The rules read the spelling; these read the citations, and overrule them.
     if reporter_like(r):
         left.append(r)
         continue
-    if r["keyed"]:
-        left.append(r)  # a junk row would contradict a listed spelling of a reporter
-        continue
-    named = r["named"] / sampled
+    named = r["named"] / max(r["sampled"], 1)
     limit = {"treatise": 0.8, "statute": 0.8, "periodical": 0.8, "fragment": 2.0}.get(kind, 0.5)
-    if named >= limit:
-        left.append(r)
-        continue
-    decided.append((r, "junk", kind, "rule"))
+    if not junk_now:
+        # A row for it would contradict a listed spelling of a reporter that
+        # reduces to the same canonical form, and stop the linker reading either.
+        if r["keyed"] or named >= limit:
+            left.append(r)
+            continue
+    if kind == "statute":
+        decided.append((r, "statute", row, "form"))
+    else:
+        not_a_report(r, "junk", kind, "rule")
+
+# The whitelist's junk rows the probe did not sample, which are the ones with
+# few citations or none. There are no citations to overrule the rules.
+probed = {r["found"] for r in rows}
+with open(JUNK, encoding="utf-8") as fh:
+    for line in fh:
+        p = line.rstrip("\n").split("\t")
+        if len(p) < 2 or p[0] in probed:
+            continue
+        r = {"found": p[0], "count": int(p[1]), "status": "junk", "std": "", "sampled": 0, "named": 0, "example": "",
+             "linked": 0, "agrees": 0, "differs": 0, "hits": 0, "chance": 0, "stub": 0, "section": "", "unprobed": True}
+        h = hand.get(p[0])
+        if h:
+            sys.exit("hand reading for %r, which the probe did not sample" % p[0])
+        k = classify(p[0])
+        if not k:
+            continue
+        kind, row = k
+        if kind in ("regnal", "statute"):
+            decided.append((r, "statute", row, "regnal form" if kind == "regnal" else "form"))
+        else:
+            decided.append((r, "kind", kind, "rule"))
 
 # --- report ---------------------------------------------------------------------
 
 
 def tally(items):
     out = {}
-    for r, kind, target, why in items:
-        key = (kind, target if kind == "junk" else why, r["status"])
+    for r, decision, target, why in items:
+        key = (decision, target if decision in ("junk", "kind") else why, r["status"])
         c = out.setdefault(key, [0, 0])
         c[0] += 1
         c[1] += r["count"]
@@ -405,10 +479,20 @@ upd_rep = order([d for d in decided if d[1] == "reporter" and d[0]["status"] == 
 ins_stat = order([d for d in decided if d[1] == "statute" and d[0]["status"] != "junk"])
 upd_stat = order([d for d in decided if d[1] == "statute" and d[0]["status"] == "junk"])
 ins_junk = order([d for d in decided if d[1] == "junk"])
+upd_kind = order([d for d in decided if d[1] == "kind"])
 
 
 def total(items):
     return sum(d[0]["count"] for d in items)
+
+
+def by_target(items):
+    out = {}
+    for d in items:
+        c = out.setdefault(d[2], [0, 0])
+        c[0] += 1
+        c[1] += d[0]["count"]
+    return sorted(out.items(), key=lambda kv: -kv[1][1])
 
 
 sql = []
@@ -418,7 +502,7 @@ w("SET ROLE = law_admin;")
 w("")
 w("-- Seed legalhist.whitelist with the spellings the linker skipped that a probe")
 w("-- of their own citations, or a reading by hand, shows to be a reporter, a")
-w("-- regnal-year statute, or something that is not a report at all (issue #407).")
+w("-- statute, or something that is not a report at all (issue #407).")
 w("--")
 w("-- Earlier rounds proposed a spelling when it looked like a listed one, and had")
 w("-- to set most of them aside for review: \"Out.\" is one letter from \"Ont.\" and")
@@ -442,25 +526,34 @@ w("-- and no other reporter does a third as well. Where these readings could be"
 w("-- compared with the reading of the same pages by an LLM, 97 in 100 agree.")
 w("-- db/whitelist-hand-readings.tsv holds the readings given by hand, each probed")
 w("-- the same way and dropped where the citations contradicted it.")
-w("-- build-whitelist-probe-migration.py classifies what is not a reporter by the")
-w("-- form of the spelling, and leaves a spelling alone when its citations behave")
-w("-- like a reporter's or mostly carry case names. Every decision, with its")
-w("-- evidence, is in db/whitelist-candidates-probe.tsv.")
+w("--")
+w("-- build-whitelist-probe-migration.py sorts what is not a reporter by the form")
+w("-- of the spelling, and leaves a spelling alone when its citations behave like")
+w("-- a reporter's or mostly carry case names. A statute goes to a statute row:")
+w("-- its monarch's for a regnal year, and for any other the row the last")
+w("-- migration added for its form (issue #503). The rest is junk, with what it")
+w("-- is in junk_kind, the column the migration before that added. The same")
+w("-- rules are run over the rows the whitelist already called junk: those that")
+w("-- are statutes move to the statute rows, and the others are given their kind")
+w("-- where the rules can tell, and left NULL where they cannot.")
+w("--")
+w("-- Every decision about a probed spelling, with its evidence, is in")
+w("-- db/whitelist-candidates-probe.tsv.")
 w("--")
 w("-- Probed from %s." % (source or "moml_citations.citations_unlinked"))
 w("--")
-w("--   %6d spellings read as reporters             %9d citations" % (len(ins_rep), total(ins_rep)))
-w("--   %6d junk spellings that are reporters       %9d citations" % (len(upd_rep), total(upd_rep)))
-w("--   %6d spellings read as regnal-year statutes  %9d citations" % (len(ins_stat), total(ins_stat)))
-w("--   %6d junk spellings that are regnal statutes %9d citations" % (len(upd_stat), total(upd_stat)))
-w("--   %6d spellings that are not reports          %9d citations" % (len(ins_junk), total(ins_junk)))
-by_kind = {}
-for d in ins_junk:
-    c = by_kind.setdefault(d[2], [0, 0])
-    c[0] += 1
-    c[1] += d[0]["count"]
-for kind, c in sorted(by_kind.items(), key=lambda kv: -kv[1][1]):
-    w("--            %-10s %6d spellings %9d citations" % (kind, c[0], c[1]))
+w("--   %6d spellings read as reporters              %9d citations" % (len(ins_rep), total(ins_rep)))
+w("--   %6d junk spellings that are reporters        %9d citations" % (len(upd_rep), total(upd_rep)))
+w("--   %6d spellings read as statutes               %9d citations" % (len(ins_stat), total(ins_stat)))
+w("--   %6d junk spellings that are statutes         %9d citations" % (len(upd_stat), total(upd_stat)))
+for row, c in by_target(ins_stat + upd_stat):
+    w("--            %-14s %6d spellings %9d citations" % (row, c[0], c[1]))
+w("--   %6d spellings that are not reports           %9d citations" % (len(ins_junk), total(ins_junk)))
+for kind, c in by_target(ins_junk):
+    w("--            %-14s %6d spellings %9d citations" % (kind, c[0], c[1]))
+w("--   %6d junk spellings given their kind          %9d citations" % (len(upd_kind), total(upd_kind)))
+for kind, c in by_target(upd_kind):
+    w("--            %-14s %6d spellings %9d citations" % (kind, c[0], c[1]))
 w("--")
 w("-- Nothing links until the linkers are rerun (./scripts/pipeline.sh --from")
 w("-- truncate-links, and the same with --corpus cap, since both read this")
@@ -471,7 +564,7 @@ w("")
 
 def values(items, cols):
     out = []
-    for i, (r, kind, target, why) in enumerate(items):
+    for i, (r, decision, target, why) in enumerate(items):
         if cols == 2:
             row = "    (%s, %s)" % (q(r["found"]), q(target))
         else:
@@ -499,17 +592,22 @@ def insert_readings(items, what):
     w("")
 
 
+LISTED_FLOOR = 100
+
+
 def update_readings(items, what):
     if not items:
         return
     w("-- %s: %d spellings, %d citations." % (what, len(items), total(items)))
-    w("-- Someone called each of these junk, so they are listed, commonest first:")
-    for r, kind, target, why in items:
-        note = why if kind == "statute" or why == "by hand" and not r["agrees"] and not r["hits"] else \
+    shown = [d for d in items if d[0]["count"] >= LISTED_FLOOR]
+    w("-- Someone called each of these junk, so those with %d citations or more are" % LISTED_FLOOR)
+    w("-- listed, commonest first; the other %d follow in the statement." % (len(items) - len(shown)))
+    for r, decision, target, why in shown:
+        note = why if decision == "statute" or why == "by hand" and not r["agrees"] and not r["hits"] else \
             "%s; name agrees %d, differs %d; first pages %d against %d by chance" % (why, r["agrees"], r["differs"], r["hits"], r["chance"])
         w("--   %-16s -> %-14s %7d citations  (%s)" % ('"%s"' % clean(r["found"]), target, r["count"], note))
     w("UPDATE legalhist.whitelist AS w")
-    w("SET junk = false, reporter_standard = v.reporter_standard")
+    w("SET junk = false, reporter_standard = v.reporter_standard, junk_kind = NULL")
     w("FROM (VALUES")
     sql.extend(values(items, 2))
     w(") AS v(reporter_found, reporter_standard)")
@@ -519,24 +617,35 @@ def update_readings(items, what):
 
 insert_readings(ins_rep, "Spellings read as reporters")
 update_readings(upd_rep, "Spellings the whitelist called junk that are reporters")
-insert_readings(ins_stat, "Spellings read as regnal-year statutes")
-update_readings(upd_stat, "Spellings the whitelist called junk that are regnal-year statutes")
+insert_readings(ins_stat, "Spellings read as statutes")
+update_readings(upd_stat, "Spellings the whitelist called junk that are statutes")
 if ins_junk:
     w("-- Spellings that are not reports: %d spellings, %d citations." % (len(ins_junk), total(ins_junk)))
-    w("INSERT INTO legalhist.whitelist (reporter_found, reporter_standard, junk)")
-    w("SELECT v.reporter_found, NULL, true")
+    w("INSERT INTO legalhist.whitelist (reporter_found, reporter_standard, junk, junk_kind)")
+    w("SELECT v.reporter_found, NULL, true, v.junk_kind")
     w("FROM (VALUES")
-    sql.extend(values(ins_junk, 1))
-    w(") AS v(reporter_found)")
+    sql.extend(values(ins_junk, 2))
+    w(") AS v(reporter_found, junk_kind)")
     w("WHERE NOT EXISTS (SELECT 1 FROM legalhist.reporters r WHERE r.reporter_standard = v.reporter_found)")
     w("ON CONFLICT (reporter_found) DO NOTHING;")
+    w("")
+if upd_kind:
+    w("-- Spellings the whitelist already called junk, and what kind each is: %d" % len(upd_kind))
+    w("-- spellings, %d citations. A kind someone has set is not overwritten." % total(upd_kind))
+    w("UPDATE legalhist.whitelist AS w")
+    w("SET junk_kind = v.junk_kind")
+    w("FROM (VALUES")
+    sql.extend(values(upd_kind, 2))
+    w(") AS v(reporter_found, junk_kind)")
+    w("WHERE w.reporter_found = v.reporter_found AND w.junk AND w.junk_kind IS NULL;")
     w("")
 
 w("-- migrate:down")
 w("SET ROLE = law_admin;")
 w("")
 w("-- Take out the rows this migration added, each only while it still reads as")
-w("-- it was seeded, and call junk again the rows it took out of junk.")
+w("-- it was seeded, call junk again the rows it took out of junk, and clear the")
+w("-- kinds it set.")
 
 
 def delete_readings(items):
@@ -562,10 +671,14 @@ def rejunk(items):
     w("")
 
 
-delete_readings(ins_rep)
-rejunk(upd_rep)
-delete_readings(ins_stat)
-rejunk(upd_stat)
+if upd_kind:
+    w("UPDATE legalhist.whitelist AS w")
+    w("SET junk_kind = NULL")
+    w("FROM (VALUES")
+    sql.extend(values(upd_kind, 2))
+    w(") AS v(reporter_found, junk_kind)")
+    w("WHERE w.reporter_found = v.reporter_found AND w.junk AND w.junk_kind = v.junk_kind;")
+    w("")
 if ins_junk:
     w("DELETE FROM legalhist.whitelist AS w")
     w("USING (VALUES")
@@ -573,6 +686,10 @@ if ins_junk:
     w(") AS v(reporter_found)")
     w("WHERE w.reporter_found = v.reporter_found AND w.junk;")
     w("")
+rejunk(upd_stat)
+delete_readings(ins_stat)
+rejunk(upd_rep)
+delete_readings(ins_rep)
 
 with open(OUT_SQL, "w", encoding="utf-8") as fh:
     fh.write("\n".join(sql).rstrip("\n") + "\n")
@@ -584,14 +701,16 @@ UNDECIDED_FLOOR = 200
 with open(OUT_TSV, "w", encoding="utf-8") as fh:
     fh.write("# Reporter spellings the linker skipped, and what was made of them (issue #407).\n")
     fh.write("# Written by scripts/build-whitelist-probe-migration.py from the file TestWhitelistProbe wrote\n")
-    fh.write("# and db/whitelist-hand-readings.tsv.\n")
+    fh.write("# and db/whitelist-hand-readings.tsv. Only spellings the probe sampled are here: those with 20\n")
+    fh.write("# citations or more.\n")
     if source:
         fh.write("# source: %s\n" % source)
     fh.write("#\n")
-    fh.write("# decision: reporter, statute or junk as seeded; pending, a report legalhist.reporters has no row\n")
-    fh.write("# for; doubted, a hand reading the citations contradict; undecided, left as it is (only those with\n")
-    fh.write("# %d citations or more are listed).\n" % UNDECIDED_FLOOR)
+    fh.write("# decision: reporter, statute or junk as seeded; kind, a spelling already junk and the kind it was\n")
+    fh.write("# given; pending, a report legalhist.reporters has no row for; doubted, a hand reading the\n")
+    fh.write("# citations contradict; undecided, left as it is (only those with %d citations or more are listed).\n" % UNDECIDED_FLOOR)
     fh.write("# was: unlisted, or junk in the whitelist before this.\n")
+    fh.write("# reading: the reporter or statute row, or the kind of junk.\n")
     fh.write("# evidence: of the sample of the spelling's citations read as the reporter named.\n")
     fh.write("decision\tcount\twas\treporter_found\treading\tbasis\tevidence\tnamed\texample\n")
 
@@ -601,7 +720,8 @@ with open(OUT_TSV, "w", encoding="utf-8") as fh:
             evidence(r) if decision in ("reporter", "doubted", "undecided") else "", r["named"], r["sampled"], clean(r["example"])))
 
     for d in order(decided):
-        line(d[1], d[0], d[2], d[3])
+        if not d[0].get("unprobed"):
+            line(d[1], d[0], d[2], d[3])
     for r, proposed in sorted(pending, key=lambda x: (x[1], -x[0]["count"])):
         line("pending", r, proposed, "by hand")
     for r, why in sorted(doubted, key=lambda x: -x[0]["count"]):
