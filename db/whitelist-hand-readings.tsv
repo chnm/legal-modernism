@@ -1,0 +1,456 @@
+# Reporter spellings read by hand (issue #407), for TestWhitelistProbe
+# (go/linker/whitelist_probe_test.go) and scripts/build-whitelist-probe-migration.py.
+#
+# One spelling to a line: the spelling as the detector records it, a tab, and
+# what it is.
+#
+#   >Std        the reporter, or the Stat. row, with that reporter_standard
+#   =Spelling   whatever the whitelist makes of that listed spelling
+#   junk:kind   not a report of cases: treatise, statute, periodical,
+#               crossref, date or noise
+#   new:Name    a report legalhist.reporters has no row for, under the name a
+#               row might take; nothing is seeded until there is one
+#
+# A reading of the first two kinds is probed like any other spelling, and is
+# not seeded where the spelling's own citations contradict it.
+#
+# --- spellings of reporters the whitelist already knows, read by hand
+Q.B	=Q. B.
+Q. B. (C. A.)	=Q. B.
+L. J. (N. S.) Ch.	>L.J.Ch.
+L. J. (N. S.) M. C.	>L.J.M.C.
+L. J. Mag. Cas. N. S.	>L.J.M.C.
+L. J. (N. S.) Ex.	>L.J.Ex.
+L. J. Exch. N. S.	>L.J.Ex.
+L. J. Q. B. N. S.	=L. J. Q. B.
+L. J. (N. S.) Q. B.	=L. J. Q. B.
+L. J. (N. S.) C. P.	>L.J.C.P.
+L. J. K. B. N. S.	>L.J.K.B.
+L. J., Pr. & Mat.	=L. J. P. & M.
+L. J. Bky.	=L. J. Bank.
+L. J. Bkcy.	=L. J. Bank.
+L. J. (N. S.)	=L. J. N. S.
+Law J., N. S.	=L. J. N. S.
+L. It. A. (N. S.)	=L. R. A. (N. S.)
+L. R. A. (N. s.)	=L. R. A. (N. S.)
+L. R. Q.	=L. R. Q. B.
+L. R. P. & M.	=L. R. P. & D.
+L. R. Ad.	>L.R.A.E.
+L. R. Cli.	=L. R. Ch.
+L. R. Eq. Ca.	>L.R. Eq.
+Ch. (C. A.)	=Ch.
+Ch. (C.A.)	=Ch.
+Ch	=Ch.
+CIh.	=Ch.
+O. D.	>L.R.Ch.
+Cl. Div.	>L.R.Ch.
+Ci. D.	>L.R.Ch.
+App. Cns.	>L.R.A.C.
+Carrington & Payne	=Car. & P.
+Adol. & El. N. S.	>QB
+Ad. & El. N. S.	>QB
+Ad. & El. (N. S.)	>QB
+Barn. and Cress.	>B & C
+B. & Cressw.	>B & C
+Prec. Chan.	=Prec. Ch.
+Prec. Chanc.	=Prec. Ch.
+Couper	=Coup.
+Ball & Beatty	>Ball & B.
+B. & Beatt.	>Ball & B.
+Schoales & L.	>Sch. & Lef.
+S. & L.	>Sch. & Lef.
+Corn. B., N. S.	=C. B. N. S.
+Scot. Jur.	=Sc. Jur.
+Law T., N. S.	=L. T. N. S.
+L. T. (O. S.)	=L. T. O. S.
+L. T. Rep. (N. S.)	=L. T. Rep. N. S.
+L. T. Rep.	=L. T.
+I,. T.	=L. T.
+Jurist	>Jur.
+Jur. N. s.	=Jur. N. S.
+Jur. N. Y.	=Jur. N. S.
+Jnr. N. S.	=Jur. N. S.
+T. L.	>T.L.R.
+Times L. It.	>T.L.R.
+Weekly Dig.	=Wkly. Dig.
+Civ. Proc. R. (Browne)	>N.Y. Civ. Pro.
+Cr. App.	=Cr. App. R.
+L. It. Ir.	=L. R. Ir.
+N. of C.	=Notes of Cas.
+No. Cas.	=Notes of Cas.
+S. L. C.	=Sm. L. C.
+Sin. L. C.	=Sm. L. C.
+Eng. Corn. Law Rep.	=Eng. C. L.
+liar. & J.	=Harr. & J.
+Jones & Lat.	=Jo. & Lat.
+Sin. & G.	=Sm. & G.
+New Ca.	=Bing. N. C.
+N. Y. S. C.	=N. Y. Sup. Ct.
+Supm. Ct. (T. & C.)	>Thomp. & Cook
+Penn. L. J.	>Clark
+Pa. L. J.	>Clark
+Inters. Corn. Rep.	>I.C.C. Rep.
+Wkly. Notes Cas.	=W. N. C.
+Law Bull.	=W. L. B.
+An. Dec.	=Am. Dec.
+Aml. Dec.	=Am. Dec.
+Am. )ec.	=Am. Dec.
+Am. I)ec.	=Am. Dec.
+Am. Deec.	=Am. Dec.
+Am. Doe.	=Am. Dec.
+Ami. Dec.	=Am. Dec.
+Amn. St. Rep.	=Am. St. Rep.
+Am. St. Ilep.	=Am. St. Rep.
+Am. St. Rel).	=Am. St. Rep.
+Am. St. lep.	=Am. St. Rep.
+An. St. Rep.	=Am. St. Rep.
+Aml. St. Rep.	=Am. St. Rep.
+Am. S. R.	=Am. St. Rep.
+Am. It.	=Am. R.
+Anm. Rep.	=Am. Rep.
+Am. lep.	=Am. Rep.
+Aml. Rep.	=Am. Rep.
+Amer. R.	=Am. R.
+WV. It.	=W. R.
+W. RI.	=W. R.
+W. IL	=W. R.
+WV. I.	=W. R.
+WV. .	=W. R.
+Sannd.	=Saund.
+Snund.	=Saund.
+HI.	>Ill.
+lep.	=Rep.
+D. & Ch.	=Dea. & Ch.
+Dow. & R.	>Dowl. & Ry.
+Nev. & Per.	>Nev. & P.
+Moo. & S.	>Moore & Sc.
+Asp. Mar. C., N. S.	>Asp. M.C.
+Asp. N.S.	>Asp. M.C.
+Forrester	>Cas T Talbot
+Yo.	=You.
+N. B. It.	=N. B. R.
+N. B. I.	=N. B. R.
+N. B. B.	=N. B. R.
+R. P. C. at p.	=R. P. C.
+U. C. (Q. B.)	=U. C. Q. B.
+A. K. Mar.	>A.K. Marsh.
+Ir. Jur. O. S.	>Ir. Jur.
+Canipb.	>Camp
+Crimpb.	>Camp
+Chic. L. N.	>C.L.N.
+Ca. Ch.	>Chan Cas
+Ala. N. S.	>Ala.
+Rul. Cas.	>Eng. Rul. Cas.
+I. L. T. It.	>L.T.Ir.
+Det. L. N.	>Det. Leg. N.
+Macq. H. L. Cas.	>Macq.
+Bendl.	>Benl
+S. & D.	>Sh. and Dun.
+S. and D.	>Sh. and Dun.
+Ph.	>Ph
+Howell St. Tr.	>How. St. Tr.
+Am. St. IRep.	=Am. St. Rep.
+Am. St. Relp.	=Am. St. Rep.
+Am. St. Rlep.	=Am. St. Rep.
+Am. St. Bep.	=Am. St. Rep.
+Am. St. Repl.	=Am. St. Rep.
+Am. IRep.	=Am. Rep.
+Am. Rel).	=Am. Rep.
+Am. Rop.	=Am. Rep.
+Am. Relp.	=Am. Rep.
+Ant. Dec.	=Am. Dec.
+Am. Iec.	=Am. Dec.
+A. B. It.	=A. B. R.
+Amn. B. R.	=A. B. R.
+A. B. I.	=A. B. R.
+Mann. & Ryl.	>Man. & Ryl.
+Cor. B., N. S.	=C. B. N. S.
+Exch. D.	>L.R.Ex.
+Scho. and Les.	>Sch. & Lef.
+Sch. and Les.	>Sch. & Lef.
+Chicago Legal News	>C.L.N.
+Chi. Leg. News	>C.L.N.
+L. J. Chi.	>L.J.Ch.
+L. J. COh.	>L.J.Ch.
+L. J. Ch. (N. S.)	>L.J.Ch.
+Law J. (Q. B.)	=L. J. Q. B.
+I. J. Q. B.	=L. J. Q. B.
+Law J. (Exch.)	>L.J.Ex.
+L. J. (c. P.)	>L.J.C.P.
+Law Rep., Eq.	>L.R. Eq.
+L. R. I. L.	=L. R. H. L.
+L. R. A. (X. S.)	=L. R. A. (N. S.)
+L. T. R. (N. S.)	=L. T. Rep. N. S.
+Times L. I.	>T.L.R.
+D. & W.	>Dru. & War.
+Per. & Day.	>Per. & D.
+Phila. Leg. Int.	>Leg. Int.
+Lut.	>Lutw.
+Scotch L. R.	>Scot. L. R.
+Denison, C. C.	>Den
+U. C. (C. P.)	>U. C. C. P.
+N. Y. Weekly Dig.	=Wkly. Dig.
+W. Dig.	=Wkly. Dig.
+Jon. & Lat.	=Jo. & Lat.
+Ilalst.	>Halst.
+Term It.	>TR
+C. M. & It.	>CrM & R
+Macq. H. L.	>Macq.
+Y. & Coll. C. C.	>Y & CCC
+Cli. I).	>L.R.Ch.
+Chi. D.	>L.R.Ch.
+Cli. App.	>L.R. Ch. App.
+Wallace, Jr.	>Wall. Jr.
+Leach, Cr. Cas.	>Leach, C. C.
+Wkly. Notes Cas. (Pa.)	=W. N. C.
+Q. B. Dlv.	>Q.B.D.
+Smith, Lead. Cas.	=Sm. L. C.
+Iep.	=Rep.
+Mass. T. Rep.	>Mass.
+Cir. Dec.	>Ohio Cir. Dec.
+# --- regnal-year statutes whose spelling has no chapter marker
+Wim.	>Stat. Will.
+Wi.	>Stat. Will.
+WV.	>Stat. Will.
+Gul.	>Stat. Will.
+Gul. IV. c.	>Stat. Will.
+W. IV. c.	>Stat. Will.
+W. Ill. c.	>Stat. Will.
+A. c.	>Stat. Anne
+An. c.	>Stat. Anne
+Gen.	>Stat. Geo.
+(leo.	>Stat. Geo.
+Gco.	>Stat. Geo.
+Gee.	>Stat. Geo.
+Goo.	>Stat. Geo.
+Ceo.	>Stat. Geo.
+Oeo.	>Stat. Geo.
+(eo.	>Stat. Geo.
+eo.	>Stat. Geo.
+George	>Stat. Geo.
+G. . c.	>Stat. Geo.
+Chas.	>Stat. Car.
+Cha.	>Stat. Car.
+Ja.	>Stat. Jac.
+Henry	>Stat. Hen.
+lien.	>Stat. Hen.
+len.	>Stat. Hen.
+llen.	>Stat. Hen.
+V. c.	>Stat. Vict.
+V., c.	>Stat. Vict.
+V. o.	>Stat. Vict.
+V. e.	>Stat. Vict.
+Vit. c.	>Stat. Vict.
+Virt. c.	>Stat. Vict.
+Fict. c.	>Stat. Vict.
+ict. c.	>Stat. Vict.
+IIen.	>Stat. Hen.
+Hlen.	>Stat. Hen.
+Eli. c.	>Stat. Eliz.
+# --- not reports: treatises, statutes, periodicals, cross-references, noise
+Parsons N. & B.	junk:treatise
+Reeves	junk:treatise
+Hats.	junk:treatise
+Hatsell	junk:treatise
+Rop.	junk:treatise
+Roper	junk:treatise
+Rop. Leg. by White	junk:treatise
+Kyd	junk:treatise
+Iale	junk:treatise
+lale	junk:treatise
+Halo	junk:treatise
+H. P. C.	junk:treatise
+H. H.	junk:treatise
+Hawk. P.	junk:treatise
+Hume i.	junk:treatise
+Hume ii.	junk:treatise
+Ilst.	junk:treatise
+Ist.	junk:treatise
+nst.	junk:treatise
+inst.	junk:treatise
+Park, Ins.	junk:treatise
+Russ. C. & M.	junk:treatise
+Russ. Crimes, Grea. Ed.	junk:treatise
+Arch.	junk:treatise
+Sand. Us.	junk:treatise
+Toul.	junk:treatise
+Scriv. Cop.	junk:treatise
+Sellon	junk:treatise
+Woodd.	junk:treatise
+Jarman	junk:treatise
+Jarm.	junk:treatise
+Rot. Parl.	junk:treatise
+Burn. Eccl. L.	junk:treatise
+Ev. Poth.	junk:treatise
+Bl. C.	junk:treatise
+Ld. Red.	junk:treatise
+Blackstone	junk:treatise
+Am. & Eng. Enc. Law	junk:treatise
+Prest. Abstr.	junk:treatise
+Am. Jur.	junk:periodical
+Cong.	junk:statute
+Sm. Laws	junk:statute
+S. Laws	junk:statute
+(& Rev. St.), Art.	junk:statute
+R. St.	junk:statute
+of the act of March	junk:statute
+Bankruptcy Act	junk:statute
+The Act of	junk:statute
+Ditto	junk:crossref
+SEc.	junk:crossref
+b, pl.	junk:crossref
+a, note	junk:crossref
+bid.	junk:crossref
+(Id. s.	junk:crossref
+bis.	junk:crossref
+ib. ib.	junk:crossref
+R. Co.	junk:noise
+Ins. Co.	junk:noise
+II	junk:noise
+TV.	junk:noise
+al.	junk:noise
+(al.	junk:noise
+But	junk:noise
+Bld.	junk:noise
+R. v.	junk:noise
+State v.	junk:noise
+costs	junk:noise
+Costs	junk:noise
+pages. Price	junk:noise
+oz.	junk:noise
+Illustrations.	junk:noise
+defined	junk:noise
+From	junk:noise
+New	junk:noise
+Index.	junk:noise
+a.m. and	junk:noise
+p.m.	junk:noise
+Chit. Arch.	junk:treatise
+Black. Con.	junk:treatise
+Bla. Con.	junk:treatise
+Hale, P.	junk:treatise
+Magens	junk:treatise
+Burn. E. L.	junk:treatise
+Mad. Pr. Ch.	junk:treatise
+Bac.	junk:treatise
+Emerigon	junk:treatise
+Valin	junk:treatise
+Pard.	junk:treatise
+Boullenois, Observ.	junk:treatise
+Wins. Exors.	junk:treatise
+Prest. Cony.	junk:treatise
+Prest. Abs.	junk:treatise
+D. B. i.	junk:treatise
+Lead. Cas. Eq. 2nd ed.	junk:treatise
+Inat.	junk:treatise
+Wh. & Tu.	junk:treatise
+W. & T. L. C.	junk:treatise
+Feud.	junk:treatise
+Marshall, Ins.	junk:treatise
+Note Book, pl.	junk:treatise
+Hawk. ch.	junk:treatise
+Greenl. Cruise	junk:treatise
+Viner	junk:treatise
+Law Chron.	junk:periodical
+Statute	junk:statute
+Equity Rule	junk:statute
+of the act of June	junk:statute
+Mar. st.	junk:statute
+Cong. pp.	junk:statute
+Cons. Ord., r.	junk:statute
+Revg.	junk:crossref
+a, pl.	junk:crossref
+b. bis.	junk:crossref
+APPENDIX.	junk:crossref
+b, note	junk:crossref
+n. on p.	junk:crossref
+(cited).	junk:crossref
+Am. ed.)	junk:crossref
+months.	junk:noise
+Pres.	junk:noise
+exceptions	junk:noise
+words	junk:noise
+p.m. and	junk:noise
+a.m. to	junk:noise
+vols. London	junk:noise
+vols. Demy	junk:noise
+anid	junk:noise
+Ibs.	junk:noise
+# --- reports with no row in legalhist.reporters: nothing to map to until one is added
+Am. & Eng. R. Cas.	new:Am. & Eng. R. Cas.
+Am. & Eng. R. R. Cas.	new:Am. & Eng. R. Cas.
+Am. & Eng. Corp. Cas.	new:Am. & Eng. Corp. Cas.
+Am. & Eng. Ann. Cas.	new:Ann. Cas.
+A. & E. Ann. Cas.	new:Ann. Cas.
+Ann. Cas.	new:Ann. Cas.
+N. Y. Ann. Cas.	new:N.Y. Ann. Cas.
+Cal. I. A. C. Dec.	new:Cal. I.A.C. Dec.
+Ry. & Corp. L. J.	new:Ry. & Corp. L.J.
+Rail. & Corp. L. J.	new:Ry. & Corp. L.J.
+Am. R. R. & Corp. Rep.	new:Am. R.R. & Corp. Rep.
+D. B. M.	new:Dunlop
+D.	new:Dunlop
+Ry. & Can. Tr. Cas.	new:Ry. & Can. Tr. Cas.
+Spinks	new:Sp Ecc & Ad
+Sim. N. S.	new:Sim NS
+Sim. (N. S.)	new:Sim NS
+Moo. P. C. N. S.	new:Moo PC NS
+Con. & L.	new:Con. & L.
+Con. & Law.	new:Con. & L.
+Ir. R. C. L.	new:Ir. R. C.L.
+L. R. Sc. App.	new:L.R. Sc. & Div.
+Dep. Rep.	new:N.Y. St. Dep. Rep.
+N. Y. St. Dep. Rep.	new:N.Y. St. Dep. Rep.
+Buck	new:Buck
+Montg.	new:Montg.
+Woolw.	new:Woolw.
+Holmes	new:Holmes
+Cr. & Dix, C. C.	new:Cr. & Dix C.C.
+Crawf. & Dix C. C.	new:Cr. & Dix C.C.
+Tyr. & G.	new:Tyr. & G.
+Grant Ch. (U. C.)	new:Grant Ch. (U.C.)
+Dec. Corn.	new:Dec. Com. Pat.
+D. L. R.	new:D.L.R.
+Ont. L. Rep.	new:Ont. L.R.
+W. N.	new:W.N.
+Weekly Notes	new:W.N.
+E. & Y.	new:E. & Y.
+L. J. P. D. & A.	new:L.J.P.
+L. J., P. M. & A.	new:L.J.P.
+Deady	new:Deady
+Dunlop	new:Dunlop
+Ont. L. R.	new:Ont. L.R.
+Luz. L. R.	new:Luz. L. Reg.
+Luz. L. Reg.	new:Luz. L. Reg.
+Ban. & A.	new:Ban. & A.
+Sh. Ct. Rep.	new:Sh. Ct. Rep.
+Sh.Ct.Rep.	new:Sh. Ct. Rep.
+Keny.	new:Keny
+Kenyon	new:Keny
+Ld. Ken.	new:Keny
+Cox Cr. C.	new:Cox C.C.
+Cox Cr. Cas.	new:Cox C.C.
+Cox, Cr. Cas.	new:Cox C.C.
+Cox Crim. Cas.	new:Cox C.C.
+Conn. & Laws.	new:Con. & L.
+City Hall Rec.	new:City H. Rec.
+C. H. Rec.	new:City H. Rec.
+Moo. P. C. C., N. S.	new:Moo PC NS
+Vict. L. R.	new:Vict. L.R.
+New Eng. Rep.	new:New Eng. Rep.
+N. Eng. Rep.	new:New Eng. Rep.
+Abb. Adm.	new:Abb. Adm.
+Newb. Adm.	new:Newb. Adm.
+Cal. Ind. Ace. Corn.	new:Cal. I.A.C. Dec.
+Ohio S. & C. P. Dec.	new:Ohio S. & C.P. Dec.
+L. J. P. M. & A.	new:L.J.P.
+L. R. C. C. R.	new:L.R.C.C.R.
+L. R. C. C.	new:L.R.C.C.R.
+Addams	new:Add
+Add. Ec.	new:Add
+Curt. Ec.	new:Curt
+Coll. C. C.	new:Coll
+Plow.	new:Plowd
+Rep. in Ch.	new:Ch Rep
+Hall & T.	new:H & Tw
+Ir. Corn. Law Rep.	new:Ir. C.L.R.
