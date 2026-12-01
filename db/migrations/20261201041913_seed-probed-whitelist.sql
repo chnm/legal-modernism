@@ -34,7 +34,7 @@ SET ROLE = law_admin;
 --
 -- Probed from moml_citations.citations_unlinked, spellings skipped as not whitelisted or junk with at least 20 citations, 40 sampled of each, 2026-12-01.
 --
---    15019 spellings read as reporters               1349840 citations
+--    15016 spellings read as reporters               1347063 citations
 --       66 junk spellings that are reporters          316361 citations
 --      389 spellings read as regnal-year statutes      42665 citations
 --      134 junk spellings that are regnal statutes    249906 citations
@@ -52,7 +52,7 @@ SET ROLE = law_admin;
 -- table). A spelling read as a reporter no source holds links to the stubs
 -- the registry already has; make db-stubs adds the cites it lacks.
 
--- Spellings read as reporters: 15019 spellings, 1349840 citations.
+-- Spellings read as reporters: 15016 spellings, 1347063 citations.
 -- A spelling that is some reporter's standard spelling belongs to that
 -- reporter (issue #289) and is not seeded as another's.
 INSERT INTO legalhist.whitelist (reporter_found, reporter_standard, junk)
@@ -72,7 +72,6 @@ FROM (VALUES
     ('L. R. II. L.', 'L. R. H. L.'),
     ('L. It. A. (N. S.)', 'L.R.A. (n.s.)'),
     ('Drew', 'Drew'),
-    ('Forrester', 'Cas T Talbot'),
     ('L. J. (N. S.) M. C.', 'L.J.M.C.'),
     ('L. J. Q. B. N. S.', 'L.J.K.B.'),
     ('App. Cas. (D. C.)', 'App. D.C.'),
@@ -380,7 +379,6 @@ FROM (VALUES
     ('Atkins', 'Atk'),
     ('HI. & N.', 'H & N'),
     ('Y. & C. Exch. Ca.', 'Y & C Ex'),
-    ('Bankr. Reg.', 'A.B.R.'),
     ('Bis.', 'Biss.'),
     ('AM. & S.', 'M & S'),
     ('Mont. and Ayr.', 'Mont. & A.'),
@@ -437,7 +435,6 @@ FROM (VALUES
     ('t. S.', 'U.S.'),
     ('Mann. & Ryl.', 'Man. & Ryl.'),
     ('Am. IRep.', 'Am. Rep.'),
-    ('Ir. Law R.', 'L.R.Ir.'),
     ('Midc.', 'Mich.'),
     ('State Tr.', 'St. Tr.'),
     ('T. RI.', 'TR'),
@@ -22609,7 +22606,6 @@ USING (VALUES
     ('L. R. II. L.', 'L. R. H. L.'),
     ('L. It. A. (N. S.)', 'L.R.A. (n.s.)'),
     ('Drew', 'Drew'),
-    ('Forrester', 'Cas T Talbot'),
     ('L. J. (N. S.) M. C.', 'L.J.M.C.'),
     ('L. J. Q. B. N. S.', 'L.J.K.B.'),
     ('App. Cas. (D. C.)', 'App. D.C.'),
@@ -22917,7 +22913,6 @@ USING (VALUES
     ('Atkins', 'Atk'),
     ('HI. & N.', 'H & N'),
     ('Y. & C. Exch. Ca.', 'Y & C Ex'),
-    ('Bankr. Reg.', 'A.B.R.'),
     ('Bis.', 'Biss.'),
     ('AM. & S.', 'M & S'),
     ('Mont. and Ayr.', 'Mont. & A.'),
@@ -22974,7 +22969,6 @@ USING (VALUES
     ('t. S.', 'U.S.'),
     ('Mann. & Ryl.', 'Man. & Ryl.'),
     ('Am. IRep.', 'Am. Rep.'),
-    ('Ir. Law R.', 'L.R.Ir.'),
     ('Midc.', 'Mich.'),
     ('State Tr.', 'St. Tr.'),
     ('T. RI.', 'TR'),

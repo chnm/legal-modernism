@@ -10,6 +10,10 @@
 #               crossref, date or noise
 #   new:Name    a report legalhist.reporters has no row for, under the name a
 #               row might take; nothing is seeded until there is one
+#   leave       not to be seeded whatever the probe finds, because how to read
+#               it is an open question
+#
+# A third column, if there is one, is a note: the issue where the question is.
 #
 # A reading of the first two kinds is probed like any other spelling, and is
 # not seeded where the spelling's own citations contradict it.
@@ -126,7 +130,6 @@ Nev. & Per.	>Nev. & P.
 Moo. & S.	>Moore & Sc.
 Asp. Mar. C., N. S.	>Asp. M.C.
 Asp. N.S.	>Asp. M.C.
-Forrester	>Cas T Talbot
 Yo.	=You.
 N. B. It.	=N. B. R.
 N. B. I.	=N. B. R.
@@ -412,8 +415,6 @@ Grant Ch. (U. C.)	new:Grant Ch. (U.C.)
 Dec. Corn.	new:Dec. Com. Pat.
 D. L. R.	new:D.L.R.
 Ont. L. Rep.	new:Ont. L.R.
-W. N.	new:W.N.
-Weekly Notes	new:W.N.
 E. & Y.	new:E. & Y.
 L. J. P. D. & A.	new:L.J.P.
 L. J., P. M. & A.	new:L.J.P.
@@ -454,3 +455,15 @@ Plow.	new:Plowd
 Rep. in Ch.	new:Ch Rep
 Hall & T.	new:H & Tw
 Ir. Corn. Law Rep.	new:Ir. C.L.R.
+# --- spellings that could be two reporters, asked about in issue #502
+P. & D.	leave	#502
+W. N.	leave	#502
+Weekly Notes	leave	#502
+Barn.	leave	#502
+Gilb.	leave	#502
+Bridg.	leave	#502
+Forrester	leave	#502
+Dru. & W.	leave	#502
+Ir. Law R.	leave	#502
+Bankr. Reg.	leave	#502
+B. R	leave	#502

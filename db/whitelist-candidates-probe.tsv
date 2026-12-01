@@ -86,7 +86,6 @@ reporter	1827	junk	T. L.	T.L.R.	by hand	0/33 linked, name agrees 0, differs 0, f
 statute	1827	junk	Vie., cap.	Stat. Vict.	regnal form		13/40	2 Vie., cap. 110
 reporter	1782	junk	Fel.	F.	names agree	20/40 linked, name agrees 11, differs 1, first pages 19 against 5 by chance	31/40	15 Fel. 1135
 junk	1723	unlisted	of the Finance Act	statute	rule		2/36	8 of the Finance Act, 1899
-reporter	1707	unlisted	Forrester	Cas T Talbot	by hand	3/30 linked, name agrees 2, differs 2, first pages 5 against 3 by chance	23/30	Forrester 6
 junk	1690	unlisted	Mits. Eq. PI. by Jeremy	treatise	rule		17/38	4 Mits. Eq. PI. by Jeremy, 260
 statute	1671	junk	Gul. IV. c.	Stat. Will.	by hand		0/27	6 Gul. IV. c. 19
 reporter	1667	unlisted	L. J. (N. S.) M. C.	L.J.M.C.	by hand	0/39 linked, name agrees 0, differs 0, first pages 30 against 13 by chance, stubs 30	33/39	35 L. J. (N. S.) M. C. 60
@@ -623,7 +622,6 @@ reporter	559	junk	Mac. & Gor.	Mac & G	names agree	33/35 linked, name agrees 25, 
 reporter	558	unlisted	Atkins	Atk	names agree	21/38 linked, name agrees 7, differs 1, first pages 16 against 14 by chance	21/38	3 Atkins, 26
 reporter	558	unlisted	HI. & N.	H & N	names agree	31/36 linked, name agrees 18, differs 2, first pages 31 against 3 by chance	27/36	6 HI. & N. 301
 reporter	558	unlisted	Y. & C. Exch. Ca.	Y & C Ex	names agree	23/31 linked, name agrees 16, differs 0, first pages 16 against 7 by chance	28/31	2 Y. & C. Exch. Ca. 46
-reporter	557	unlisted	Bankr. Reg.	A.B.R.	stubs	0/36 linked, name agrees 0, differs 0, first pages 33 against 14 by chance, stubs 33	23/36	11 Bankr. Reg. 134
 reporter	557	unlisted	Bis.	Biss.	names agree	28/36 linked, name agrees 20, differs 0, first pages 26 against 2 by chance	29/36	9 Bis. 31
 reporter	555	unlisted	AM. & S.	M & S	names agree	31/39 linked, name agrees 21, differs 1, first pages 24 against 8 by chance	34/39	5 AM. & S. 103
 reporter	555	unlisted	Mont. and Ayr.	Mont. & A.	stubs	0/37 linked, name agrees 0, differs 0, first pages 27 against 4 by chance, stubs 27	36/37	1 Mont. and Ayr. 395
@@ -720,7 +718,6 @@ reporter	516	unlisted	L. I. Ir.	L.R.Ir.	stubs	0/39 linked, name agrees 0, differ
 reporter	516	unlisted	t. S.	U.S.	names agree	19/40 linked, name agrees 11, differs 2, first pages 21 against 5 by chance	23/40	2 t. S. 701
 reporter	515	unlisted	Mann. & Ryl.	Man. & Ryl.	by hand	0/35 linked, name agrees 0, differs 0, first pages 14 against 6 by chance, stubs 14	28/35	1 Mann. & Ryl. 571
 reporter	513	unlisted	Am. IRep.	Am. Rep.	by hand	0/40 linked, name agrees 0, differs 0, first pages 0 against 0 by chance	16/40	18 Am. IRep. 184
-reporter	513	unlisted	Ir. Law R.	L.R.Ir.	stubs	0/29 linked, name agrees 0, differs 0, first pages 24 against 9 by chance, stubs 24	27/29	9 Ir. Law R. 335
 reporter	513	unlisted	Midc.	Mich.	names agree	33/39 linked, name agrees 30, differs 2, first pages 34 against 6 by chance	35/39	160 Midc. 349
 junk	513	unlisted	Pub. Stats. c.	statute	rule		1/27	1 Pub. Stats. c. 144
 junk	513	unlisted	S.)	fragment	rule		28/39	32 S.) 235
@@ -22369,8 +22366,6 @@ pending	678	unlisted	Sim. (N. S.)	Sim NS	by hand		22/28	1 Sim. (N. S.) 550
 pending	1344	unlisted	Spinks	Sp Ecc & Ad	by hand		24/30	Spinks, 343
 pending	595	unlisted	Tyr. & G.	Tyr. & G.	by hand		3/28	1 Tyr. & G. 1135
 pending	405	unlisted	Vict. L. R.	Vict. L.R.	by hand		32/38	9 Vict. L. R. 98
-pending	8175	junk	W. N.	W.N.	by hand		35/39	11 W. N., 433
-pending	681	unlisted	Weekly Notes	W.N.	by hand		28/40	8 Weekly Notes, 133
 pending	795	unlisted	Woolw.	Woolw.	by hand		19/21	1 Woolw. 372
 doubted	2971	junk	WV.	Stat. Will.	under 70% of its cites have a regnal ordinal for a page (17 of 28)	5/28 linked, name agrees 0, differs 1, first pages 6 against 3 by chance	6/28	5 WV. 4
 doubted	2933	junk	Wi.	Stat. Will.	under 70% of its cites have a regnal ordinal for a page (11 of 32)	0/32 linked, name agrees 0, differs 0, first pages 22 against 16 by chance, stubs 22	19/32	4 Wi. 4
@@ -22405,6 +22400,7 @@ undecided	10341	junk	(Ch.	Ch.	weak	0/40 linked, name agrees 0, differs 0, first 
 undecided	10336	junk	It.	R.R.	weak	0/36 linked, name agrees 0, differs 0, first pages 12 against 5 by chance, stubs 12	15/36	15 It. 1
 undecided	8783	junk	Coke	Co Rep	weak	25/39 linked, name agrees 5, differs 2, first pages 17 against 9 by chance	23/39	10 Coke, 47
 undecided	8236	junk	Finch	Fin H	weak	21/36 linked, name agrees 8, differs 3, first pages 17 against 17 by chance	22/36	1 Finch 220
+undecided	8175	junk	W. N.	N.Y.S.	weak	6/39 linked, name agrees 1, differs 10, first pages 16 against 13 by chance	35/39	11 W. N., 433
 undecided	8138	junk	C. L.	Car. L. Rep.	weak	4/39 linked, name agrees 0, differs 3, first pages 7 against 3 by chance	26/39	4 C. L. 332
 undecided	7754	junk	Andrews	Andr	weak	5/39 linked, name agrees 0, differs 5, first pages 10 against 10 by chance	32/39	Andrews, 641
 undecided	7227	junk	Kent	Ky.	weak	11/40 linked, name agrees 0, differs 1, first pages 12 against 9 by chance	7/40	4 Kent, 367
@@ -22487,6 +22483,7 @@ undecided	1788	junk	R. L.	R.I.	weak	4/38 linked, name agrees 2, differs 1, first
 undecided	1761	unlisted	B. A.	B & A	weak	9/37 linked, name agrees 3, differs 0, first pages 6 against 2 by chance	17/37	1 B. A. 1898
 undecided	1720	junk	H. D.	Harr.	weak	0/39 linked, name agrees 0, differs 0, first pages 0 against 0 by chance	9/39	67 H. D. 3
 undecided	1710	junk	Br. Sup.	Ves Sen Supp	weak	1/40 linked, name agrees 0, differs 1, first pages 2 against 1 by chance	19/40	1 Br. Sup. 126
+undecided	1707	unlisted	Forrester	Cas T Talbot	weak	3/30 linked, name agrees 2, differs 2, first pages 5 against 3 by chance	23/30	Forrester 6
 undecided	1702	junk	B.		noreading		22/39	1 B. 651
 undecided	1684	unlisted	Gilb.	Gilb Rep	weak	15/34 linked, name agrees 4, differs 1, first pages 14 against 14 by chance	10/34	Gilb. 300
 undecided	1683	junk	Daniels	Dan	weak	0/35 linked, name agrees 0, differs 0, first pages 0 against 0 by chance	27/35	Daniels, 1299
@@ -22672,6 +22669,7 @@ undecided	690	unlisted	Asp. M.	Asp. M.C.	weak	0/12 linked, name agrees 0, differ
 undecided	690	unlisted	Cr. &	Cr & M	weak	6/18 linked, name agrees 0, differs 2, first pages 4 against 0 by chance	15/18	1 Cr. & 64
 undecided	689	unlisted	W. P.	W.N.C.	weak	1/35 linked, name agrees 0, differs 0, first pages 1 against 0 by chance	10/35	10 W. P. 281
 undecided	682	junk	CI.	L.R.Ch.	weak	0/38 linked, name agrees 0, differs 0, first pages 25 against 21 by chance, stubs 25	24/38	2 CI. 361
+undecided	681	unlisted	Weekly Notes	W.N.C.	weak	1/40 linked, name agrees 1, differs 1, first pages 2 against 0 by chance	28/40	8 Weekly Notes, 133
 undecided	680	unlisted	English	Eng. L. & Eq.	weak	0/35 linked, name agrees 0, differs 0, first pages 6 against 0 by chance, stubs 6	27/35	3 English, 429
 undecided	677	unlisted	W. H.	W.R.	weak	0/40 linked, name agrees 0, differs 0, first pages 35 against 26 by chance, stubs 35	11/40	29 W. H. 506
 undecided	673	unlisted	Jr.	Johns.	weak	5/40 linked, name agrees 0, differs 0, first pages 5 against 4 by chance	11/40	11 Jr. 485
@@ -22741,6 +22739,7 @@ undecided	566	unlisted	W. W. & H.	W.W. Harr.	weak	0/33 linked, name agrees 0, di
 undecided	563	junk	& S Vict. c.		noreading		1/28	7 & S Vict. c. 110
 undecided	561	unlisted	M. & B.	M & Rob	weak	11/38 linked, name agrees 6, differs 1, first pages 11 against 7 by chance	24/38	1 M. & B. 218
 undecided	559	unlisted	R. (J.C.)	Johns. Ch.	weak	1/38 linked, name agrees 0, differs 1, first pages 2 against 1 by chance	29/38	15 R. (J.C.) 51
+undecided	557	unlisted	Bankr. Reg.	A.B.R.	stubonly	0/36 linked, name agrees 0, differs 0, first pages 33 against 14 by chance, stubs 33	23/36	11 Bankr. Reg. 134
 undecided	557	unlisted	J. C.	Jac & W	weak	1/38 linked, name agrees 0, differs 3, first pages 3 against 0 by chance	23/38	2 J. C. 75
 undecided	557	unlisted	Mars.	Mass.	weak	11/38 linked, name agrees 5, differs 1, first pages 12 against 5 by chance	12/38	2 Mars. 362
 undecided	556	unlisted	W. C. B.	W. L. B.	weak	0/39 linked, name agrees 0, differs 0, first pages 0 against 0 by chance	36/39	2 W. C. B. 266
@@ -22792,6 +22791,7 @@ undecided	516	unlisted	B. J. P.	L.J.P.C.	weak	0/40 linked, name agrees 0, differ
 undecided	515	unlisted	CH.	L.R.Ch.	weak	0/39 linked, name agrees 0, differs 0, first pages 13 against 10 by chance, stubs 13	15/39	4 CH. 11
 undecided	515	unlisted	Pearson	Parsons	weak	0/39 linked, name agrees 0, differs 1, first pages 1 against 1 by chance	32/39	1 Pearson, 266
 undecided	515	unlisted	W. L.	W. C. L. J.	weak	0/40 linked, name agrees 0, differs 0, first pages 0 against 0 by chance	14/40	29 W. L. 520
+undecided	513	unlisted	Ir. Law R.	L.R.Ir.	stubonly	0/29 linked, name agrees 0, differs 0, first pages 24 against 9 by chance, stubs 24	27/29	9 Ir. Law R. 335
 undecided	510	junk	By the		noreading		11/37	1 By the 3
 undecided	510	unlisted	N. P. n. s.		noreading		25/35	11 N. P. n. s. 417
 undecided	510	unlisted	Am. I.	A.	weak	9/40 linked, name agrees 0, differs 1, first pages 10 against 4 by chance	11/40	20 Am. I. 11

@@ -24,7 +24,8 @@ A spelling becomes one of four things (issue #407):
   junk      Something that is not a report of cases: a treatise, a statute
             cited some other way, a periodical, a cross-reference, a date,
             prose, or a fragment too short to be read.
-  nothing   Everything else stays as it is, to be read another day.
+  nothing   Everything else stays as it is, to be read another day, and so
+            does a spelling the hand file says to leave.
 
 A spelling the whitelist already calls junk is changed only where the probe
 or a hand reading shows it is a reporter or a regnal statute.
@@ -294,6 +295,9 @@ for r in rows:
     sp, junk_now = r["found"], r["status"] == "junk"
     h = hand.get(sp)
     if h:
+        if h == "leave":
+            left.append(r)
+            continue
         if h.startswith("new:"):
             pending.append((r, h[4:]))
             continue
