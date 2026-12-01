@@ -530,6 +530,33 @@ func (s *LinkerDBStore) LoadOCRCorrections(ctx context.Context) ([]*sources.OCRS
 	return subs, nil
 }
 
+// LoadReporterTitles loads the titles of the reporters that have one, keyed
+// by reporter_standard. A statute row is not a reporter of cases and is left
+// out.
+func (s *LinkerDBStore) LoadReporterTitles(ctx context.Context) (map[string]string, error) {
+	rows, err := s.DB.Query(ctx, `
+		SELECT reporter_standard, reporter_title
+		FROM legalhist.reporters
+		WHERE reporter_title IS NOT NULL AND COALESCE(type, '') <> 'statute'`)
+	if err != nil {
+		return nil, fmt.Errorf("loading reporter titles: %w", err)
+	}
+	defer rows.Close()
+
+	titles := make(map[string]string)
+	for rows.Next() {
+		var std, title string
+		if err := rows.Scan(&std, &title); err != nil {
+			return nil, fmt.Errorf("scanning reporter title: %w", err)
+		}
+		titles[std] = title
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("iterating reporter titles: %w", err)
+	}
+	return titles, nil
+}
+
 // loadYears runs a query that returns (id, year) rows and collects them into a
 // map. The queries leave out rows with no year, so a missing key means the year
 // is unknown.

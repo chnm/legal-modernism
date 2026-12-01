@@ -71,6 +71,9 @@ func (f *fakeStore) LoadERCaseNames(context.Context) (map[string]citations.ERNam
 func (f *fakeStore) LoadOCRCorrections(context.Context) ([]*sources.OCRSubstitution, error) {
 	return nil, f.step("ocr")
 }
+func (f *fakeStore) LoadReporterTitles(context.Context) (map[string]string, error) {
+	return nil, f.step("titles")
+}
 
 func TestLoad(t *testing.T) {
 	std := "Mass."

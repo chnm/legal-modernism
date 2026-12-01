@@ -20,6 +20,11 @@ func linkCitation(c *citations.UnlinkedCitation, t *Tables) *citations.LinkResul
 		entry, ok = t.spellings.resolve(c.ReporterAbbr)
 	}
 	if !ok {
+		// Nothing reads the spelling. The citation may still say which
+		// reporter it means, by the case name printed with it (issue #506).
+		if byName := byNearSpelling(c, t); byName != nil {
+			return byName
+		}
 		result.Status = citations.StatusSkippedNotWhitelisted
 		return result
 	}

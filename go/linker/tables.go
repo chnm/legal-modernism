@@ -59,6 +59,20 @@ type Tables struct {
 	// (issue #323). Nil until SetNames is called, and then nothing is
 	// compared.
 	names *nameIndex
+
+	// near finds the reporters an unlisted spelling is near, so that a
+	// citation can be linked by its printed case name when its spelling
+	// cannot be read (issue #506). Nil until SetReporterTitles is called, and
+	// then no unlisted spelling is read this way.
+	near *nearIndex
+}
+
+// SetReporterTitles gives the tables the reporters' titles (reporter_standard
+// to reporter_title) and builds the index of near spellings from them and the
+// whitelist. Without it, and without SetNames, an unlisted spelling is skipped
+// as it always was.
+func (t *Tables) SetReporterTitles(titles map[string]string) {
+	t.near = newNearIndex(t.whitelist, titles)
 }
 
 // NewTables assembles the linking tables from the loaded lookups, building the
