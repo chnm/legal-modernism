@@ -15,6 +15,9 @@ type SingleVolReporter struct {
 type YearCitedReporter struct {
 	Standard string
 	Abbr     string
+	// From is the reporter's cited_by_year_from: the first year from which it
+	// is cited by year.
+	From int
 }
 
 // Store is an interface describing a data store for objects relating to citations.
