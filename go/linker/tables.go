@@ -18,6 +18,10 @@ import (
 // safe to share across the insert workers.
 type Tables struct {
 	whitelist map[string]*citations.WhitelistEntry
+	// spellings reads a spelling the whitelist does not list as the listed
+	// spelling it differs from only in punctuation, a trailing "Rep.", a pin
+	// marker or a place in parentheses (issue #407).
+	spellings *spellingIndex
 	diffvols  map[string]map[int]*citations.DiffVolEntry
 	capCites  map[string]int64
 	// capShared holds the cites capCites leaves out because several CAP cases
@@ -68,6 +72,7 @@ func NewTables(
 ) *Tables {
 	return &Tables{
 		whitelist:    whitelist,
+		spellings:    newSpellingIndex(whitelist),
 		diffvols:     diffvols,
 		capCites:     capCites,
 		capShared:    capShared,
