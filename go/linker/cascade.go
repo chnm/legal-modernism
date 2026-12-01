@@ -2,6 +2,7 @@ package linker
 
 import (
 	"fmt"
+	"strings"
 
 	"github.com/lmullen/legal-modernism/go/citations"
 )
@@ -74,25 +75,66 @@ func linkCitation(c *citations.UnlinkedCitation, t *Tables) *citations.LinkResul
 }
 
 // readings returns the order in which a spelling's readings are tried: its
-// own reporter, then its fallback (or nil). When the citing document is of
-// the fallback's jurisdiction and not of the spelling's own, the two trade
-// places (issue #401). "2 Hill 93" in a New York opinion is Hill's New York
-// Reports, not Hill's three volumes of South Carolina Law Reports that bare
-// "Hill" names elsewhere, and a South Carolina reading of a New York cite
-// that happens to land on a page some S.C. case begins on is a wrong link
-// the fallback could never undo, since the fallback runs only after a miss.
-// The citing jurisdiction is known only for a CAP opinion; a treatise's is
-// "", which never reorders.
+// own reporter, then its fallback (or nil). Two things about the citing
+// document can change that.
+//
+// Its date (issue #461). A document cannot cite a reporter that began after
+// it was published, so when one of the two readings is of such a reporter the
+// other is the only reading: "1 N. R. 64" in a book of 1831 is not the New
+// Reports of 1862, and "2 Wash. 100" in one of 1850 is not the Washington
+// Reports of 1889. This is decided before anything is probed, because the
+// later reporter is where the wrong links come from: its volume has a page of
+// that number, or the stub registry has a stub at it. It is applied only
+// between two listed readings, never to refuse a spelling's only one:
+// legalhist.reporters.year_start is wrong for some rows, and a row with
+// nothing to fall back to is left as it was.
+//
+// Its jurisdiction (issue #401). When the citing document is of the
+// fallback's jurisdiction and not of the spelling's own, the two trade
+// places. "2 Hill 93" in a New York opinion is Hill's New York Reports, not
+// Hill's three volumes of South Carolina Law Reports that bare "Hill" names
+// elsewhere, and a South Carolina reading of a New York cite that happens to
+// land on a page some S.C. case begins on is a wrong link the fallback could
+// never undo, since the fallback runs only after a miss. A CAP opinion's
+// jurisdiction is its state. A British treatise's is "uk", which tells
+// Johnson's Vice-Chancellor's Reports from Johnson's New York Reports in an
+// English book (issue #461); an American treatise has none, because an
+// American book cites the English reports too often for its country to say
+// which is meant. A document with none never reorders.
 func readings(c *citations.UnlinkedCitation, entry *citations.WhitelistEntry) (first, second *citations.WhitelistEntry) {
 	fb := entry.Fallback
 	if fb == nil {
 		return entry, nil
 	}
+	ownLate, fbLate := beganAfter(entry, c), beganAfter(fb, c)
+	switch {
+	case ownLate && !fbLate:
+		return fb, nil
+	case fbLate && !ownLate:
+		return entry, nil
+	}
 	home := c.SourceJurisdiction
-	if home != "" && fb.Jurisdiction == home && entry.Jurisdiction != home {
+	if home != "" && inJurisdiction(fb.Jurisdiction, home) && !inJurisdiction(entry.Jurisdiction, home) {
 		return fb, entry
 	}
 	return entry, fb
+}
+
+// beganAfter reports whether a reporter began after the citing document was
+// published. An unknown year on either side is no evidence, and a reporter
+// that began in the document's own year could be cited in it.
+func beganAfter(entry *citations.WhitelistEntry, c *citations.UnlinkedCitation) bool {
+	return entry.YearStart != 0 && c.SourceYear != nil && entry.YearStart > *c.SourceYear
+}
+
+// inJurisdiction reports whether a reporter's jurisdiction is the citing
+// document's: the same code, or, for a document known only by its country,
+// any code of that country ("uk:cp" is in "uk").
+func inJurisdiction(reporter, home string) bool {
+	if reporter == home {
+		return true
+	}
+	return !strings.Contains(home, ":") && strings.HasPrefix(reporter, home+":")
 }
 
 // route sends a citation down the English Reports or the US cascade by its

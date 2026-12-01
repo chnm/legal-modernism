@@ -72,6 +72,13 @@ func (s *CorpusStore) Prepare(ctx context.Context) error {
 // SourceYear nil, which is what left the psmid out of the map before.
 func NewMOMLCorpusStore(db *pgxpool.Pool) *CorpusStore {
 	var years map[string]int
+	// The volumes of the British treatises, for choosing between a spelling's
+	// two readings (issue #461): their citations carry the jurisdiction "uk".
+	// Only they do. A British book seldom cites an American report, so in one
+	// a spelling that could be either is the British reporter; an American
+	// book cites the English reports constantly, so its country says nothing
+	// about which is meant, and its citations carry no jurisdiction.
+	var british map[string]bool
 	s := &CorpusStore{
 		DB: db,
 		stream: `
@@ -98,6 +105,29 @@ func NewMOMLCorpusStore(db *pgxpool.Pool) *CorpusStore {
 			slog.Warn("no treatise years loaded; no link will be refused as anachronistic (issue #319)")
 		}
 		slog.Info("loaded treatise years", "treatises", len(years))
+
+		british = make(map[string]bool, 12_000)
+		rows, err := db.Query(ctx, `
+			SELECT v.psmid
+			FROM moml.volumes v
+			JOIN moml.editions e ON e.bibliographicid = v.bibliographicid
+			JOIN moml.treatises t ON t.bibliographicid = COALESCE(e.copy_of, e.bibliographicid)
+			WHERE t.jurisdiction = 'UK'`)
+		if err != nil {
+			return fmt.Errorf("loading British treatise volumes: %w", err)
+		}
+		defer rows.Close()
+		for rows.Next() {
+			var psmid string
+			if err := rows.Scan(&psmid); err != nil {
+				return fmt.Errorf("scanning British treatise volume: %w", err)
+			}
+			british[psmid] = true
+		}
+		if err := rows.Err(); err != nil {
+			return fmt.Errorf("iterating British treatise volumes: %w", err)
+		}
+		slog.Info("loaded British treatise volumes", "volumes", len(british))
 		return nil
 	}
 	s.scan = func(rows pgx.Rows, c *UnlinkedCitation) error {
@@ -107,6 +137,9 @@ func NewMOMLCorpusStore(db *pgxpool.Pool) *CorpusStore {
 		}
 		if y, ok := years[psmid]; ok {
 			c.SourceYear = &y
+		}
+		if british[psmid] {
+			c.SourceJurisdiction = "uk"
 		}
 		return nil
 	}
