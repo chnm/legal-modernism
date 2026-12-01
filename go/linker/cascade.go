@@ -15,6 +15,11 @@ func linkCitation(c *citations.UnlinkedCitation, t *Tables) *citations.LinkResul
 	// already the whole explanation, and there was no cascade to reach a tier in.
 	entry, ok := t.whitelist[c.ReporterAbbr]
 	if !ok {
+		// A spelling the whitelist does not list may still be a listed one
+		// with something added or left off (issue #407).
+		entry, ok = t.spellings.resolve(c.ReporterAbbr)
+	}
+	if !ok {
 		result.Status = citations.StatusSkippedNotWhitelisted
 		return result
 	}
