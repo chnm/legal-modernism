@@ -242,3 +242,103 @@ func TestLinkCitation_PrintedNameChoosesTheReading(t *testing.T) {
 	assert.Equal(t, citations.StatusNoMatch, got.Status)
 	assert.Equal(t, citations.TierUKNameMismatch, got.MatchTier)
 }
+
+// TestLinkCitation_PrintedNameInAnotherVolume covers issue #249: a citation
+// whose volume was misprinted, misread or left out is linked to the case of
+// the printed name that begins on the cited page of another volume of the
+// reporter, when exactly one does.
+func TestLinkCitation_PrintedNameInAnotherVolume(t *testing.T) {
+	mass, tr := "Mass.", "TR"
+	whitelist := map[string]*citations.WhitelistEntry{
+		"Mass.": {ReporterStandard: &mass},
+		"T. R.": {ReporterStandard: &tr, UK: true},
+	}
+	// Brown v. Clark begins at page 150 of volume 12, and Smith v. Jones at
+	// page 300 of volumes 12 and 14 both.
+	capCites := map[string]int64{
+		"12 Mass. 150": 12150, "12 Mass. 300": 12300,
+		"13 Mass. 150": 13150, "13 Mass. 500": 13500,
+		"14 Mass. 300": 14300,
+	}
+	erCites := map[string]citations.ERCase{
+		"3 TR 377": {ID: "er-3-377", Cases: 1},
+		"4 TR 100": {ID: "er-4-100", Cases: 1},
+	}
+	tables := NewTables(whitelist, nil, capCites, nil, nil, nil, nil, erCites, nil, Years{
+		CAP: map[int64]int{12150: 1815, 12300: 1815, 13150: 1816, 13500: 1816, 14300: 1817},
+	})
+	tables.SetNames(Names{
+		CAP: map[int64]string{12150: "Brown v. Clark", 12300: "Smith v. Jones", 13150: "Ward v. Hill", 13500: "Dole v. Stone", 14300: "Smith v. Jones"},
+		ER: map[string]citations.ERNames{
+			"er-3-377": {Title: "Hyde v Hill"},
+			"er-4-100": {Title: "Doe v Roe"},
+		},
+	})
+	cite := func(vol *int, abbr string, page int, name string) citations.UnlinkedCitation {
+		return citations.UnlinkedCitation{ID: uuid.New(), Volume: vol, ReporterAbbr: abbr, Page: page,
+			CaseName: name, CaseNameSource: citations.CaseNameDirect}
+	}
+
+	// "18 Mass. 150" for 12 Mass. 150: volume 18 is not in CAP at all.
+	c := cite(ptr(18), "Mass.", 150, "Brown v. Clark")
+	got := tables.Link(&c)
+	assert.Equal(t, citations.StatusLinkedCAP, got.Status)
+	assert.Equal(t, citations.TierCAPNameVolume, got.MatchTier)
+	assert.Equal(t, ptr(int64(12150)), got.CAPCaseID)
+	assert.Equal(t, ptr("12 Mass. 150"), got.CiteLinked)
+	assert.Equal(t, "full", got.NameCheck)
+
+	// "13 Mass. 150": the page begins another case in the cited volume, and
+	// the case of the printed name begins on that page of volume 12.
+	c = cite(ptr(13), "Mass.", 150, "Brown v. Clark")
+	got = tables.Link(&c)
+	assert.Equal(t, citations.TierCAPNameVolume, got.MatchTier)
+	assert.Equal(t, ptr(int64(12150)), got.CAPCaseID)
+
+	// The cited volume is searched first: a pin cite into it wins.
+	c = cite(ptr(13), "Mass.", 510, "Dole v. Stone")
+	got = tables.Link(&c)
+	assert.Equal(t, citations.TierCAPNamePin, got.MatchTier)
+
+	// Two volumes have a case of the name on the page: nothing says which.
+	c = cite(ptr(13), "Mass.", 300, "Smith v. Jones")
+	got = tables.Link(&c)
+	assert.Equal(t, citations.StatusNoMatch, got.Status)
+	assert.Equal(t, citations.TierUSPageAbsent, got.MatchTier)
+
+	// One party of two is not enough to change volumes.
+	c = cite(ptr(18), "Mass.", 150, "Brown v. Robinson")
+	got = tables.Link(&c)
+	assert.Equal(t, citations.StatusNoMatch, got.Status)
+
+	// The right name on another page of another volume is not enough either.
+	c = cite(ptr(18), "Mass.", 151, "Brown v. Clark")
+	got = tables.Link(&c)
+	assert.Equal(t, citations.StatusNoMatch, got.Status)
+
+	// A case decided after the citing document is not found this way.
+	c = cite(ptr(18), "Mass.", 150, "Brown v. Clark")
+	c.SourceYear = ptr(1810)
+	got = tables.Link(&c)
+	assert.Equal(t, citations.StatusNoMatch, got.Status)
+
+	// A citation with no volume at all, to a reporter of several.
+	c = cite(nil, "Mass.", 150, "Brown v. Clark")
+	got = tables.Link(&c)
+	assert.Equal(t, citations.TierCAPNameVolume, got.MatchTier)
+	assert.Equal(t, ptr(int64(12150)), got.CAPCaseID)
+
+	// The English Reports: "4 T. R. 377" for 3 T. R. 377.
+	c = cite(ptr(4), "T. R.", 377, "Hyde v. Hill")
+	got = tables.Link(&c)
+	assert.Equal(t, citations.StatusLinkedEnglishReports, got.Status)
+	assert.Equal(t, citations.TierERNameVolume, got.MatchTier)
+	assert.Equal(t, ptr("er-3-377"), got.ERCaseID)
+	assert.Equal(t, ptr("3 TR 377"), got.CiteLinked)
+
+	// Without a printed name nothing is searched.
+	c = cite(ptr(18), "Mass.", 150, "")
+	got = tables.Link(&c)
+	assert.Equal(t, citations.StatusNoMatch, got.Status)
+	assert.Equal(t, citations.TierUSVolumeAbsent, got.MatchTier)
+}
