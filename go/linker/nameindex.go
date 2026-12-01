@@ -44,6 +44,10 @@ type nameIndex struct {
 	erNames  map[string]erParsed
 	capVols  map[string][]pagedCase[int64]
 	erVols   map[string][]pagedCase[string]
+	// capReps and erReps list each reporter's volume keys, so that every
+	// volume of a reporter can be searched for a case that begins on one page.
+	capReps map[string][]string
+	erReps  map[string][]string
 }
 
 // erParsed is an English Reports case's two names, parsed once at startup:
@@ -65,6 +69,8 @@ func (t *Tables) SetNames(n Names) {
 		erNames:  make(map[string]erParsed, len(n.ER)),
 		capVols:  make(map[string][]pagedCase[int64]),
 		erVols:   make(map[string][]pagedCase[string]),
+		capReps:  make(map[string][]string),
+		erReps:   make(map[string][]string),
 	}
 	for id, names := range n.ER {
 		ix.erNames[id] = erParsed{name: parseName(rewrite(names.Name)), title: parseName(rewrite(names.Title))}
@@ -75,6 +81,9 @@ func (t *Tables) SetNames(n Names) {
 			return
 		}
 		key := volumeKey(vol, reporter)
+		if _, seen := ix.capVols[key]; !seen {
+			ix.capReps[reporter] = append(ix.capReps[reporter], key)
+		}
 		ix.capVols[key] = append(ix.capVols[key], pagedCase[int64]{page: page, id: id})
 	}
 	for cite, id := range t.capCites {
@@ -91,6 +100,9 @@ func (t *Tables) SetNames(n Names) {
 			continue
 		}
 		key := volumeKey(vol, reporter)
+		if _, seen := ix.erVols[key]; !seen {
+			ix.erReps[reporter] = append(ix.erReps[reporter], key)
+		}
 		if er.Ambiguous {
 			for _, id := range er.IDs {
 				ix.erVols[key] = append(ix.erVols[key], pagedCase[string]{page: page, id: id})
@@ -116,6 +128,12 @@ func (t *Tables) SetNames(n Names) {
 			}
 			return cases[i].id < cases[j].id
 		})
+	}
+	for _, keys := range ix.capReps {
+		sort.Strings(keys)
+	}
+	for _, keys := range ix.erReps {
+		sort.Strings(keys)
 	}
 	t.names = ix
 }
@@ -260,6 +278,58 @@ func joinCite(key string, page int) string {
 	return vol + " " + reporter + " " + strconv.Itoa(page)
 }
 
+// byNameAtPage looks through every other volume of the reporters the probes
+// named for a case of the printed name that begins on the cited page (issue
+// #249). A citation whose volume was misprinted or misread -- "54 Conn. 117"
+// for 84 Conn. 117, "09 Pa. St. 471" for 69 -- or left out, as the old English
+// reports paged straight through their volumes often are ("Cowp. 469"), names
+// a page that begins the case in one volume of the reporter and no other. The
+// page and both parties must agree, and exactly one case may do so: anything
+// less is as likely another case as the one cited.
+func byNameAtPage[K comparable](printed parties, page int, vols map[string][]pagedCase[K], reps map[string][]string, probes []string, grade func(K) (NameMatch, bool), admit func(K) bool) (named[K], bool) {
+	cited := make(map[string]bool)
+	var reporters []string
+	seenRep := make(map[string]bool)
+	for _, p := range probes {
+		vol, reporter, _, ok := splitCite(p)
+		if !ok {
+			continue
+		}
+		cited[volumeKey(vol, reporter)] = true
+		if !seenRep[reporter] {
+			seenRep[reporter] = true
+			reporters = append(reporters, reporter)
+		}
+	}
+	var found named[K]
+	n := 0
+	seen := make(map[K]bool)
+	for _, reporter := range reporters {
+		for _, key := range reps[reporter] {
+			if cited[key] {
+				continue // the cited volume was searched by byName
+			}
+			cases := vols[key]
+			i := sort.Search(len(cases), func(i int) bool { return cases[i].page >= page })
+			for ; i < len(cases) && cases[i].page == page; i++ {
+				id := cases[i].id
+				if seen[id] {
+					continue
+				}
+				m, onePartyRecorded := grade(id)
+				full := m == NameFull || (m == NameSingle && len(printed.b) == 0 && onePartyRecorded)
+				if !full || !admit(id) {
+					continue
+				}
+				seen[id] = true
+				found = named[K]{id: id, page: page, match: m, cite: joinCite(key, page)}
+				n++
+			}
+		}
+	}
+	return found, n == 1
+}
+
 // volumeKeys returns the reporter-volume keys of the cite strings probed, in
 // order and without repeats.
 func volumeKeys(probes []string) []string {
@@ -307,6 +377,47 @@ func (t *Tables) erByName(printed parties, page int, probes []string, gate *year
 	}
 	g := *gate
 	return byName(printed, page, t.names.erVols, volumeKeys(probes),
+		func(id string) (NameMatch, bool) {
+			n, ok := t.names.erNames[id]
+			if !ok {
+				return NameUnknown, false
+			}
+			a, b := compareNames(printed, n.name), compareNames(printed, n.title)
+			one := len(n.title.b) == 0 && len(n.name.b) == 0
+			if b > a {
+				return b, one
+			}
+			return a, one
+		},
+		func(id string) bool { return admits(&g, t.years.ER, id) })
+}
+
+// capByNameAtPage looks for the CAP case of the printed name that begins on
+// the cited page of another volume of the reporter. See byNameAtPage.
+func (t *Tables) capByNameAtPage(printed parties, page int, probes []string, gate *yearGate) (named[int64], bool) {
+	if t.names == nil || printed.empty() {
+		return named[int64]{}, false
+	}
+	g := *gate
+	return byNameAtPage(printed, page, t.names.capVols, t.names.capReps, probes,
+		func(id int64) (NameMatch, bool) {
+			name, ok := t.names.capNames[id]
+			if !ok {
+				return NameUnknown, false
+			}
+			rec := parseName(t.names.rewrite(name))
+			return compareNames(printed, rec), len(rec.b) == 0
+		},
+		func(id int64) bool { return admits(&g, t.years.CAP, id) })
+}
+
+// erByNameAtPage is capByNameAtPage for the English Reports.
+func (t *Tables) erByNameAtPage(printed parties, page int, probes []string, gate *yearGate) (named[string], bool) {
+	if t.names == nil || printed.empty() {
+		return named[string]{}, false
+	}
+	g := *gate
+	return byNameAtPage(printed, page, t.names.erVols, t.names.erReps, probes,
 		func(id string) (NameMatch, bool) {
 			n, ok := t.names.erNames[id]
 			if !ok {

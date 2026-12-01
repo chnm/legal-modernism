@@ -263,7 +263,9 @@ const (
 	TierCAPSharedName = "cap_shared_name" // a cite several CAP cases share, linked to the one of the printed name
 	TierCAPNamePin    = "cap_name_pin"    // the case of the printed name that begins before the cited page of the volume: a pin cite
 	TierCAPNamePage   = "cap_name_page"   // the case of the printed name that begins after the cited page: a misprinted or misread page
+	TierCAPNameVolume = "cap_name_volume" // the case of the printed name that begins on the cited page of another volume of the reporter: a volume misprinted, misread or left out (#249)
 	TierERSharedName  = "er_shared_name"  // as cap_shared_name, in the English Reports
 	TierERNamePin     = "er_name_pin"     // as cap_name_pin
 	TierERNamePage    = "er_name_page"    // as cap_name_page
+	TierERNameVolume  = "er_name_volume"  // as cap_name_volume
 )
