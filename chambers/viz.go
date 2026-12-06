@@ -14,8 +14,8 @@ import (
 // at /api/viz/<name> that serves a plain JSON array the chart module under
 // static/viz/ draws. The handlers read nothing but the API's view, so the page
 // renders without the database and the script shows the 503 when the view is
-// not populated yet. A visualization whose data is not in the database yet
-// serves it from the embedded files of data/ instead (data.go).
+// not populated yet. A finished visualization is published on the website as
+// a static page (website/content/visualizations/) and leaves chambers.
 
 // vizPage is the data of a visualization page.
 type vizPage struct {
@@ -219,17 +219,12 @@ func (s *server) handleVizJurisdictionTotalsAPI(w http.ResponseWriter, r *http.R
 	writeJSON(w, data)
 }
 
-// handleVizFieldCode renders the Field Code network (issue #117): figure 5 of
-// Funk and Mullen, "The Spine of American Law" (AHR 2018), the codes of civil
-// procedure of the nineteenth-century United States connected by the sections
-// they borrowed from one another, as an interactive force layout. The page is
-// a shell; the script fetches the two arrays embedded from data/, which
-// scripts/field-code-network derives from the article's research compendium.
-func (s *server) handleVizFieldCode(w http.ResponseWriter, r *http.Request) {
-	s.render(w, r, "viz_field_code.html", http.StatusOK, vizPage{Page{
-		Title: "The migration of the Field Code", Section: "viz",
-	}})
-}
+// publicFieldCodeURL is where the Field Code network (issue #117) is
+// published: figure 5 of Funk and Mullen, "The Spine of American Law" (AHR
+// 2018), as an interactive network. It was drafted in chambers at
+// /viz/field-code and moved to the website, a static page whose chart and
+// data are under website/assets/viz/field-code/.
+const publicFieldCodeURL = "https://legalmodernism.org/visualizations/field-code/"
 
 // stephenWorkID is Stephen on Pleading in moml.works, the work whose
 // editions Claude read for citations in issue #439.

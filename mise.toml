@@ -11,3 +11,6 @@ go = "1.27"
 dbmate = "2.38.1"
 # The website in website/. Keep in step with website/Dockerfile.
 hugo-extended = "0.161.1"
+# The website's visualizations: `npm ci` in website/ installs the libraries
+# Hugo bundles (website/Makefile runs it).
+node = "24"

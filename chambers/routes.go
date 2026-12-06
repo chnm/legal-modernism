@@ -56,9 +56,9 @@ func (s *server) routes() http.Handler {
 	mux.HandleFunc("GET /api/viz/jurisdictions", s.handleVizJurisdictionsAPI)
 	mux.HandleFunc("GET /api/viz/jurisdictions/totals", s.handleVizJurisdictionTotalsAPI)
 	mux.HandleFunc("GET /api/viz/jurisdictions/{slug}", s.handleVizJurisdictionAPI)
-	mux.HandleFunc("GET /viz/field-code", s.handleVizFieldCode)
-	mux.HandleFunc("GET /api/viz/field-code/codes", serveData("field-code-codes.json"))
-	mux.HandleFunc("GET /api/viz/field-code/borrowings", serveData("field-code-borrowings.json"))
+	// The Field Code network was drafted here and now lives on the website
+	// (issue #117); the old address follows it.
+	mux.Handle("GET /viz/field-code", http.RedirectHandler(publicFieldCodeURL, http.StatusFound))
 	mux.HandleFunc("GET /viz/stephen", s.handleVizStephen)
 	mux.HandleFunc("GET /api/viz/stephen", s.handleVizStephenAPI)
 

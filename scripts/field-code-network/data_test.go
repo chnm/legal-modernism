@@ -2,17 +2,21 @@ package main
 
 import (
 	"encoding/json"
+	"os"
+	"path/filepath"
 	"testing"
 
 	"github.com/stretchr/testify/require"
 )
 
-// TestFieldCodeData checks the embedded data of the Field Code network holds
-// together: every borrowing joins two codes that exist, no code borrows from
+// TestFieldCodeData checks that the data the website serves for the Field
+// Code network (website/assets/viz/field-code/data.json, which this program
+// writes) holds together: every borrowing joins two codes that exist, no code borrows from
 // a later one, the categories and distances agree, the seven drafts of the
 // Field Code are the codes at distance 0, every code has a drawn borrowing
 // and its place in the figure, and the borrowings the figure does not draw
-// each touch one of its codes.
+// each touch one of its codes and are of at least ten sections, the fewest
+// the chart's tooltip lists.
 func TestFieldCodeData(t *testing.T) {
 	type code struct {
 		Code            string   `json:"code"`
@@ -43,14 +47,14 @@ func TestFieldCodeData(t *testing.T) {
 		InFigure         bool    `json:"in_figure"`
 	}
 
-	var codes []code
-	b, err := dataFS.ReadFile("data/field-code-codes.json")
+	var data struct {
+		Codes      []code      `json:"codes"`
+		Borrowings []borrowing `json:"borrowings"`
+	}
+	b, err := os.ReadFile(filepath.Join("..", "..", "website", "assets", "viz", "field-code", "data.json"))
 	require.NoError(t, err)
-	require.NoError(t, json.Unmarshal(b, &codes))
-	var borrowings []borrowing
-	b, err = dataFS.ReadFile("data/field-code-borrowings.json")
-	require.NoError(t, err)
-	require.NoError(t, json.Unmarshal(b, &borrowings))
+	require.NoError(t, json.Unmarshal(b, &data))
+	codes, borrowings := data.Codes, data.Borrowings
 
 	require.NotEmpty(t, codes)
 	require.NotEmpty(t, borrowings)
@@ -128,6 +132,8 @@ func TestFieldCodeData(t *testing.T) {
 			inNetwork[e.Borrower] = true
 			inNetwork[e.BorrowedFrom] = true
 			drawn++
+		} else {
+			require.GreaterOrEqual(t, e.SectionsBorrowed, 10, "%s from %s is too small to be listed", e.Borrower, e.BorrowedFrom)
 		}
 	}
 	for _, c := range codes {

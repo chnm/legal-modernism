@@ -26,20 +26,29 @@
 
 	<div class="container-fluid">
 
-		{{ range where .Site.RegularPages "Type" "work" }}
+		{{/* The work the project has published elsewhere (content/work) and the
+		visualizations published here (content/visualizations), newest first. A
+		visualization links to its own page and is described by its `listing`. */}}
+		{{ range where .Site.RegularPages "Type" "in" (slice "work" "visualizations") }}
 		<div class="row publication-item">
-			{{ if .Params.External }}
+			{{ $href := .Params.External }}
+			{{ if eq .Type "visualizations" }}{{ $href = .RelPermalink }}{{ end }}
+			{{ if $href }}
 			<div class="col-sm-4">
 				{{ $img := .Resources.GetMatch "thumbnail.png"}}
 				{{ $thumb1x := $img.Fill "300x200 TopLeft webp" }}
 				{{ $thumb2x := $img.Fill "600x400 TopLeft webp" }}
 				{{ $alt := .Params.Alt | default (printf "Thumbnail for %s" .Title) }}
-				<a href="{{ .Params.External }}">
+				<a href="{{ $href }}">
 					<img class="img-thumbnail" src="{{ $thumb2x.RelPermalink }}" srcset="{{ $thumb1x.RelPermalink }} 1x, {{ $thumb2x.RelPermalink }} 2x" alt="{{ $alt }}" />
 				</a>
 			</div>
 			<div class="col-sm-8">
+				{{ if eq .Type "visualizations" }}
+				<p>{{ .Params.listing | default .Description | markdownify }}</p>
+				{{ else }}
 				{{ .Content }}
+				{{ end }}
 			</div>
 			{{ end}}
 			{{ if .Params.Video }}

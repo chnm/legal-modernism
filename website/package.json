@@ -1,0 +1,14 @@
+{
+  "name": "legal-modernism-website",
+  "private": true,
+  "description": "Libraries for the visualizations of legalmodernism.org, which Hugo bundles with js.Build. Run `npm ci` before `hugo`.",
+  "license": "MIT",
+  "dependencies": {
+    "d3-array": "3.2.5",
+    "d3-drag": "3.0.1",
+    "d3-scale": "4.0.3",
+    "d3-selection": "3.0.1",
+    "d3-transition": "3.0.2",
+    "d3-zoom": "3.0.1"
+  }
+}

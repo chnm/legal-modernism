@@ -2,8 +2,11 @@
 // the typefaces, the colours fixed for categories (the colour registry), the
 // type sizes, the stylesheet for a visualization's anatomy, and the number
 // formats. Every chart module imports from here and nothing else sets a font,
-// a size or a colour, so the Hugo site can import the same module and the
-// charts look the same there. Dark mode is not built yet; the colours are
+// a size or a colour, so the charts look the same in chambers and on the
+// website. The module is kept in two places, chambers/static/viz/ and
+// website/assets/viz/lib/, because neither build can read the other's tree;
+// the two copies must be identical, and a test in chambers fails when they
+// are not. Dark mode is not built yet; the colours are
 // here so it can be.
 
 // Typefaces. IBM Plex Sans is the face of the website and chambers; Plex Mono
@@ -97,13 +100,16 @@ export const plotStyle = {
 };
 
 // The stylesheet for the anatomy of a visualization: title, subtitle, chart,
-// source and notes, the controls above the chart, and the two-handled year
+// caption (a subtitle set below the chart, as the website sets it), source,
+// citation and notes, the controls above the chart, and the two-handled year
 // slider. Scoped to .viz so it never touches the page around it.
 const CSS = `
 .viz { font-family: ${fonts.sans}; color: ${colors.ink}; }
 .viz .viz-title { font-size: ${sizes.title}px; font-weight: 700; line-height: 1.2; margin: 0 0 0.25rem; letter-spacing: -0.01em; }
 .viz .viz-subtitle { font-size: ${sizes.subtitle}px; font-weight: 400; line-height: 1.4; margin: 0 0 0.75rem; max-width: 60em; }
 .viz .viz-subtitle .viz-num { font-variant-numeric: tabular-nums; }
+.viz .viz-caption { font-size: ${sizes.subtitle}px; font-weight: 400; line-height: 1.4; margin: 0.5rem 0 0; max-width: 60em; }
+.viz .viz-cite { font-size: ${sizes.note}px; color: ${colors.muted}; line-height: 1.45; margin: 0.25rem 0 0; max-width: 70em; }
 .viz .viz-source, .viz .viz-notes { font-size: ${sizes.note}px; color: ${colors.muted}; line-height: 1.45; margin: 0; max-width: 70em; }
 .viz .viz-source { margin-top: 0.5rem; }
 .viz .viz-notes { margin-top: 0.25rem; }

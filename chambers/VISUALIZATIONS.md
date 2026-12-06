@@ -1,26 +1,27 @@
 # Visualizations for public consumption
 
 This is the specification for visualizations meant to be read by people outside
-the project: in articles, talks, and eventually the project website. It does not
+the project: in articles, talks, and on the project website. It does not
 govern chambers' internal dashboards (`/linking`, `/linking/tiers`, the case and
 work pages), which can stay quick and utilitarian, though they may borrow from it.
 
 ## Where they are built
 
-For now, public visualizations are developed inside chambers, which serves both
-the page and its data. Eventually they may move to the Hugo website as
-JavaScript that calls the project's data through [Apiary](https://github.com/chnm/apiary),
-the RRCHNM API. Write them so that the move is cheap:
+A public visualization is drafted inside chambers, which serves both the page
+and its data from the database, and is published on the Hugo website
+(`website/`), where it is entirely static: the chart module bundled by Hugo,
+the data a JSON file beside it, no call to chambers or the database. The Field
+Code network (issue #117) was the first to make the move. Write a draft so
+that the move is cheap:
 
-- The chart code should depend only on a JSON array fetched from a URL. Don't let
+- The chart code should depend only on JSON fetched from a URL. Don't let
   it read Go template values, other than the URL itself.
 - Keep everything that sets the look and feel (fonts, sizes, colours, margins) in
-  one shared module rather than in each chart, so the Hugo site can import the
-  same module.
-- Keep the code for each chart in its own module, with a function that takes the
-  data and the options and returns a node.
+  the shared style module rather than in each chart.
+- Keep the code for each chart in its own module, with functions that take the
+  data and the options and return a node, and that read nothing from the page.
 
-Conventions in chambers:
+### Drafts in chambers
 
 - Page: `/viz/<name>`, template `templates/viz_<name>.html`.
 - Data: `/api/viz/<name>`, written with `writeJSON` (see `linking.go`), following
@@ -28,9 +29,10 @@ Conventions in chambers:
 - Shared style module: `static/viz/style.js`. It exports the typefaces, the
   colours (the registry below), the type sizes, the `plotStyle` every
   `Plot.plot` call takes, a stylesheet for the anatomy and controls (classes
-  `viz-title`, `viz-subtitle`, `viz-source`, `viz-notes`, `viz-controls`, the
-  toggles and the two-handled year slider), and the number formats.
-  `ensureStyles()` loads the fonts and the stylesheet once.
+  `viz-title`, `viz-subtitle`, `viz-caption`, `viz-source`, `viz-cite`,
+  `viz-notes`, `viz-controls`, the toggles and the two-handled year slider),
+  and the number formats. `ensureStyles()` loads the fonts and the stylesheet
+  once.
 - Chart module: `static/viz/<name>.js`, with a `summarize(data, options)` that
   reduces the JSON to what the chart shows and the words for the title and
   subtitle, a `chart(summary, {width, height})` that returns Plot's figure, and
@@ -40,6 +42,59 @@ Conventions in chambers:
   `Section` is `viz`.
 - Keep the view's state (the selection, the years) in the query string, so a
   view can be shared.
+
+### Published on the website
+
+Everything a visualization needs is in three places under `website/`, each
+named for it:
+
+- `content/visualizations/<name>/index.md`: the page. Its front matter gives
+  the title, the `description` (one sentence, which is also the caption until
+  the chart loads), the `listing` (Markdown for the home page's list), and a
+  `viz` map: `name`, `size` (`fullscreen` or `viewport`), `original` (the
+  published work it derives from, if any), `source`, and `citation` and `doi`
+  (how to cite the visualization itself; until both are given the page says
+  they are to come). The body is the notes. `thumbnail.png` beside it is the
+  picture in the lists and the social card. `hugo new
+  visualizations/<name>/index.md` starts one from `archetypes/visualizations.md`.
+- `assets/viz/<name>/`: `index.js`, the entry module, which finds its place on
+  the page, fetches the data and wires the controls; the chart module or
+  modules it imports (`chart.js`); and `data.json`, the data, bundled into one
+  file by a program under `scripts/` that documents its source. Hugo serves
+  `data.json` as a fingerprinted static file and gives the module its URL.
+- `layouts/partials/viz/controls/<name>.html`: the markup of the controls, if
+  it has any.
+
+What they share:
+
+- `layouts/visualizations/single.html` is the page (a slim bar in place of
+  the site's header, then the figure, then the site's footer), and
+  `layouts/partials/viz/figure.html` the figure: it writes the anatomy, builds
+  the entry module with `js.Build`, and marks each element the module fills
+  with `data-viz-part`. A visualization needs no template of its own.
+- `assets/viz/lib/page.js` is the page's side of every entry module: `mount`
+  (the root and its parts), `getJSON`, `queryState` (the view in the query
+  string), `sizeChart` (a full-screen chart takes the window down to its
+  caption; a viewport chart takes its aspect).
+- `assets/viz/lib/style.js` and `census.js` are the shared look and feel and
+  the regions. They are copies of chambers' `static/viz/style.js` and
+  `census.js`, since neither build can read the other's tree; the copies must
+  be identical, and `go test ./chambers/` fails when they differ. Change both.
+- Libraries are npm packages in `website/package.json`, imported by name
+  (`import { select } from "d3-selection"`) and bundled by Hugo. Run `npm ci`
+  in `website/` before `hugo` (the `Makefile` and the `Dockerfile` do). Import
+  the D3 modules a chart uses rather than all of `d3`, which keeps the bundle
+  small. Nothing is loaded from a CDN but the typefaces.
+- The home page and `/visualizations/` list every page of the section,
+  newest first; a page with `draft: true` is left out of a production build.
+
+To move a draft from chambers: copy its chart module to
+`assets/viz/<name>/chart.js` and change its imports (the libraries by package
+name, the shared modules from `../lib/`); write `index.js` from the script of
+its chambers template, using `lib/page.js`; write the program that bundles its
+data out of the database into `data.json`; add the page and the controls; then
+remove the page, its API and its module from chambers and point the draft's
+card on chambers' home page at the published page.
 
 ## Before starting one
 
@@ -59,11 +114,14 @@ import * as Plot from "https://esm.sh/@observablehq/plot@0.6?bundle-deps";
 Use D3 only where Plot can't do what is required (a force layout, a custom
 projection, an interaction Plot doesn't support). Plot's output is SVG, so mixing
 D3 into a Plot chart is acceptable when a chart needs a single D3 addition. A
-chart that is all D3, like the Field Code network, imports it the same way:
+chart in chambers that is all D3 imports it the same way:
 
 ```js
 import * as d3 from "https://esm.sh/d3@7.9.0?bundle-deps";
 ```
+
+On the website the libraries come from npm instead (see above), as the Field
+Code network's do.
 
 ## Data
 
@@ -74,25 +132,30 @@ query or a materialized view), not in the browser; the browser should only
 reshape the data for Plot. The title, subtitle, source and notes are part of the
 page, not the data.
 
-Data that is not in the database yet may be served from JSON files embedded in
-chambers (`data/`, served by `serveData` at the same `/api/viz/<name>/...` URLs),
-derived by a program under `scripts/` that documents its source, so that the
-chart does not change when the data moves. The Field Code network
-(`/viz/field-code`, issue #117) is the first: two arrays, the codes and the
-borrowings, from the compendium of Funk and Mullen's "The Spine of American
-Law".
+On the website the data is one static file, `assets/viz/<name>/data.json`: an
+object of such arrays when a chart needs more than one, as the Field Code
+network does (`codes` and `borrowings`, from the compendium of Funk and
+Mullen's "The Spine of American Law", by `scripts/field-code-network`). Leave
+out of it what the chart does not show: the file is the reader's download.
 
 ## Anatomy
 
 Every public visualization has, in this order:
 
 1. **Title** — what the chart shows, in a few words.
-2. **Subtitle** — the finding or the claim the chart supports, in a sentence.
-3. **The chart**, with its legend if it needs one.
-4. **Source** — where the data comes from (e.g. "Making of Modern Law; Caselaw
-   Access Project; Legal Modernism citation linker").
-5. **Notes** — anything a careful reader needs: what was counted, what was left
-   out, the date range, caveats.
+2. **The controls and the legend**, if it needs them.
+3. **The chart.**
+4. **Caption** — the finding or the claim the chart supports, in a sentence or
+   a few. Where the chart has a selection, the caption says what is selected,
+   and so changes with the view; it sits below the chart so that the chart
+   does not move when it does. (The drafts in chambers set this above the
+   chart, as a subtitle.)
+5. **Notes** — only what a reader needs in order to read the chart: what a
+   mark is and how to use the controls. The method belongs to the work the
+   visualization cites, not to a paragraph under it.
+6. **Original and source** — the published work the visualization derives
+   from, cited in full, and where the data comes from.
+7. **Suggested citation** — how to cite the visualization itself, with its DOI.
 
 There is no link to download the data.
 
@@ -159,7 +222,8 @@ must be usable by keyboard as well as mouse and touch.
 Target tablets and larger: the chart must work at 768px wide and up. Supporting
 phones is welcome but not required. Make charts responsive to their container's
 width (re-render on resize) rather than fixing a pixel width. A full-screen chart
-fills the window; a viewport chart fills the page's content column.
+fills the window of a laptop or a tablet, from the title down to the caption,
+which stays in view; a viewport chart fills the page's content column.
 
 ## Export
 
@@ -183,11 +247,11 @@ chart to chart. Add a row whenever a visualization fixes one.
 | The federal courts of the United States | `#efb118` | `observable10` yellow | `/viz/jurisdictions` |
 | The United Kingdom | `#ff725c` | `observable10` red-orange | `/viz/jurisdictions` |
 | Territories and tribal courts | `#9498a0` | `observable10` grey | `/viz/jurisdictions` |
-| Field code (a draft of New York's Field Code) | `#e41a1c` | `schemeSet1` red, as in the article's figure 5 | `/viz/field-code` |
-| Original borrower (one step from a Field code) | `#377eb8` | `schemeSet1` blue | `/viz/field-code` |
-| Subsequent borrower (two or more steps) | `#4daf4a` | `schemeSet1` green | `/viz/field-code` |
-| Did not borrow (no step reaches a Field code) | `#984ea3` | `schemeSet1` purple | `/viz/field-code` |
-| New York, set apart from the Mid-Atlantic when a chart colours by region | `#e41a1c` | `schemeSet1` red, the Field code's, since the Field codes are New York's | `/viz/field-code` |
+| Field code (a draft of New York's Field Code) | `#e41a1c` | `schemeSet1` red, as in the article's figure 5 | the Field Code network |
+| Original borrower (one step from a Field code) | `#377eb8` | `schemeSet1` blue | the Field Code network |
+| Subsequent borrower (two or more steps) | `#4daf4a` | `schemeSet1` green | the Field Code network |
+| Did not borrow (no step reaches a Field code) | `#984ea3` | `schemeSet1` purple | the Field Code network |
+| New York, set apart from the Mid-Atlantic when a chart colours by region | `#e41a1c` | `schemeSet1` red, the Field code's, since the Field codes are New York's | the Field Code network |
 | American cases, the United States whole (a chart that splits citations only into US, UK and unknown) | `#4269d0` | `observable10` blue, New England's, since such a chart shows no regions | `/viz/stephen` |
 | English cases (UK), in the same split | `#ff725c` | `observable10` red-orange, the United Kingdom's | `/viz/stephen` |
 | Unknown jurisdiction (no case or reporter identified) | `#9498a0` | `observable10` grey, the territories', since such a chart shows no territories | `/viz/stephen` |

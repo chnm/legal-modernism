@@ -1,0 +1,33 @@
+{{ define "title" }}{{ .Title }} &middot; {{ .Site.Title }}{{ end }}
+
+{{ define "description" }}
+<meta name="description" content="{{ .Description | default .Site.Params.Description }}">
+{{ end }}
+
+{{ define "header" }}
+<p class="site-title-small"><a href="/">{{ .Site.Title }}</a></p>
+<h1 class="site-title">{{ .Title }}</h1>
+{{ end }}
+
+{{ define "main" }}
+{{ .Content }}
+<div class="container-fluid">
+	{{ range .RegularPages.ByDate.Reverse }}
+	<div class="row publication-item">
+		{{ with .Resources.GetMatch "thumbnail.*" }}
+		{{ $thumb1x := .Fill "300x200 TopLeft webp" }}
+		{{ $thumb2x := .Fill "600x400 TopLeft webp" }}
+		<div class="col-sm-4">
+			<a href="{{ $.RelPermalink }}" tabindex="-1" aria-hidden="true">
+				<img class="img-thumbnail" src="{{ $thumb2x.RelPermalink }}" srcset="{{ $thumb1x.RelPermalink }} 1x, {{ $thumb2x.RelPermalink }} 2x" alt="" />
+			</a>
+		</div>
+		{{ end }}
+		<div class="col-sm-8">
+			<h2 class="h5"><a href="{{ .RelPermalink }}">{{ .Title }}</a></h2>
+			<p>{{ .Description }}</p>
+		</div>
+	</div>
+	{{ end }}
+</div>
+{{ end }}

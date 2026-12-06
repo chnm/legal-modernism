@@ -1,0 +1,51 @@
+{{/*
+A visualization's page. The chart, its caption and its notes are the figure
+partial; this template is the page around it: a slim bar in place of the
+site's header, so that a full-screen chart has the window, and the site's
+footer below. `viz.size` in the front matter is `fullscreen` (the chart is
+the page, edge to edge) or `viewport` (the chart sits in the site's column,
+like a figure in an article).
+*/}}
+{{ define "title" }}{{ .Title }} &middot; {{ .Site.Title }}{{ end }}
+
+{{ define "description" }}
+{{ $description := .Description | default .Site.Params.Description }}
+{{ $image := .Resources.GetMatch "thumbnail.*" }}
+<meta name="description" content="{{ $description }}">
+<meta property="og:title" content="{{ .Title }}" />
+<meta property="og:description" content="{{ $description }}" />
+<meta property="og:url" content="{{ .Permalink }}" />
+<meta property="og:type" content="article" />
+<meta property="og:locale" content="en_US" />
+<meta name="twitter:card" content="summary_large_image" />
+<meta name="twitter:title" content="{{ .Title }}" />
+<meta name="twitter:description" content="{{ $description }}" />
+{{ with $image }}
+<meta property="og:image" content="{{ .Permalink }}" />
+<meta name="twitter:image" content="{{ .Permalink }}" />
+{{ end }}
+{{ end }}
+
+{{ define "head" }}
+{{ $css := resources.Get "css/viz.css" | resources.Minify | resources.Fingerprint }}
+<link rel="stylesheet" href="{{ $css.RelPermalink }}" />
+{{ end }}
+
+{{ define "body" }}
+{{ $size := .Params.viz.size | default "viewport" }}
+<a class="visually-hidden-focusable skip-link" href="#main-content">Skip to main content</a>
+<div class="viz-shell viz-shell-{{ $size }}">
+	<nav class="viz-bar" aria-label="Site">
+		<a class="viz-bar-site" href="/">{{ .Site.Title }}</a>
+		<a href="{{ .Parent.RelPermalink }}">All visualizations</a>
+	</nav>
+	<main id="main-content" tabindex="-1">
+		{{ partial "viz/figure.html" . }}
+	</main>
+</div>
+<div class="container page-container viz-site-footer">
+	<footer>
+		{{ partial "site-footer.html" . }}
+	</footer>
+</div>
+{{ end }}

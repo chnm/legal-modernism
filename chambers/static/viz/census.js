@@ -9,6 +9,9 @@
 // and the territories and tribal courts. Dakota Territory is placed with the
 // two states made from it.
 //
+// Like style.js, this module is kept in two identical copies, in
+// chambers/static/viz/ and website/assets/viz/lib/.
+//
 // `census` names the Census region a group comes from. The colours are in
 // style.js, keyed by the group's key, so that a group has one colour in every
 // chart.

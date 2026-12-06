@@ -1,0 +1,58 @@
+{{/*
+One visualization, from a page whose front matter has a `viz` map:
+
+  name      the directory under assets/viz/ that holds its index.js (the entry
+            module, bundled with js.Build, libraries from node_modules) and,
+            if it has data, its data.json (served as a fingerprinted static
+            file, whose URL the module reads from data-src). Defaults to the
+            page's own name.
+  size      fullscreen or viewport (the default).
+  original  the published work the visualization derives from, if any (Markdown).
+  source    where its data comes from (Markdown).
+  citation  how to cite the visualization itself (Markdown), and
+  doi       its DOI; until both are given, the page says they are to come.
+
+The anatomy, in order: title, controls (partials/viz/controls/<name>.html, if
+there is one), legend, chart, caption (the finding, which the module rewrites
+as the view changes), then the notes (the page's content), the original, the
+source and the citation. The module finds its elements by data-viz-part
+(assets/viz/lib/page.js).
+*/}}
+{{ $name := .Params.viz.name | default .File.ContentBaseName }}
+{{ $size := .Params.viz.size | default "viewport" }}
+{{ $entry := printf "viz/%s/index.js" $name }}
+{{ $js := resources.Get $entry }}
+{{ if not $js }}{{ errorf "%s: no entry module assets/%s" .File.Path $entry }}{{ end }}
+{{ $built := $js | js.Build (dict "format" "esm" "target" "es2020" "minify" hugo.IsProduction "sourceMap" (cond hugo.IsProduction "" "inline")) | fingerprint }}
+{{ $data := resources.Get (printf "viz/%s/data.json" $name) }}
+{{ $controls := printf "viz/controls/%s.html" $name }}
+<article class="viz viz-{{ $size }}" data-viz="{{ $name }}" data-viz-size="{{ $size }}" {{ with $data }}{{ $d := . | minify | fingerprint }}data-src="{{ $d.RelPermalink }}"{{ end }}>
+	<div class="viz-head">
+		<h1 class="viz-title" data-viz-part="title">{{ .Title }}</h1>
+		{{ if templates.Exists (printf "partials/%s" $controls) }}
+		{{ partial $controls . }}
+		{{ end }}
+	</div>
+	<div data-viz-part="legend"></div>
+	<div class="viz-chart" data-viz-part="chart">
+		<p class="viz-message">Loading&hellip;</p>
+		<noscript><p class="viz-message">This visualization needs JavaScript.</p></noscript>
+	</div>
+	<p class="viz-caption" data-viz-part="caption" aria-live="polite">{{ .Description }}</p>
+	<div class="viz-foot">
+		{{ with .Content }}<div class="viz-notes">{{ . }}</div>{{ end }}
+		{{ with .Params.viz.original }}<p class="viz-source"><strong>Original:</strong> {{ . | markdownify }}</p>{{ end }}
+		{{ with .Params.viz.source }}<p class="viz-source"><strong>Source:</strong> {{ . | markdownify }}</p>{{ end }}
+		<p class="viz-cite" id="cite">
+			<strong>Suggested citation:</strong>
+			{{ if and .Params.viz.citation .Params.viz.doi }}
+			{{ .Params.viz.citation | markdownify }}
+			<a href="https://doi.org/{{ .Params.viz.doi }}" aria-label="DOI for this visualization">https://doi.org/{{ .Params.viz.doi }}</a>.
+			{{ else }}
+			<span class="viz-pending">A citation and DOI for this visualization are to come.</span>
+			{{ end }}
+		</p>
+		<div data-viz-part="table" class="visually-hidden"></div>
+	</div>
+</article>
+<script type="module" src="{{ $built.RelPermalink }}" integrity="{{ $built.Data.Integrity }}"></script>

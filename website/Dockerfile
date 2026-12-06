@@ -16,6 +16,12 @@ ENV HUGO_BUILD_ARGS=$hugobuildargs
 
 WORKDIR /app
 
+# The libraries the visualizations import (D3, ...), which Hugo's js.Build
+# bundles from node_modules. Installed before the site is copied so that the
+# layer is rebuilt only when the lock file changes.
+COPY package.json package-lock.json ./
+RUN npm ci --no-audit --no-fund
+
 COPY . .
 
 RUN hugo ${HUGO_BUILD_ARGS}

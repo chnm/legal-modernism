@@ -32,10 +32,14 @@
 	<link rel="alternate" type="application/rss+xml" title="News feed for the {{ .Site.Title }} project"
 		href="/news/index.xml">
 
+	{{ block "head" . }}{{ end }}
+
 	{{ partial "analytics.html" . }}
 </head>
 
 <body>
+
+	{{ block "body" . }}
 
 	<a class="visually-hidden-focusable skip-link" href="#main-content">Skip to main content</a>
 
@@ -74,38 +78,12 @@
 
 		<footer>
 			{{ block "footer" . }}
-			<div class="row">
-				<div class="col-auto mb-4">
-					<div class="footer-logos">
-						<a href="https://rrchnm.org/">
-							<img class="logo" src="/img/rrchnm-logo.png" alt="Roy Rosenzweig Center for History and New Media logo" />
-						</a>
-						<a href="https://www.law.columbia.edu">
-							<img class="logo" src="/img/cls-logo.png" alt="Columbia Law School logo" />
-						</a>
-						<a href="https://www.gmu.edu">
-							<img class="logo" src="/img/gmu-logo.png" alt="George Mason University logo" />
-						</a>
-					</div>
-				</div>
-				<div class="col mb-4">
-					<div class="footer-text">
-						<div>
-							The <span class="semibold">Legal Modernism</span> project is a collaboration between the <a
-								href="https://rrchnm.org/">Roy Rosenzweig
-								Center
-								for History and New Media</a> and <a href="https://www.law.columbia.edu">Columbia Law School</a>.
-						</div>
-						<div>
-							<a href="https://rrchnm.org/accessibility/">Accessibility Statement.</a>
-						</div>
-					</div>
-				</div>
-			</div>
+			{{ partial "site-footer.html" . }}
 			{{ end }}
 		</footer>
 
 	</div>
+	{{ end }}
 
 	<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.2.0/dist/js/bootstrap.bundle.min.js"
 		integrity="sha384-A3rJD856KowSb7dwlZdYEkO39Gagi7vIsF0jrRAoQmDKKtQBHUuLZ9AsSv4jD4Xa"
