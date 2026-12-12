@@ -1,0 +1,25 @@
+{{/*
+The controls of the Field Code network, which assets/viz/field-code/index.js
+wires. The markup follows the example's (controls/example.html).
+*/}}
+<form class="viz-controls" data-viz-part="controls" aria-label="Chart controls">
+	<fieldset class="viz-control">
+		<legend class="visually-hidden">Color the codes by</legend>
+		<span class="viz-label" aria-hidden="true">Color by</span>
+		<span class="viz-toggle">
+			<input type="radio" name="color" id="color-distance" value="distance" checked><label for="color-distance">Distance from the Field Code</label>
+			<input type="radio" name="color" id="color-region" value="region"><label for="color-region">Region</label>
+		</span>
+	</fieldset>
+	<div class="viz-control">
+		<label for="trace-state">Trace a state</label>
+		<select id="trace-state" name="state" class="viz-select" disabled>
+			<option value="">Loading&hellip;</option>
+		</select>
+	</div>
+	<div class="viz-control viz-control-tight" role="group" aria-label="Zoom">
+		<button type="button" class="viz-button viz-button-icon" data-action="zoom-in" aria-label="Zoom in">+</button>
+		<button type="button" class="viz-button viz-button-icon" data-action="zoom-out" aria-label="Zoom out">&minus;</button>
+		<button type="button" class="viz-button" data-action="reset">Reset view</button>
+	</div>
+</form>

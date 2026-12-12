@@ -1,0 +1,19 @@
+{{/*
+The stage of a visualization: a band across the window, where the
+visualization is drawn. It holds the visualization's still picture, which a
+visualization that draws itself (`live`) replaces once it has its data, and
+which a reader without JavaScript keeps. A live stage is as tall as the
+window allows from the start, so that the page does not jump when the
+drawing arrives; a static one takes the shape of its picture.
+*/}}
+{{ $page := .page }}
+<div class="viz-stage{{ if not .live }} viz-stage-still{{ end }}">
+	<div class="viz-stage-inner viz-chart" data-viz-part="chart">
+		{{ with .still }}
+		{{ $small := .Resize "800x webp" }}
+		{{ $medium := .Resize "1600x webp" }}
+		{{ $large := .Resize "2400x webp" }}
+		<img src="{{ $medium.RelPermalink }}" srcset="{{ $small.RelPermalink }} 800w, {{ $medium.RelPermalink }} 1600w, {{ $large.RelPermalink }} 2400w" sizes="(min-width: 1440px) 1392px, 100vw" alt="{{ $page.Params.alt }}" width="{{ $large.Width }}" height="{{ $large.Height }}" fetchpriority="high">
+		{{ end }}
+	</div>
+</div>

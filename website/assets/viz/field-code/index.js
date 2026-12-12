@@ -1,6 +1,7 @@
 // The Field Code network's page (/visualizations/field-code/): it fetches the
-// data, draws the chart of chart.js into the markup of the figure partial,
-// and wires the controls of partials/viz/controls/field-code.html.
+// data, draws the chart of chart.js on the stage that
+// layouts/visualizations/page.html writes, in place of the still picture, and
+// wires the controls of _partials/viz/controls/field-code.html.
 
 import { mount, getJSON, message, queryState, sizeChart } from "../lib/page.js";
 import { graph, summarize, network, table, legend } from "./chart.js";
@@ -22,7 +23,6 @@ const url = queryState({ code: null, state: null, color: "distance" });
 let state = url.read();
 let g = null;
 let net = null;
-let resize = () => {};
 
 function render() {
   const s = summarize(g, state);
@@ -31,14 +31,15 @@ function render() {
   state.color = s.color;
   viz.caption.innerHTML = s.caption;
   net.update(s);
-  viz.legend.replaceChildren(legend(s));
+  // The page's legend is the row itself, so it takes the swatches alone.
+  viz.legend.replaceChildren(...legend(s).childNodes);
   viz.table.replaceChildren(table(s));
   el.state.value = state.state || "";
   el.color.value = state.color;
   url.write(state);
-  resize();
 }
 
+controls.addEventListener("submit", (event) => event.preventDefault());
 el.state.addEventListener("change", () => {
   state.state = el.state.value || null;
   state.code = null;
@@ -69,19 +70,14 @@ el.zoomOut.addEventListener("click", () => net.zoomBy(1 / 1.4));
   );
   el.state.disabled = false;
 
-  viz.chart.replaceChildren();
+  // The network replaces the still picture once it is drawn.
   net = network(g, {
     width: viz.chart.clientWidth || 1200,
     height: viz.chart.clientHeight || 700,
     onSelect: (code) => { state.code = code; state.state = null; render(); },
   });
-  // The caption stays in view under a full-screen chart: keep its height free.
-  resize = sizeChart(viz, {
-    aspect: net.aspect,
-    reserve: () => viz.caption.offsetHeight + 20,
-    onResize: (w, h) => net.resize(w, h),
-  });
   viz.chart.replaceChildren(net.node);
+  sizeChart(viz, { natural: net.heightAt, onResize: (w, h) => net.resize(w, h) });
   render();
   if (state.code) net.reveal(state.code);
 })();

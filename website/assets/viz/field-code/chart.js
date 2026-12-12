@@ -362,7 +362,7 @@ export function legend(summary) {
 // state selected;
 // `resize(width, height)`; `fit()`, which frames the figure; `zoomBy(k)`,
 // which zooms about the centre; `reveal(code)`, which pans to a code outside
-// the frame; and `aspect()`, the figure's width over its height.
+// the frame; and `heightAt(width)`, the height the framed figure fills.
 // `onSelect(code | null)` is called when the reader
 // clicks a node, presses Enter or Space on one, presses Escape, or clicks the
 // background. The figure pans by dragging its background and zooms by the
@@ -478,11 +478,18 @@ export function network(g, { width, height, onSelect = () => {} }) {
     return { left: x0 - LABEL_HALF_W, right: x1 + LABEL_HALF_W, top: y0 - LABEL_H, bottom: y1 + LABEL_H };
   }
 
-  // aspect is the figure's width over its height, for a page that wants to
-  // give the chart no more height than the figure fills.
-  function aspect() {
-    const b = bounds();
-    return (b.right - b.left) / (b.bottom - b.top);
+  // scaleFor is the scale at which the figure is framed in a box: as large
+  // as fits, with a margin, but never below MIN_SCALE.
+  function scaleFor(w, h) {
+    const { left, right, top, bottom } = bounds();
+    return Math.max(MIN_SCALE, FIT_MARGIN * Math.min(1.5, (w - 2 * FIT_PAD) / (right - left), (h - 2 * FIT_PAD) / (bottom - top)));
+  }
+
+  // heightAt is the height the framed figure fills in a box of the given
+  // width, for a page that wants to give the chart no more height than that.
+  function heightAt(w) {
+    const { top, bottom } = bounds();
+    return (scaleFor(w, Infinity) * (bottom - top)) / FIT_MARGIN + 2 * FIT_PAD;
   }
 
   // fit frames the whole figure, never shrinking it below MIN_SCALE: a
@@ -490,7 +497,7 @@ export function network(g, { width, height, onSelect = () => {} }) {
   // cannot be read.
   function fit() {
     const { left, right, top, bottom } = bounds();
-    const k = Math.max(MIN_SCALE, FIT_MARGIN * Math.min(1.5, (W - 2 * FIT_PAD) / (right - left), (H - 2 * FIT_PAD) / (bottom - top)));
+    const k = scaleFor(W, H);
     const t = zoomIdentity.translate(W / 2 - (k * (left + right)) / 2, H / 2 - (k * (top + bottom)) / 2).scale(k);
     svg.call(zoom.transform, t);
   }
@@ -641,7 +648,7 @@ export function network(g, { width, height, onSelect = () => {} }) {
   place();
   restyle();
   resize(width, height);
-  return { node: wrapper, update, resize, fit, zoomBy, reveal, aspect };
+  return { node: wrapper, update, resize, fit, zoomBy, reveal, heightAt };
 }
 
 // table lays the codes out as an HTML table, the accessible form of the

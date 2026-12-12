@@ -1,0 +1,36 @@
+{{/*
+A figure in running text, numbered in the order the page's figures come.
+
+  {{< figure src="map.png" alt="..." caption="..." source="..." />}}
+
+`src` is a picture in the page's directory, and the tag closes itself (`/>`).
+For a chart or anything else that is not a picture, leave `src` out and put
+the markup between the tags:
+
+  {{< figure caption="..." >}} ... {{< /figure >}}
+
+`caption` and `source` are Markdown. On a wide screen the caption sits beside
+the figure, on its bottom edge; on a narrow one, below it.
+*/}}
+{{ .Page.Store.Add "figures" 1 }}
+{{ $n := .Page.Store.Get "figures" }}
+<figure class="figure" id="fig-{{ $n }}">
+	<div class="figure-body">
+		{{ with .Get "src" }}
+		{{ $src := . }}
+		{{ with $.Page.Resources.Get . }}
+		{{ $small := .Resize "700x webp" }}
+		{{ $large := .Resize "1400x webp" }}
+		<img src="{{ $small.RelPermalink }}" srcset="{{ $small.RelPermalink }} 700w, {{ $large.RelPermalink }} 1400w" sizes="(min-width: 840px) 700px, 100vw" alt="{{ $.Get "alt" }}" width="{{ $large.Width }}" height="{{ $large.Height }}" loading="lazy" decoding="async">
+		{{ else }}
+		{{ errorf "%s: figure: no picture %q in the page's directory" $.Position $src }}
+		{{ end }}
+		{{ else }}
+		{{ .Inner }}
+		{{ end }}
+	</div>
+	<figcaption>
+		<div class="caption"><strong class="figure-number">Fig. {{ $n }}.</strong> {{ .Get "caption" | .Page.RenderString }}</div>
+		{{ with .Get "source" }}<div class="figure-source">Source: {{ . | $.Page.RenderString }}</div>{{ end }}
+	</figcaption>
+</figure>

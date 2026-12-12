@@ -1,0 +1,29 @@
+title: "Legal Modernism"
+locale: "en-us"
+baseURL: "https://legalmodernism.org"
+
+params:
+  tagline: "American legal history through computational methods"
+  description: "Law and legal practice modernized in the nineteenth century United States. We are studying and visualizing the history of the modernization of American law."
+  publisher: "Roy Rosenzweig Center for History and New Media"
+
+markup:
+  goldmark:
+    extensions:
+      linkify: false
+    renderer:
+      unsafe: true
+
+disableKinds:
+  - taxonomy
+
+# The only pages are the home page and the pages of content/visualizations.
+# The home page's feed and the news section's are the same feed of news
+# (layouts/_partials/feed.xml); nothing else has one.
+outputs:
+  home: ["html", "rss"]
+  section: ["html"]
+  page: ["html"]
+
+build:
+  noJSConfigInAssets: true

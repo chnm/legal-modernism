@@ -1,0 +1,27 @@
+{{/*
+One visualization hosted on this site, as a row of the home page: its year in
+the margin, then its still picture, linked to its page, and its citation.
+*/}}
+<article class="row item item-work">
+	<div class="margin">
+		<p class="label">
+			<span class="label-strong">{{ .Date.Year }}</span>
+			<span>Interactive</span>
+		</p>
+	</div>
+	<div class="main work">
+		{{ with .Resources.GetMatch (.Params.still | default "still.*") }}
+		{{ $small := .Fill "700x394 Center webp" }}
+		{{ $medium := .Fill "1050x591 Center webp" }}
+		{{ $large := .Fill "1400x788 Center webp" }}
+		<a class="viz-still" href="{{ $.RelPermalink }}">
+			<img src="{{ $small.RelPermalink }}" srcset="{{ $small.RelPermalink }} 700w, {{ $medium.RelPermalink }} 1050w, {{ $large.RelPermalink }} 1400w" sizes="(min-width: 800px) 700px, 100vw" alt="{{ $.Params.alt }}" width="700" height="394" loading="lazy" decoding="async">
+		</a>
+		{{ end }}
+		<p class="viz-cite">
+			{{ partial "func/author-names.html" . }}, &ldquo;<a href="{{ .RelPermalink }}">{{ .Title }}</a>,&rdquo;
+			interactive visualization, <em>{{ site.Title }}</em>,
+			<time datetime="{{ .Date.Format "2006-01-02" }}">{{ .Date.Format "2 January 2006" }}</time>.
+		</p>
+	</div>
+</article>

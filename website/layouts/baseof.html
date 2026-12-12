@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="{{ site.Language.Lang }}">
+
+<head>
+	<meta charset="utf-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1">
+	<title>{{ block "title" . }}{{ .Title }} | {{ site.Title }}{{ end }}</title>
+	<link rel="canonical" href="{{ .Permalink }}">
+	{{ partial "head/meta.html" . }}
+	{{ partial "head/css.html" . }}
+	<link rel="alternate" type="application/rss+xml" title="News feed for the {{ site.Title }} project" href="/news/index.xml">
+	{{ block "head" . }}{{ end }}
+	{{ partial "analytics.html" . }}
+</head>
+
+<body>
+	<a class="skip-link" href="#main-content">Skip to main content</a>
+	{{ block "body" . }}
+	{{ partial "top-bar.html" . }}
+	<main id="main-content" tabindex="-1">
+		{{ block "main" . }}{{ end }}
+	</main>
+	<div class="wrap">
+		{{ partial "site-footer.html" . }}
+	</div>
+	{{ end }}
+</body>
+
+</html>
