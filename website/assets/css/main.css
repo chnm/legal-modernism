@@ -305,6 +305,29 @@ main:focus {
   font-weight: 600;
 }
 
+/* Where the row is too narrow for two columns (under 760px: the margin
+   column, the gap and the least the main column takes), the margin column
+   has wrapped above the text. The authors then run across the page instead
+   of down it, as many as fit: all of them on a tablet, one on a phone. */
+.row:has(> .margin > .authors) {
+  container-type: inline-size;
+}
+
+@container (width < 760px) {
+  .margin:has(> .authors) {
+    flex-basis: 100%;
+  }
+
+  .authors {
+    flex-flow: row wrap;
+    gap: 14px 32px;
+  }
+
+  .authors > p {
+    flex: 0 1 200px;
+  }
+}
+
 /* The RSS mark beside "Feed". */
 .icon-link {
   display: inline-flex;
