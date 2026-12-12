@@ -1,133 +1,1040 @@
+/* The stylesheet of legalmodernism.org. Plain CSS, no framework: the tokens,
+   the base, the layout's one unit (a two-column row), the home page's
+   sections, the visualization page, and the styles for running text (figures,
+   tables, quotations, notes). The typefaces are in fonts.css, which the head
+   partial joins to this file. Sizes are in rem at the pixel values of the
+   design (16px = 1rem), so they follow the reader's own font size. */
+
+/* ---------- Tokens ---------- */
+
 :root {
-  --lm-purple: rgba(186, 2, 232, 1);
-  --lm-purple-muted: rgba(186, 2, 232, 0.3);
-  --lm-purple-dark: rgb(122, 1, 160);
-  --bs-body-font-family: "IBM Plex Sans", sans-serif;
-  --bs-link-color: var(--lm-purple);
+  --ink: #1c1917; /* headings, strongest text */
+  --text: #44403c; /* running text */
+  --muted: #57534e; /* labels, side-notes, sources */
+  --line: #d6d3d1; /* section rules, image frames */
+  --line-soft: #e7e5e4; /* rules between items */
+  --panel: #f5f5f4; /* citation panel */
+  --control-border: #78716c; /* buttons, selects */
+  --accent: #6b1f7a; /* links, top rule, the one accent */
+  --accent-hover: #4a1256;
+  --accent-tint: #ede1ef; /* selected state of a toggle */
+  --surface: #fff;
+
+  --serif: "IBM Plex Serif", Georgia, serif;
+  --sans: "IBM Plex Sans", system-ui, sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, monospace;
+
+  --gutter: clamp(20px, 6vw, 40px); /* page side padding */
+  --page: 1120px; /* container max-width */
+  --margin-col: 160px;
+  --col-gap: 40px;
+  --measure: 600px; /* body text */
+  --measure-wide: 700px; /* lede, captions, citation panel */
+}
+
+/* ---------- Base ---------- */
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
+body {
+  margin: 0;
+  /* Every page starts with a rule in the accent, across the full width. */
+  border-top: 4px solid var(--accent);
+  background: var(--surface);
+  color: var(--text);
+  font-family: var(--sans);
+  font-size: 1rem;
+  line-height: 1.625;
+}
+
+img,
+svg,
+video {
+  max-width: 100%;
+}
+
+img {
+  height: auto;
+}
+
+h1,
+h2,
+h3,
+h4,
+p,
+ul,
+ol,
+figure,
+blockquote {
+  margin: 0;
+}
+
+h1,
+h2,
+h3,
+h4 {
+  color: var(--ink);
+  font-family: var(--serif);
+  font-weight: 600;
+  text-wrap: balance;
+}
+
+a {
+  color: var(--accent);
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.18em;
+}
+
+a:hover {
+  color: var(--accent-hover);
+  text-decoration-thickness: 2px;
+}
+
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+strong {
+  font-weight: 600;
+}
+
+/* The target of the skip link takes focus without showing a ring. */
+main:focus {
+  outline: none;
 }
 
 .skip-link {
   position: absolute;
-  top: 0.5rem;
-  left: 0.5rem;
-  z-index: 1050;
-  padding: 0.5rem 1rem;
-  background-color: #fff;
-  color: var(--lm-purple-dark);
-  border: 2px solid var(--lm-purple);
-  border-radius: 0.25rem;
-  text-decoration: none;
+  top: 8px;
+  left: 8px;
+  z-index: 10;
+  padding: 8px 16px;
+  border: 2px solid var(--accent);
+  background: var(--surface);
+  font-weight: 600;
 }
 
-h1.site-title {
-  font-weight: 700;
-  margin-bottom: 0;
+.skip-link:not(:focus, :active) {
+  clip-path: inset(50%);
+  overflow: hidden;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  border: 0;
+  white-space: nowrap;
+}
+
+.visually-hidden:not(:focus-within, :active) {
+  position: absolute !important;
+  clip-path: inset(50%) !important;
+  overflow: hidden !important;
+  width: 1px !important;
+  height: 1px !important;
+  margin: -1px !important;
+  padding: 0 !important;
+  border: 0 !important;
+  white-space: nowrap !important;
+}
+
+/* A list that is a list to a screen reader but not to the eye. */
+.plain-list {
+  padding: 0;
+  list-style: none;
+}
+
+/* ---------- Layout ---------- */
+
+.wrap {
+  max-width: var(--page);
+  margin-inline: auto;
+  padding-inline: var(--gutter);
+}
+
+/* The two-column row is the unit of every page. The margin column holds
+   labels, dates and side-notes; the main column holds the content. On a
+   narrow screen the margin column wraps above the main one, with no media
+   query. A row with no margin column keeps the main column in its place. */
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px var(--col-gap);
+}
+
+.row > .margin,
+.row:not(:has(> .margin))::before {
+  flex: 0 0 var(--margin-col);
+}
+
+.row:not(:has(> .margin))::before {
+  content: "";
+}
+
+.row > .main {
+  flex: 999 1 560px;
+  min-width: 0;
+}
+
+.section {
+  margin-top: 56px;
+  padding-top: 32px;
+  border-top: 1px solid var(--line);
+}
+
+.section-head {
+  padding-bottom: 20px;
+}
+
+.section-head h2,
+.h2 {
+  font-size: 1.6875rem; /* 27px */
+  line-height: 1.15;
+  letter-spacing: -0.01em;
+}
+
+/* A row inside a section: a publication, a dataset, a news item. */
+.item {
+  padding-block: var(--item-pad, 18px);
+  border-top: 1px solid var(--line-soft);
+}
+
+.item-work {
+  --item-pad: 22px;
+}
+
+.item-news {
+  --item-pad: 12px;
+}
+
+/* ---------- Type ---------- */
+
+.lede {
+  max-width: var(--measure-wide);
+  color: var(--ink);
+  font-family: var(--serif);
+  font-size: 1.5625rem; /* 25px */
+  line-height: 1.44;
+  text-wrap: pretty;
+}
+
+.lede > p + p {
+  margin-top: 0.75em;
+}
+
+/* Running text, on the measure. */
+.body {
+  max-width: var(--measure);
+  text-wrap: pretty;
+}
+
+.body > p + p {
+  margin-top: 16px;
+}
+
+.small {
+  max-width: var(--measure);
+  font-size: 0.875rem; /* 14px */
+  line-height: 1.57;
+}
+
+.small > p + p {
+  margin-top: 12px;
+}
+
+/* Labels: years, types, dates, the names of rows. */
+.label {
+  color: var(--muted);
+  font-family: var(--mono);
+  font-size: 0.75rem; /* 12px */
+  font-weight: 600;
+  line-height: 1.3;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+/* In the margin, a label sits on the first line of the text beside it. */
+.margin > .label {
+  display: block;
+  padding-top: 5px;
+}
+
+.label > span {
+  display: block;
+}
+
+.label > span + span {
+  margin-top: 3px;
+}
+
+.label .label-strong {
+  color: var(--ink);
+}
+
+/* Identifiers: DOIs, bare URLs, ORCIDs. */
+.doi,
+.identifier {
+  font-family: var(--mono);
+  font-size: 0.84em;
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+
+/* Side-notes: the authors, in the margin. */
+.authors {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding-top: 8px;
+  color: var(--muted);
+  font-size: 0.8125rem; /* 13px */
+  line-height: 1.45;
+}
+
+.authors a,
+.authors .author-name {
+  display: block;
+  font-weight: 600;
+}
+
+/* Where the row is too narrow for two columns (under 760px: the margin
+   column, the gap and the least the main column takes), the margin column
+   has wrapped above the text. The authors then run across the page instead
+   of down it, as many as fit: all of them on a tablet, one on a phone. */
+.row:has(> .margin > .authors) {
+  container-type: inline-size;
+}
+
+@container (width < 760px) {
+  .margin:has(> .authors) {
+    flex-basis: 100%;
+  }
+
+  .authors {
+    flex-flow: row wrap;
+    gap: 14px 32px;
+  }
+
+  .authors > p {
+    flex: 0 1 200px;
+  }
+}
+
+/* The RSS mark beside "Feed". */
+.icon-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.icon-link svg {
+  flex: none;
+}
+
+/* ---------- Home page ---------- */
+
+.site-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 20px 40px;
+  padding-top: 40px;
+}
+
+.site-title {
+  font-size: clamp(2.625rem, 12vw, 3.75rem); /* 42px to 60px */
+  line-height: 1.07;
+  letter-spacing: -0.01em;
 }
 
 .tagline {
+  margin-top: 8px;
+  color: var(--text);
+  font-family: var(--serif);
+  font-size: 1.375rem; /* 22px */
+  font-style: italic;
+  line-height: 1.36;
+}
+
+.site-nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 22px;
+  font-size: 0.8125rem; /* 13px */
+  font-weight: 600;
+  line-height: 2.4;
+}
+
+.site-nav a {
+  text-decoration: none;
+}
+
+.site-nav a:not(.nav-feed) {
+  color: var(--ink);
+}
+
+.site-nav a:hover {
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+}
+
+.intro {
+  margin-top: 40px;
+  row-gap: 24px;
+}
+
+.intro .body {
+  margin-top: 22px;
+}
+
+/* A publication or a visualization: its picture, then its citation. */
+.work {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px 28px;
+}
+
+.work-thumb {
   display: block;
-  margin-top: 0;
-  margin-bottom: 1rem;
-  font-weight: 500;
-  color: var(--lm-purple);
-  font-size: 1.25rem;
-}
-.site-authors {
-  margin-bottom: 1rem;
+  flex: 0 0 210px;
 }
 
-h2,
-h3,
-h4,
-h5,
-h6,
-.lede,
-.author,
-.semibold {
-  font-weight: 500;
+.work-thumb img {
+  display: block;
+  width: 210px;
+  height: 140px;
+  border: 1px solid var(--line);
+  object-fit: cover;
+  object-position: top left;
 }
 
-section {
-  margin-top: 2rem;
+.work-cite {
+  flex: 1 1 300px;
+  min-width: 0;
 }
 
-a,
-a:visited {
-  color: var(--lm-purple);
+.viz-still {
+  display: block;
+  flex: 0 0 100%;
+  max-width: var(--measure-wide);
 }
 
-a:hover,
-a:active {
-  color: var(--lm-purple-dark);
+.viz-still img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  border: 1px solid var(--line);
+  object-fit: cover;
 }
 
-.page-container {
-  max-width: 1000px;
-  margin-top: 2rem;
+.viz-cite {
+  flex: 1 1 100%;
+  max-width: var(--measure);
+  min-width: 0;
 }
 
-header {
-  border-bottom: 1px solid var(--lm-purple);
-  padding-bottom: 2rem;
-  margin-bottom: 3rem;
+/* The title of a work, linked, carries the weight in its citation. */
+.work-cite a:not(.doi),
+.viz-cite a:not(.doi),
+.strong-link {
+  font-weight: 600;
 }
 
-header p {
-  margin-bottom: 0.25rem;
+.section-intro {
+  padding-bottom: 16px;
 }
 
-.publication-item {
-  margin-bottom: 1rem;
+.contributors {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr));
+  gap: 18px 40px;
 }
 
-.publication-item .img-thumbnail,
-.publication-item .video-border {
-  max-width: 100%;
-  border-color: var(--lm-purple-muted);
+.contributor-name {
+  display: block;
+  color: var(--ink);
+  font-family: var(--serif);
+  font-size: 1.0625rem; /* 17px */
+  font-weight: 600;
+  line-height: 1.3;
 }
 
-.video-border {
-  border-color: var(--lm-purple-muted);
+.contributor-role {
+  display: block;
+  color: var(--muted);
+  font-size: 0.875rem;
+  line-height: 1.57;
 }
 
-#news ul {
-  list-style-type: square;
+.contributors .identifier {
+  font-size: 0.75rem;
 }
 
-.icon {
-  color: var(--lm-purple);
+/* The suggested citation, in its panel. */
+.citation-intro {
+  margin-bottom: 14px;
 }
 
-footer {
-  margin-top: 2rem;
-  padding-top: 1rem;
-  margin-bottom: 4rem;
-  border-top: 1px solid var(--lm-purple-muted);
+.citation {
+  max-width: var(--measure-wide);
+  padding: 20px 24px;
+  border-radius: 8px;
+  background: var(--panel);
+  color: var(--ink);
 }
 
-.footer-logos,
+.site-footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px 48px;
+  margin-top: 64px;
+  margin-bottom: 72px;
+  padding-top: 28px;
+  border-top: 1px solid var(--line);
+}
+
+.footer-logos {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 16px 32px;
+}
+
+.footer-logos a,
+.footer-logos img {
+  display: block;
+}
+
+.footer-logos img {
+  width: auto;
+  height: var(--logo-height);
+}
+
 .footer-text {
+  flex: 1 1 320px;
+  max-width: 460px;
+  color: var(--muted);
+  font-size: 0.875rem;
+  line-height: 1.57;
+}
+
+/* ---------- Pages below the home page ---------- */
+
+/* The slim bar that stands in for the home page's header. */
+.top-bar {
+  border-bottom: 1px solid var(--line-soft);
+}
+
+.top-bar > .wrap {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 40px;
+  padding-block: 10px;
+}
+
+.top-bar-site {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 6px 16px;
+}
+
+.top-bar-title {
+  color: var(--ink);
+  font-family: var(--serif);
+  font-size: 1.375rem; /* 22px */
+  font-weight: 600;
+  line-height: 1.4;
+  letter-spacing: -0.01em;
+  text-decoration: none;
+}
+
+.top-bar-tagline {
+  color: var(--text);
+  font-family: var(--serif);
+  font-size: 0.9375rem; /* 15px */
+  font-style: italic;
+  line-height: 1.4;
+}
+
+.top-bar-back {
+  color: var(--ink);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  line-height: 2.4;
+  text-decoration: none;
+}
+
+.top-bar-title:hover,
+.top-bar-back:hover {
+  color: var(--ink);
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+}
+
+.page-header {
+  padding-top: 26px;
+}
+
+.page-title {
+  font-size: 2.5rem; /* 40px */
+  line-height: 1.1;
+  letter-spacing: -0.01em;
+}
+
+.page-header > .row {
+  margin-top: 20px;
+  row-gap: 20px;
+}
+
+/* The free text of a page: no rule above it, unlike a section. */
+.page-text {
+  margin-top: 8px;
+  padding-top: 32px;
+}
+
+/* ---------- Visualization page ---------- */
+
+/* Controls and legend are slots: a visualization fills them or leaves them
+   empty, and an empty one takes no room. */
+.viz-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 28px;
+  margin: 0;
+  padding: 40px 0 12px;
+  border: 0;
+}
+
+.viz-control {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.viz-control-tight {
+  flex-wrap: nowrap;
+  gap: 6px;
+}
+
+.viz-label,
+.viz-control > label,
+.viz-control > legend {
+  padding: 0;
+  color: var(--muted);
+  font-family: var(--mono);
+  font-size: 0.75rem;
+  font-weight: 600;
+  line-height: 1.3;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.viz-button,
+.viz-select,
+.viz-toggle > button,
+.viz-toggle > label {
+  min-height: 44px;
+  padding: 0 14px;
+  background: var(--surface);
+  color: var(--ink);
+  font-family: var(--sans);
+  font-size: 0.875rem;
+  line-height: 1.2;
+  cursor: pointer;
+}
+
+.viz-button,
+.viz-toggle > button,
+.viz-toggle > label {
+  font-weight: 600;
+}
+
+.viz-button,
+.viz-select {
+  border: 1px solid var(--control-border);
+  border-radius: 6px;
+}
+
+.viz-button:hover,
+.viz-select:hover {
+  border-color: var(--ink);
+}
+
+/* A button that holds one sign: plus, minus. */
+.viz-button-icon {
+  min-width: 44px;
+  padding: 0;
+  font-size: 1.125rem;
+}
+
+.viz-select {
+  min-width: 150px;
+  max-width: 100%;
+  font-weight: 400;
+}
+
+.viz-select:disabled,
+.viz-button:disabled {
+  color: var(--muted);
+  cursor: default;
+}
+
+/* A segmented toggle, of buttons with aria-pressed or of radio inputs each
+   followed by its label. The selected side takes the tint, never black. */
+.viz-toggle {
+  display: inline-flex;
+  flex-wrap: wrap;
+  overflow: hidden;
+  border: 1px solid var(--control-border);
+  border-radius: 6px;
+}
+
+.viz-toggle > button,
+.viz-toggle > label {
+  display: inline-flex;
+  align-items: center;
+  flex: 1 0 auto;
+  justify-content: center;
+  border: 0;
+  /* The rule between two sides, which stays right when the sides wrap. */
+  box-shadow: -1px 0 0 var(--control-border), 0 -1px 0 var(--control-border);
+}
+
+.viz-toggle > input {
+  position: absolute;
+  opacity: 0;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+}
+
+.viz-toggle > button[aria-pressed="true"],
+.viz-toggle > input:checked + label {
+  background: var(--accent-tint);
+  color: var(--accent-hover);
+}
+
+.viz-toggle > button:focus-visible,
+.viz-toggle > input:focus-visible + label {
+  outline: 2px solid var(--accent);
+  outline-offset: -3px;
+}
+
+.viz-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 22px;
+  padding-bottom: 12px;
+  color: var(--text);
+  font-size: 0.8125rem;
+  line-height: 1.5;
+}
+
+.viz-legend:empty {
+  display: none;
+}
+
+.viz-swatch {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.viz-swatch-dot {
+  flex: none;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: var(--swatch, var(--muted));
+}
+
+/* The stage is a band across the window, wider than the page's column. A
+   visualization that draws itself fills the window below the controls, so
+   that controls, chart and caption are in view together; `--viz-reserve` is
+   the room the controls, legend and caption take, which a visualization's
+   script may set to what it measures. A still picture keeps its own shape. */
+.viz-stage {
+  border-block: 1px solid var(--line-soft);
+  background: var(--surface);
+}
+
+.viz-stage-inner {
+  position: relative;
+  max-width: 1440px;
+  height: max(30rem, 100svh - var(--viz-reserve, 13rem));
+  margin-inline: auto;
+  padding: 14px clamp(12px, 3vw, 24px);
+}
+
+.viz-stage-still .viz-stage-inner {
+  height: min(560px, 59vw);
+}
+
+.viz-stage-inner > img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.viz-message {
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+
+.viz-caption-row {
+  padding-top: 16px;
+}
+
+.viz-caption,
+.caption {
+  max-width: var(--measure-wide);
+  color: var(--text);
+  font-size: 0.8125rem; /* 13px */
+  font-variant-numeric: tabular-nums;
+  line-height: 1.46;
+}
+
+/* ---------- Running text: figures, tables, quotations, notes ---------- */
+
+/* What an author writes in Markdown. Text keeps to the measure; a figure may
+   use the whole column, with its caption beside it. */
+.prose > :where(p, ul, ol, dl, h2, h3, h4, blockquote, .footnotes) {
+  max-width: var(--measure);
+}
+
+.prose {
+  text-wrap: pretty;
+}
+
+.prose > * + * {
+  margin-top: 16px;
+}
+
+.prose > :where(h2, h3, h4) {
+  margin-top: 30px;
+  font-size: 1.3125rem; /* 21px */
+  line-height: 1.24;
+}
+
+.prose > :where(h2, h3, h4):first-child {
+  margin-top: 0;
+}
+
+.prose > :where(h2, h3, h4) + * {
+  margin-top: 12px;
+}
+
+.prose :where(ul, ol) {
+  padding-left: 1.25em;
+}
+
+.prose li + li {
+  margin-top: 6px;
+}
+
+.prose blockquote {
+  max-width: calc(var(--measure) - 32px);
+  margin-block: 22px;
+  margin-left: 32px;
+  color: var(--ink);
+  font-family: var(--serif);
+  font-size: 1.1875rem; /* 19px */
+  line-height: 1.58;
+}
+
+.prose blockquote > p + p {
+  margin-top: 0.6em;
+}
+
+.prose code {
+  font-family: var(--mono);
+  font-size: 0.92em;
+  font-weight: 500;
+}
+
+/* A figure: on a wide screen its caption sits beside it, on the figure's
+   bottom edge; on a narrow one, below. */
+.figure {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 16px 32px;
+  margin-block: 28px;
+}
+
+.figure-body {
+  flex: 999 1 420px;
+  min-width: 0;
+  max-width: var(--measure-wide);
+}
+
+.figure-body > img {
+  display: block;
+  width: 100%;
+  border: 1px solid var(--line);
+}
+
+.figure > figcaption {
+  display: flex;
+  flex: 1 1 200px;
+  flex-direction: column;
+  gap: 6px;
+  max-width: 260px;
+}
+
+.figure-number {
+  display: block;
+  margin-bottom: 6px;
+  color: var(--accent);
+  font-family: var(--mono);
+  font-size: 0.75rem;
+  font-weight: 600;
+  line-height: 1.3;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.figure-source {
+  color: var(--muted);
+  font-size: 0.75rem;
+  line-height: 1.5;
+}
+
+/* A table: its caption above it, numbers to the right. */
+.table {
   display: flex;
   flex-direction: column;
-  align-items: flex-start;
-  gap: 1rem;
+  gap: 12px;
+  width: fit-content;
+  max-width: 100%;
+  margin-block: 28px;
 }
 
-.footer-text {
-  align-items: flex-end;
+.table-scroll {
+  overflow-x: auto;
+}
+
+.prose table,
+.table table {
+  min-width: min(380px, 100%);
+  border-spacing: 0;
+  border-collapse: separate;
+  font-size: 0.875rem;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.57;
+}
+
+.prose :where(th, td) {
+  padding: 6px 12px;
+  border-bottom: 1px solid var(--line);
+  text-align: left;
+}
+
+.prose :where(th, td):first-child {
+  padding-left: 0;
+}
+
+.prose :where(th, td):last-child {
+  padding-right: 0;
+}
+
+.prose thead th {
+  padding-top: 0;
+  padding-bottom: 8px;
+  border-bottom-color: var(--ink);
+  color: var(--muted);
+  font-family: var(--mono);
+  font-size: 0.75rem;
+  font-weight: 600;
+  line-height: 1.3;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.prose tbody th {
+  font-weight: 400;
+}
+
+.prose tbody tr:last-child :where(th, td) {
+  border-bottom-color: var(--ink);
+}
+
+/* A total: the last row of a table that says it has one, or a foot. */
+.prose tfoot :where(th, td),
+.prose .table-total tbody tr:last-child :where(th, td) {
+  padding-top: 8px;
+  border-bottom: 0;
+  font-weight: 600;
+}
+
+.prose .table-total tbody tr:nth-last-child(2) :where(th, td) {
+  border-bottom-color: var(--ink);
+}
+
+.prose :where(th, td).num {
   text-align: right;
 }
 
-img.logo {
-  max-height: 40px;
-  width: auto;
-  max-width: 100%;
+/* Footnotes: a short rule in ink, then the notes. */
+.prose sup {
+  font-size: 0.7em;
+  line-height: 0;
 }
 
-#contributors p {
-  margin-bottom: 0.5rem;
+.prose .footnote-ref {
+  padding: 0 2px;
+  font-weight: 600;
+  text-decoration: none;
 }
 
-.suggested-citation {
-  margin-left: 2rem;
+.prose .footnotes {
+  margin-top: 26px;
+  font-size: 0.875rem;
+  line-height: 1.57;
+}
+
+.prose .footnotes > hr {
+  width: 120px;
+  height: 0;
+  margin: 0 0 10px;
+  border: 0;
+  border-top: 1px solid var(--ink);
+}
+
+.prose .footnotes ol {
+  padding-left: 1.4em;
+}
+
+@media print {
+  body {
+    border-top: 0;
+  }
+
+  .site-nav,
+  .top-bar-back,
+  .viz-controls,
+  .skip-link {
+    display: none;
+  }
 }

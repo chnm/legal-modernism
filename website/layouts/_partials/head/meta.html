@@ -1,0 +1,23 @@
+{{/*
+The description and the cards that a link to the page unfolds into. A page
+describes itself with `description` in its front matter; its picture is its
+`still` (a visualization's) and otherwise the site's cover.
+*/}}
+{{ $description := .Description | default site.Params.description }}
+{{ $title := cond .IsHome site.Title .Title }}
+{{ $image := resources.Get "images/og-cover.png" | fingerprint }}
+{{ with .Resources.GetMatch (.Params.still | default "still.*") }}
+{{ $image = .Fill "1200x630 Center webp" }}
+{{ end }}
+<meta name="description" content="{{ $description }}">
+<meta property="og:title" content="{{ $title }}">
+<meta property="og:description" content="{{ $description }}">
+<meta property="og:url" content="{{ .Permalink }}">
+<meta property="og:image" content="{{ $image.Permalink }}">
+<meta property="og:type" content="{{ cond .IsHome "website" "article" }}">
+<meta property="og:site_name" content="{{ site.Title }}">
+<meta property="og:locale" content="en_US">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="{{ $title }}">
+<meta name="twitter:description" content="{{ $description }}">
+<meta name="twitter:image" content="{{ $image.Permalink }}">

@@ -1,0 +1,147 @@
+{{/*
+The page of a visualization (content/visualizations/<name>/index.md). Its
+front matter fills the template; a row is printed only when its key is set.
+
+  title, date, description
+  authors                 names from data/contributors.yaml; by default the
+                          two lead researchers
+  lede                    Markdown, one or two paragraphs under the title
+  caption                 the sentence under the stage. A visualization that
+                          draws itself rewrites it as the selection changes
+  still, alt              the picture of the visualization, a file in the
+                          page's directory (by default still.*), and its
+                          text alternative. The home page shows it, and so
+                          does the stage until a script draws there
+  legend                  optional: a list of `label` and `color` to print as
+                          the legend, when no script writes one
+  original_visualization  Markdown: the published figure this one remakes
+  notes                   Markdown: how to read the visualization, and its
+                          method
+  dataset                 the data: a file in the page's directory, or an
+                          address, and
+  dataset_description     the words after "Download the dataset"
+  doi                     the visualization's DOI, for its citation
+  related                 a list of items of content/work, by directory name
+
+The Markdown body is the free text below the visualization, with whatever
+subheadings its authors write.
+
+From top to bottom: the title, authors and lede; the controls and the legend,
+two slots that a visualization fills or leaves empty; the stage, a band the
+width of the window; the caption; the body text; the suggested citation; the
+sources and notes; the related work. The controls are the partial
+_partials/viz/controls/<name>.html, if there is one. A script finds the parts
+it writes to by their `data-viz-part`: controls, legend, chart, caption.
+*/}}
+{{ define "main" }}
+{{ $name := .File.ContentBaseName }}
+{{ $still := .Resources.GetMatch (.Params.still | default "still.*") }}
+<article class="viz" data-viz="{{ $name }}">
+	<header class="wrap page-header">
+		<h1 class="page-title">{{ .Title }}</h1>
+		<div class="row">
+			<div class="margin">
+				{{ partial "authors.html" . }}
+			</div>
+			<div class="main">
+				{{ with .Params.lede }}<div class="lede">{{ . | $.RenderString (dict "display" "block") }}</div>{{ end }}
+			</div>
+		</div>
+	</header>
+
+	<div class="wrap">
+		{{ $controls := printf "viz/controls/%s.html" $name }}
+		{{ if templates.Exists (printf "_partials/%s" $controls) }}
+		{{ partial $controls . }}
+		{{ else }}
+		<div class="viz-controls" data-viz-part="controls"></div>
+		{{ end }}
+		<div class="viz-legend" data-viz-part="legend" aria-label="Legend" role="group">
+			{{- range .Params.legend -}}
+			<span class="viz-swatch"><span class="viz-swatch-dot" style="--swatch: {{ .color }}" aria-hidden="true"></span>{{ .label }}</span>
+			{{- end -}}
+		</div>
+	</div>
+
+	{{ partial "viz/stage.html" (dict "page" . "name" $name "still" $still) }}
+
+	{{ with .Params.caption }}
+	<div class="wrap viz-caption-row">
+		<div class="row">
+			<div class="main">
+				<p class="viz-caption" data-viz-part="caption" aria-live="polite">{{ . | $.RenderString }}</p>
+			</div>
+		</div>
+	</div>
+	{{ end }}
+
+	<div class="wrap">
+		{{ with .Content }}
+		<section id="about" class="page-text">
+			<div class="row">
+				<div class="main prose">{{ . }}</div>
+			</div>
+		</section>
+		{{ end }}
+
+		{{ partial "citation.html" . }}
+
+		{{ if or .Params.original_visualization .Params.notes .Params.dataset }}
+		<section id="notes" class="section">
+			<div class="row section-head">
+				<div class="main">
+					<h2>Sources and notes</h2>
+				</div>
+			</div>
+			{{ with .Params.original_visualization }}
+			<div class="row item">
+				<div class="margin">
+					<h3 class="label">Original visualization</h3>
+				</div>
+				<div class="main">
+					<div class="small">{{ . | $.RenderString (dict "display" "block") }}</div>
+				</div>
+			</div>
+			{{ end }}
+			{{ with .Params.notes }}
+			<div class="row item">
+				<div class="margin">
+					<h3 class="label">Notes</h3>
+				</div>
+				<div class="main">
+					<div class="small">{{ . | $.RenderString (dict "display" "block") }}</div>
+				</div>
+			</div>
+			{{ end }}
+			{{ with .Params.dataset }}
+			<div class="row item">
+				<div class="margin">
+					<h3 class="label">Dataset</h3>
+				</div>
+				<div class="main">
+					{{ $href := . }}
+					{{ with $.Resources.Get . }}{{ $href = .RelPermalink }}{{ end }}
+					<p class="small"><a class="strong-link" href="{{ $href }}">Download the dataset</a>{{ with $.Params.dataset_description }} {{ . | $.RenderString }}{{ else }}.{{ end }}</p>
+				</div>
+			</div>
+			{{ end }}
+		</section>
+		{{ end }}
+
+		{{ with .Params.related }}
+		<section id="related" class="section">
+			<div class="row section-head">
+				<div class="main">
+					<h2>Related work</h2>
+				</div>
+			</div>
+			{{ range . }}
+			{{ $item := site.GetPage (printf "/work/%s" .) }}
+			{{ if not $item }}{{ errorf "%s: no content/work/%s for `related`" $.File.Path . }}{{ end }}
+			{{ partial "work-item.html" $item }}
+			{{ end }}
+		</section>
+		{{ end }}
+	</div>
+</article>
+{{ end }}

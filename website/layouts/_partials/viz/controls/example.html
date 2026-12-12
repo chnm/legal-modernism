@@ -1,0 +1,30 @@
+{{/*
+The controls of the example page, as a specimen of the markup: a row of
+groups, each a label and its control. A group is a `viz-control`; its label is
+a <label>, or a <legend> in a <fieldset> when the group has several controls.
+A choice between two or three views is a `viz-toggle` of radio inputs, each
+followed by its label, which works without a script; a longer choice is a
+<select class="viz-select">; an action is a <button class="viz-button">. A
+visualization's script finds the controls by `data-viz-part="controls"`.
+*/}}
+<form class="viz-controls" data-viz-part="controls" aria-label="Chart controls">
+	<fieldset class="viz-control">
+		<legend class="visually-hidden">Color the codes by</legend>
+		<span class="viz-label" aria-hidden="true">Color by</span>
+		<span class="viz-toggle">
+			<input type="radio" name="color" id="color-distance" value="distance" checked><label for="color-distance">Distance from the Field Code</label>
+			<input type="radio" name="color" id="color-region" value="region"><label for="color-region">Region</label>
+		</span>
+	</fieldset>
+	<div class="viz-control">
+		<label for="trace">Trace a code</label>
+		<select id="trace" name="trace" class="viz-select">
+			<option value="">None</option>
+		</select>
+	</div>
+	<div class="viz-control viz-control-tight" role="group" aria-label="Zoom">
+		<button type="button" class="viz-button viz-button-icon" aria-label="Zoom in">+</button>
+		<button type="button" class="viz-button viz-button-icon" aria-label="Zoom out">&minus;</button>
+		<button type="button" class="viz-button">Reset view</button>
+	</div>
+</form>
