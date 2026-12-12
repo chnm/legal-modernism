@@ -1,0 +1,5 @@
+# Installed in the image by `npm ci`, and built there by Hugo.
+node_modules/
+public/
+resources/
+.hugo_build.lock

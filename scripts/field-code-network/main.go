@@ -1,5 +1,5 @@
-// Command field-code-network derives the data behind chambers' Field Code
-// network (/viz/field-code, issue #117) from the research compendium of
+// Command field-code-network derives the data behind the website's Field Code
+// network (/visualizations/field-code/, issue #117) from the research compendium of
 // Kellen Funk and Lincoln A. Mullen, "The Spine of American Law: Digital Text
 // Analysis and U.S. Legal Practice," American Historical Review 123, no. 1
 // (2018), https://doi.org/10.1093/ahr/123.1.132.
@@ -27,23 +27,26 @@
 // (article/figure-05-handedited-2.svg in the article's repository) supplies
 // each code's position in the figure, as a fraction of its plotting area, and
 // the position of its label, which the authors nudged away from the node where
-// labels collided, so that chambers can lay the network out as the figure did.
-// The layout chambers draws is that position with our own small adjustments,
+// labels collided, so that the chart can lay the network out as the figure did.
+// The layout the chart draws is that position with our own small adjustments,
 // listed with their reasons in adjustments.json (embedded; --adjust names
 // another file, --no-adjust applies none): a stretch of the whole figure about
 // its centre, and moves of single codes and their labels to clear collisions.
 // The figure's own positions stay in the data beside the adjusted ones.
 //
-// It writes two JSON files for chambers to embed, one object per line: the
-// codes (field-code-codes.json) and the borrowings (field-code-borrowings.json).
-// The borrowings are every pair of codes with a section matched between them
-// that touches a code of the figure, so that a code's tooltip can list all it
-// borrowed and lent, even to codes the figure leaves out; `in_figure` marks
-// the borrowings the figure draws. It touches no database (the data may move
-// there later).
+// It writes one JSON file, data.json, which Hugo fingerprints and serves as a
+// static file and the chart fetches: an object of two arrays, `codes` and
+// `borrowings`, one element per line. The borrowings are the pairs of codes
+// with sections matched between them that touch a code of the figure, so that
+// a code's tooltip can list what it borrowed and lent, even to codes the
+// figure leaves out; `in_figure` marks the borrowings the figure draws. A
+// borrowing the figure does not draw is written only if it is of --least
+// sections or more (10, the fewest the tooltip lists), which leaves out the
+// three quarters of the pairs that share a section or a handful. It touches
+// no database (the data may move there later).
 //
 //	go run ./scripts/field-code-network/ --matches path/to/best_matches.csv \
-//	    --figure path/to/figure-05-handedited-2.svg --out chambers/data
+//	    --figure path/to/figure-05-handedited-2.svg --out website/assets/viz/field-code
 package main
 
 import (
@@ -82,7 +85,7 @@ var fieldCodes = []string{"NY1848", "NY1849", "NY1850", "NY1851", "NY1853", "NY1
 
 // figureLabels are the figure's labels where they differ from the corpus's
 // names: the codes of Dakota Territory, by the state that later took them.
-// labels are chambers' labels, which also call the English statute UK1852.
+// labels are the chart's labels, which also call the English statute UK1852.
 var figureLabels = map[string]string{"DT1862": "ND1862", "DT1868": "ND1868", "DT1887": "SD1887"}
 
 var labels = map[string]string{"DT1862": "ND1862", "DT1868": "ND1868", "DT1887": "SD1887", "GB1852": "UK1852"}
@@ -112,7 +115,7 @@ var jurisdictions = map[string]string{
 }
 
 // capSlugs maps the two-letter prefixes of the codes to the slugs of
-// cap.jurisdictions, which chambers' census.js maps to the regions its charts
+// cap.jurisdictions, which census.js maps to the regions its charts
 // colour by. The Dakota codes take the slug of the state that labels them.
 var capSlugs = map[string]string{
 	"AK": "alaska", "AL": "ala", "AR": "ark", "AZ": "ariz", "CA": "cal", "CO": "colo", "CT": "conn",
@@ -126,7 +129,7 @@ var capSlugs = map[string]string{
 
 // Code is one node: a code or statute of civil procedure in the corpus.
 type Code struct {
-	Code             string   `json:"code"`              // as chambers labels it, ND1862, UK1852
+	Code             string   `json:"code"`              // as the chart labels it, ND1862, UK1852
 	CorpusCode       string   `json:"corpus_code"`       // as the corpus names it, DT1862
 	State            string   `json:"state"`             // the label's prefix, ND
 	Jurisdiction     string   `json:"jurisdiction"`      // of the corpus code, Dakota Territory
@@ -140,7 +143,7 @@ type Code struct {
 	FigureY          *float64 `json:"figure_y"`          // and of its height, downward
 	FigureLabelX     *float64 `json:"figure_label_x"`    // the centre of its label in the figure, the same way; off the node where the authors nudged it
 	FigureLabelY     *float64 `json:"figure_label_y"`
-	LayoutX          *float64 `json:"layout_x"` // where chambers draws it: the figure's position, adjusted (adjustments.json)
+	LayoutX          *float64 `json:"layout_x"` // where the chart draws it: the figure's position, adjusted (adjustments.json)
 	LayoutY          *float64 `json:"layout_y"`
 	LayoutLabelX     *float64 `json:"layout_label_x"` // and its label
 	LayoutLabelY     *float64 `json:"layout_label_y"`
@@ -202,11 +205,13 @@ type match struct {
 func main() {
 	var matchesPath, figurePath, adjustPath, outDir string
 	var noAdjust bool
+	var least int
 	flag.StringVar(&matchesPath, "matches", "", "the compendium's best_matches.csv")
 	flag.StringVar(&figurePath, "figure", "", "the hand-edited SVG of figure 5, for the codes' positions (optional)")
 	flag.StringVar(&adjustPath, "adjust", "", "a JSON file of adjustments to the figure's positions (default: the embedded adjustments.json)")
 	flag.BoolVar(&noAdjust, "no-adjust", false, "apply no adjustments: lay the codes out exactly as the figure did")
-	flag.StringVar(&outDir, "out", "chambers/data", "directory to write the JSON files to")
+	flag.StringVar(&outDir, "out", "website/assets/viz/field-code", "directory to write data.json to")
+	flag.IntVar(&least, "least", 10, "the fewest sections of a borrowing the figure does not draw that is still written")
 	flag.Parse()
 	slog.SetDefault(slog.New(slog.NewJSONHandler(os.Stderr, nil)))
 
@@ -280,15 +285,13 @@ func main() {
 		slog.Warn("some codes have no position in the figure", "codes", len(codes), "positioned", placed)
 	}
 
-	if err := writeJSON(filepath.Join(outDir, "field-code-codes.json"), codes); err != nil {
-		slog.Error("writing codes", "error", err)
+	borrowings = atLeast(borrowings, least)
+	path := filepath.Join(outDir, "data.json")
+	if err := writeBundle(path, codes, borrowings); err != nil {
+		slog.Error("writing the network", "error", err)
 		os.Exit(1)
 	}
-	if err := writeJSON(filepath.Join(outDir, "field-code-borrowings.json"), borrowings); err != nil {
-		slog.Error("writing borrowings", "error", err)
-		os.Exit(1)
-	}
-	slog.Info("wrote the network", "dir", outDir)
+	slog.Info("wrote the network", "file", path, "codes", len(codes), "borrowings", len(borrowings))
 }
 
 // readMatches reads best_matches.csv: one row per section of every code, with
@@ -882,10 +885,40 @@ func figurePositions(r io.Reader) (map[string]figurePlace, error) {
 	return out, nil
 }
 
-// writeJSON writes a slice as a JSON array with one element per line, so that
-// a change to one code or borrowing is one line of a diff.
-func writeJSON[T any](path string, items []T) error {
+// atLeast keeps the borrowings the figure draws and those of at least `least`
+// sections: the rest are too small for the chart's tooltip to list.
+func atLeast(borrowings []Borrowing, least int) []Borrowing {
+	kept := make([]Borrowing, 0, len(borrowings))
+	for _, b := range borrowings {
+		if b.InFigure || b.SectionsBorrowed >= least {
+			kept = append(kept, b)
+		}
+	}
+	return kept
+}
+
+// writeBundle writes the codes and the borrowings as one JSON object of two
+// arrays, each with one element per line, so that a change to one code or
+// borrowing is one line of a diff.
+func writeBundle(path string, codes []Code, borrowings []Borrowing) error {
 	var sb strings.Builder
+	sb.WriteString("{\n\"codes\": ")
+	if err := writeArray(&sb, codes); err != nil {
+		return err
+	}
+	sb.WriteString(",\n\"borrowings\": ")
+	if err := writeArray(&sb, borrowings); err != nil {
+		return err
+	}
+	sb.WriteString("\n}\n")
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		return err
+	}
+	return os.WriteFile(path, []byte(sb.String()), 0o644)
+}
+
+// writeArray writes a slice as a JSON array with one element per line.
+func writeArray[T any](sb *strings.Builder, items []T) error {
 	sb.WriteString("[\n")
 	for i, item := range items {
 		b, err := json.Marshal(item)
@@ -898,9 +931,6 @@ func writeJSON[T any](path string, items []T) error {
 		}
 		sb.WriteString("\n")
 	}
-	sb.WriteString("]\n")
-	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
-		return err
-	}
-	return os.WriteFile(path, []byte(sb.String()), 0o644)
+	sb.WriteString("]")
+	return nil
 }

@@ -11,7 +11,7 @@
 // numbers out for a screen reader or a sceptic.
 
 import * as Plot from "https://esm.sh/@observablehq/plot@0.6?bundle-deps";
-import { colors, groupColors, fonts, sizes, plotStyle, fmt, pct } from "./style.js";
+import { colors, groupColors, fonts, sizes, plotStyle, plotMarks, fmt, pct } from "./style.js";
 import { GROUPS, groupOf } from "./census.js";
 
 // Jurisdictions whose long name takes the article.
@@ -255,7 +255,6 @@ export function chart(summary, { width, height: h }) {
     ariaDescription: description,
     x: {
       axis: "top",
-      grid: true,
       label: axisLabel,
       labelAnchor: "right",
       tickFormat,
@@ -273,30 +272,27 @@ export function chart(summary, { width, height: h }) {
       domain: GROUPS.filter((g) => bars.some((b) => b.group === g.name)).map((g) => g.name),
       range: GROUPS.filter((g) => bars.some((b) => b.group === g.name)).map((g) => groupColors[g.key]),
       legend: true,
-      style: { fontFamily: fonts.sans, fontSize: `${sizes.label}px`, color: colors.ink },
+      style: { fontFamily: fonts.sans, fontSize: `${sizes.note}px`, color: colors.text },
       swatchSize: 12,
     },
     marks: [
-      Plot.barX(bars, { x: "value", y: "name", fill: "group" }),
-      Plot.ruleX([0], { stroke: colors.faint }),
+      Plot.gridX(plotMarks.grid),
+      // A bar's end is rounded, as the design rounds the top of a column.
+      Plot.barX(bars, { x: "value", y: "name", fill: "group", rx2: 4 }),
+      Plot.ruleX([0], plotMarks.baseline),
       Plot.text(bars, {
         x: "value",
         y: "name",
         text: label,
         textAnchor: "start",
         dx: 6,
-        fill: colors.ink,
-        fontFamily: fonts.mono,
-        fontSize: sizes.label,
+        ...plotMarks.valueLabel,
       }),
       Plot.tip(bars, Plot.pointerY({
         x: "value",
         y: "name",
         title: (d) => tooltip(d, summary),
-        fontFamily: fonts.sans,
-        fontSize: sizes.label,
-        fill: colors.surface,
-        stroke: colors.faint,
+        ...plotMarks.tip,
       })),
     ],
   });

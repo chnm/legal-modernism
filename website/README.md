@@ -2,7 +2,8 @@
 
 The source of <https://legalmodernism.org>, built with [Hugo](https://gohugo.io)
 (the version in `../mise.toml` and `Dockerfile`; keep the two in step). There
-is no theme, no CSS framework and no JavaScript on the home page.
+is no theme, no CSS framework and no JavaScript on the home page; a
+visualization's page runs its own script, built from `assets/viz/`.
 
 - `make preview` serves the site, drafts included, at <http://localhost:54321>.
 - `make build` builds it into `public/`.
@@ -43,8 +44,19 @@ the body text; the suggested citation; sources and notes; related work.
 The controls and the legend are slots. A visualization with controls writes
 them in `layouts/_partials/viz/controls/<name>.html`, with the classes of
 `assets/css/main.css` (`viz-control`, `viz-toggle`, `viz-select`,
-`viz-button`); the example's partial is the pattern. Until a script draws on
-the stage, it holds the page's still picture.
+`viz-button`); the example's partial is the pattern.
+
+A page is static, and its stage shows the still picture, unless the
+visualization has a directory `assets/viz/<name>/`. There, `index.js` is its
+entry module, which Hugo bundles (`js.Build`) with the libraries of
+`package.json`, and `data.json` its data, published under a fingerprinted
+name. The module draws on the stage in place of the still, which a reader
+without JavaScript keeps, and rewrites the caption and the legend as the view
+changes. `assets/viz/lib/` holds what the modules share. `make preview` and
+`make build` run `npm ci` when the libraries have changed. The Field Code
+network (`field-code`) is the first, and `chambers/VISUALIZATIONS.md` is the
+specification for a visualization: how it is drafted in chambers, moved
+here, drawn and colored.
 
 `content/visualizations/example/` is a draft that `make preview` shows and
 the published site does not: the pattern for a new visualization, and a

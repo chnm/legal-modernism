@@ -10,18 +10,22 @@
 // figure placed them, with the project's small adjustments.
 //
 // The module takes data and options and returns nodes; it reads nothing from
-// the page. `graph` joins the two arrays of /api/viz/field-code once;
-// `summarize` reduces the graph to what the chart shows under the options
-// (the selected code, the coloring) and the words for the title and
-// subtitle; `network`
-// draws the figure and returns a controller the page calls as the summary
-// changes; `legend` returns the swatches; `table` lays the codes out for a
-// screen reader or a sceptic. This is D3 rather than Plot because Plot draws
-// no network (VISUALIZATIONS.md).
+// the page (index.js is the page's side). `graph` joins the two arrays of
+// data.json once; `summarize` reduces the graph to what the chart shows under
+// the options (the code or the state traced, the coloring) and the words for
+// the title and the caption; `network` draws the figure and returns a
+// controller the page calls as the summary changes; `legend` returns the
+// swatches; `table` lays the codes out for a screen reader or a sceptic. This
+// is D3 rather than Plot because Plot draws no network (VISUALIZATIONS.md).
 
-import * as d3 from "https://esm.sh/d3@7.9.0?bundle-deps";
-import { colors, borrowingColors, groupColors, fonts, sizes, fmt, pct, reducedMotion } from "./style.js";
-import { GROUPS, groupOf } from "./census.js";
+import { extent, max } from "d3-array";
+import { drag as d3drag } from "d3-drag";
+import { scaleSqrt } from "d3-scale";
+import { select } from "d3-selection";
+import "d3-transition"; // adds selection.transition, for the zoom buttons' glide
+import { zoom as d3zoom, zoomIdentity } from "d3-zoom";
+import { colors, borrowingColors, groupColors, fonts, sizes, fmt, pct, reducedMotion } from "../lib/style.js";
+import { GROUPS, groupOf } from "../lib/census.js";
 
 // The four categories, in legend order, and their names.
 export const CATEGORIES = Object.keys(borrowingColors);
@@ -49,10 +53,12 @@ const fillOf = (d, color) => (color === "region" ? groupColors[d.region.key] : b
 // the arrow runs. Each node gets its `sources` (the links to the codes it
 // borrowed from, largest first), its `borrowers` (the links from the codes
 // that borrowed from it, earliest first), its `path`, the shortest chain of
-// codes from it to a Field code, which the subtitle recites, and for its
+// codes from it to a Field code, which the caption recites, and for its
 // tooltip its account: `allSources` and `allBorrowers`, every borrowing the
 // data holds that touches it, drawn or not, with codes the figure leaves out,
-// largest first (the tooltip lists those of TIP_LEAST sections or more).
+// largest first (the tooltip lists those of TIP_LEAST sections or more). The
+// graph also groups the codes by state (`states`, `byState`), for the trace
+// of a state's codes.
 export function graph(codes, borrowings) {
   const nodes = codes.map((c) => ({ ...c, name: `${c.jurisdiction} ${c.year}`, sources: [], borrowers: [], allSources: [], allBorrowers: [] }));
   for (const n of nodes) n.region = regionOf(n);
@@ -77,12 +83,24 @@ export function graph(codes, borrowings) {
     n.allBorrowers.sort(bySections);
     n.path = pathToFieldCode(n);
   }
+  // The states: the codes that share a label's prefix, earliest first, under
+  // the name of the latest of them, so that the codes of Dakota Territory
+  // stand with the state whose prefix the figure gave them.
+  const byState = new Map();
+  for (const n of [...nodes].sort((a, b) => a.year - b.year || a.code.localeCompare(b.code))) {
+    if (!byState.has(n.state)) byState.set(n.state, { state: n.state, name: n.jurisdiction, codes: [] });
+    const s = byState.get(n.state);
+    s.codes.push(n);
+    s.name = n.jurisdiction;
+  }
   return {
     nodes,
     links,
     byCode,
-    years: d3.extent(nodes, (n) => n.year),
-    maxSections: d3.max(links, (l) => l.sections_borrowed) || 1,
+    byState,
+    states: [...byState.values()].sort((a, b) => a.name.localeCompare(b.name)),
+    years: extent(nodes, (n) => n.year),
+    maxSections: max(links, (l) => l.sections_borrowed) || 1,
   };
 }
 
@@ -110,33 +128,39 @@ function pathToFieldCode(start) {
 }
 
 // summarize reduces the graph to what the chart shows under the options:
-// `selected`, the code whose line of descent is traced, or null; and `color`,
+// `code`, the code whose line of descent is traced, or else `state`, the
+// prefix of a state all of whose codes are traced, or neither; and `color`,
 // "distance" (from a Field code, the figure's coloring) or "region". It
-// returns the counts by category, the regions present, the lineage of the
-// selected code, and the words for the title and the subtitle.
+// returns the counts by category, the regions present, the selection
+// (`selected`, the one code, or `state`, the state; `roots`, the codes
+// traced), their lineage, and the words for the title and the caption.
 export function summarize(g, options = {}) {
   const counts = { total: g.nodes.length };
   for (const c of CATEGORIES) counts[c] = 0;
   for (const n of g.nodes) counts[n.category]++;
-  const selected = options.selected ? g.byCode.get(options.selected) || null : null;
+  const selected = options.code ? g.byCode.get(options.code) || null : null;
+  const state = !selected && options.state ? g.byState.get(options.state) || null : null;
+  const roots = new Set(selected ? [selected] : state ? state.codes : []);
   const summary = {
-    graph: g, counts, selected,
+    graph: g, counts, selected, state, roots,
     color: options.color === "region" ? "region" : "distance",
     regions: REGIONS.filter((r) => g.nodes.some((n) => n.region === r)),
-    lineage: selected ? lineage(selected) : null,
+    lineage: roots.size ? lineage(roots) : null,
     title: "The migration of the Field Code",
   };
-  summary.subtitle = subtitle(summary);
+  summary.caption = caption(summary);
   return summary;
 }
 
-// lineage is a code's line of descent: its ancestors (the codes it borrowed
-// from, and theirs, and so on), its descendants (the codes that borrowed from
-// it, and from them), and the links among them that carry text toward it or
-// away from it.
-function lineage(node) {
+// lineage is the line of descent of one code or of several (a state's): the
+// ancestors (the codes they borrowed from, and theirs, and so on), the
+// descendants (the codes that borrowed from them, and from those), and the
+// links among them that carry text toward a root or away from one. Two codes
+// of a state that do not derive from each other, like Arizona's, show as the
+// two sides of a fork.
+function lineage(roots) {
   const ancestors = new Set();
-  const up = [node];
+  const up = [...roots];
   while (up.length) {
     const n = up.pop();
     for (const l of n.sources) {
@@ -144,23 +168,23 @@ function lineage(node) {
     }
   }
   const descendants = new Set();
-  const down = [node];
+  const down = [...roots];
   while (down.length) {
     const n = down.pop();
     for (const l of n.borrowers) {
       if (!descendants.has(l.target)) { descendants.add(l.target); down.push(l.target); }
     }
   }
-  const nodes = new Set([node, ...ancestors, ...descendants]);
+  const nodes = new Set([...roots, ...ancestors, ...descendants]);
   const links = new Set();
   for (const n of nodes) {
     for (const l of n.sources) {
-      const towardRoot = (n === node || ancestors.has(n)) && ancestors.has(l.source);
-      const fromNode = descendants.has(n) && (l.source === node || descendants.has(l.source));
-      if (towardRoot || fromNode) links.add(l);
+      const towardRoot = (roots.has(n) || ancestors.has(n)) && (roots.has(l.source) || ancestors.has(l.source));
+      const fromRoot = descendants.has(n) && (roots.has(l.source) || descendants.has(l.source));
+      if (towardRoot || fromRoot) links.add(l);
     }
   }
-  return { node, ancestors, descendants, nodes, links };
+  return { roots, ancestors, descendants, nodes, links };
 }
 
 const num = (x) => `<span class="viz-num">${fmt(x)}</span>`;
@@ -172,8 +196,9 @@ function list(items) {
   return `${items.slice(0, -1).join(", ")} and ${items[items.length - 1]}`;
 }
 
-function subtitle(s) {
+function caption(s) {
   if (s.selected) return describe(s);
+  if (s.state) return describeState(s);
   const { counts, graph: g } = s;
   return `Of the ${num(counts.total)} codes and statutes of civil procedure enacted between ${g.years[0]} and ${g.years[1]}, ${num(counts[FIELD])} are the drafts of New York's Field Code, ${num(counts[ORIGINAL])} borrowed from one directly and ${num(counts[SUBSEQUENT])} more through another code; ${num(counts[NONE])} took nothing from one.`;
 }
@@ -221,6 +246,54 @@ function describe(s) {
     const more = further > 0 ? `, and ${plural(further, "more code")} descend${further === 1 ? "s" : ""} from it through them` : "";
     parts.push(`${num(borrowers.length)} later codes borrowed from it, from ${first} to ${last}${more}.`);
   }
+  return parts.join(" ");
+}
+
+// STATE_DETAIL is the most codes a state can have and still have the source
+// of each named in the caption; a state with more gets the count alone.
+const STATE_DETAIL = 4;
+
+// The categories as the caption counts them, one and several, and as it
+// names the standing of a state's only code.
+const KIND = {
+  [FIELD]: ["draft of the Field Code", "drafts of the Field Code"],
+  [ORIGINAL]: ["original borrower", "original borrowers"],
+  [SUBSEQUENT]: ["subsequent borrower", "subsequent borrowers"],
+  [NONE]: ["code that did not borrow from the Field Code", "codes that did not borrow from the Field Code"],
+};
+const ONE_OF = {
+  [FIELD]: "a draft of the Field Code",
+  [ORIGINAL]: "an original borrower",
+  [SUBSEQUENT]: "a subsequent borrower",
+  [NONE]: "which did not borrow from the Field Code",
+};
+
+// describeState says where a state's codes stand: how many the figure has
+// and of what kind, what each drew on most, and how many codes of other
+// states descend from them.
+function describeState(s) {
+  const { codes } = s.state;
+  const name = /^(United|District)/.test(s.state.name) ? `The ${s.state.name}` : s.state.name;
+  const parts = [];
+  const kinds = CATEGORIES.map((c) => [c, codes.filter((d) => d.category === c).length]).filter(([, k]) => k > 0);
+  if (codes.length === 1) {
+    parts.push(`${name} has one code in the figure, ${codes[0].name} (${codes[0].code}), ${ONE_OF[codes[0].category]}.`);
+  } else {
+    parts.push(`${name} has ${num(codes.length)} codes in the figure, enacted between ${codes[0].year} and ${codes[codes.length - 1].year}: ${list(kinds.map(([c, k]) => `${fmt(k)} ${k === 1 ? KIND[c][0] : KIND[c][1]}`))}.`);
+  }
+  if (codes.length <= STATE_DETAIL) {
+    const clauses = codes.map((d) => {
+      const who = codes.length === 1 ? "It" : d.name;
+      return d.sources.length
+        ? `${who} drew most on ${d.sources[0].source.name} (${num(d.sources[0].sections_borrowed)} sections)`
+        : `${who} has no source in the figure`;
+    });
+    parts.push(`${clauses.join("; ")}.`);
+  }
+  const abroad = [...s.lineage.descendants].filter((d) => d.state !== s.state.state).length;
+  parts.push(abroad
+    ? `${abroad === 1 ? "One code of another jurisdiction descends" : `${num(abroad)} codes of other jurisdictions descend`} from ${codes.length === 1 ? "it" : "them"}.`
+    : `No code of another jurisdiction descends from ${codes.length === 1 ? "it" : "them"}.`);
   return parts.join(" ");
 }
 
@@ -285,10 +358,12 @@ export function legend(summary) {
 
 // network draws the figure at the given size and returns a controller:
 // `node`, the element to put on the page; `update(summary)`, which colors
-// the codes as the summary says and traces the selected code's lineage;
+// the codes as the summary says and traces the lineage of the code or the
+// state selected;
 // `resize(width, height)`; `fit()`, which frames the figure; `zoomBy(k)`,
 // which zooms about the centre; `reveal(code)`, which pans to a code outside
-// the frame; and `aspect()`, the figure's width over its height. `onSelect(code | null)` is called when the reader
+// the frame; and `heightAt(width)`, the height the framed figure fills.
+// `onSelect(code | null)` is called when the reader
 // clicks a node, presses Enter or Space on one, presses Escape, or clicks the
 // background. The figure pans by dragging its background and zooms by the
 // page's buttons, or by pinching on a touch screen; the mouse wheel is left
@@ -296,12 +371,12 @@ export function legend(summary) {
 // node moves alone; nothing else animates but the zoom buttons' short glide.
 export function network(g, { width, height, onSelect = () => {} }) {
   const { nodes, links } = g;
-  const widthScale = d3.scaleSqrt().domain([1, g.maxSections]).range([1, 2.5]);
+  const widthScale = scaleSqrt().domain([1, g.maxSections]).range([1, 2.5]);
   layout(g);
 
   const wrapper = document.createElement("div");
   wrapper.className = "viz-network-wrap";
-  const svg = d3.select(wrapper).append("svg")
+  const svg = select(wrapper).append("svg")
     .attr("class", "viz-network")
     .attr("role", "group")
     .attr("aria-labelledby", "fc-title")
@@ -358,7 +433,7 @@ export function network(g, { width, height, onSelect = () => {} }) {
 
   let summary = null;
   let hovered = null;
-  let transform = d3.zoomIdentity;
+  let transform = zoomIdentity;
   let W = width;
   let H = height;
 
@@ -379,7 +454,7 @@ export function network(g, { width, height, onSelect = () => {} }) {
     if (hovered) positionTip(hovered);
   }
 
-  const zoom = d3.zoom()
+  const zoom = d3zoom()
     .scaleExtent([0.25, 4])
     .filter((ev) => ev.type !== "wheel" && !ev.button)
     .on("zoom", (ev) => {
@@ -398,16 +473,23 @@ export function network(g, { width, height, onSelect = () => {} }) {
 
   // bounds is the box the figure's dots and labels occupy, in layout units.
   function bounds() {
-    const [x0, x1] = d3.extent(nodes, (d) => d.x);
-    const [y0, y1] = d3.extent(nodes, (d) => d.y);
+    const [x0, x1] = extent(nodes, (d) => d.x);
+    const [y0, y1] = extent(nodes, (d) => d.y);
     return { left: x0 - LABEL_HALF_W, right: x1 + LABEL_HALF_W, top: y0 - LABEL_H, bottom: y1 + LABEL_H };
   }
 
-  // aspect is the figure's width over its height, for a page that wants to
-  // give the chart no more height than the figure fills.
-  function aspect() {
-    const b = bounds();
-    return (b.right - b.left) / (b.bottom - b.top);
+  // scaleFor is the scale at which the figure is framed in a box: as large
+  // as fits, with a margin, but never below MIN_SCALE.
+  function scaleFor(w, h) {
+    const { left, right, top, bottom } = bounds();
+    return Math.max(MIN_SCALE, FIT_MARGIN * Math.min(1.5, (w - 2 * FIT_PAD) / (right - left), (h - 2 * FIT_PAD) / (bottom - top)));
+  }
+
+  // heightAt is the height the framed figure fills in a box of the given
+  // width, for a page that wants to give the chart no more height than that.
+  function heightAt(w) {
+    const { top, bottom } = bounds();
+    return (scaleFor(w, Infinity) * (bottom - top)) / FIT_MARGIN + 2 * FIT_PAD;
   }
 
   // fit frames the whole figure, never shrinking it below MIN_SCALE: a
@@ -415,8 +497,8 @@ export function network(g, { width, height, onSelect = () => {} }) {
   // cannot be read.
   function fit() {
     const { left, right, top, bottom } = bounds();
-    const k = Math.max(MIN_SCALE, FIT_MARGIN * Math.min(1.5, (W - 2 * FIT_PAD) / (right - left), (H - 2 * FIT_PAD) / (bottom - top)));
-    const t = d3.zoomIdentity.translate(W / 2 - (k * (left + right)) / 2, H / 2 - (k * (top + bottom)) / 2).scale(k);
+    const k = scaleFor(W, H);
+    const t = zoomIdentity.translate(W / 2 - (k * (left + right)) / 2, H / 2 - (k * (top + bottom)) / 2).scale(k);
     svg.call(zoom.transform, t);
   }
 
@@ -426,11 +508,11 @@ export function network(g, { width, height, onSelect = () => {} }) {
     if (!d) return;
     const [x, y] = transform.apply([d.x, d.y]);
     if (x >= 0 && x <= W && y >= 0 && y <= H) return;
-    const t = d3.zoomIdentity.translate(W / 2 - transform.k * d.x, H / 2 - transform.k * d.y).scale(transform.k);
+    const t = zoomIdentity.translate(W / 2 - transform.k * d.x, H / 2 - transform.k * d.y).scale(transform.k);
     svg.call(zoom.transform, t);
   }
 
-  node.call(d3.drag().clickDistance(4)
+  node.call(d3drag().clickDistance(4)
     .on("start", () => svg.classed("grabbing", true))
     .on("drag", (ev, d) => {
       d.x = ev.x;
@@ -480,10 +562,10 @@ export function network(g, { width, height, onSelect = () => {} }) {
 
   // restyle applies the summary and the hover: the coloring, the emphasised
   // codes (the lineage of the selection, else the hovered code and its
-  // neighbours) with the rest faded, and the ring on the selected code.
+  // neighbours) with the rest faded, and the ring on each code selected.
   function restyle() {
     const lin = summary ? summary.lineage : null;
-    const sel = summary ? summary.selected : null;
+    const roots = summary ? summary.roots : new Set();
     const color = summary ? summary.color : "distance";
     let emph = null;
     let emphLinks = null;
@@ -498,11 +580,11 @@ export function network(g, { width, height, onSelect = () => {} }) {
       for (const l of hovered.borrowers) { emph.add(l.target); emphLinks.add(l); }
     }
     node.attr("opacity", (d) => (emph && !emph.has(d) ? FADE_NODE : 1))
-      .attr("aria-pressed", (d) => (sel ? String(d === sel) : null));
+      .attr("aria-pressed", (d) => (roots.size ? String(roots.has(d)) : null));
     node.select("circle")
       .attr("fill", (d) => fillOf(d, color))
-      .attr("stroke", (d) => (d === sel ? colors.ink : colors.surface))
-      .attr("stroke-width", (d) => (d === sel ? 3 : 1));
+      .attr("stroke", (d) => (roots.has(d) ? colors.ink : colors.surface))
+      .attr("stroke-width", (d) => (roots.has(d) ? 3 : 1));
     link.attr("opacity", (d) => (emphLinks ? (emphLinks.has(d) ? 0.9 : FADE_LINK) : EDGE_OPACITY))
       .attr("stroke", (d) => (emphLinks && emphLinks.has(d) ? colors.ink : EDGE))
       .attr("marker-end", (d) => (emphLinks && emphLinks.has(d) ? "url(#fc-arrow-hi)" : "url(#fc-arrow)"));
@@ -549,7 +631,7 @@ export function network(g, { width, height, onSelect = () => {} }) {
   function update(s) {
     summary = s;
     titleEl.text(s.title);
-    descEl.text(s.subtitle.replace(/<[^>]+>/g, ""));
+    descEl.text(s.caption.replace(/<[^>]+>/g, ""));
     restyle();
     if (hovered) showTip(hovered);
     else tip.hidden = true;
@@ -566,7 +648,7 @@ export function network(g, { width, height, onSelect = () => {} }) {
   place();
   restyle();
   resize(width, height);
-  return { node: wrapper, update, resize, fit, zoomBy, reveal, aspect };
+  return { node: wrapper, update, resize, fit, zoomBy, reveal, heightAt };
 }
 
 // table lays the codes out as an HTML table, the accessible form of the

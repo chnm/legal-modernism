@@ -15,15 +15,16 @@ lede: ""
 # as the selection changes.
 caption: ""
 # The picture of the visualization, a file in this directory (16:9 suits the
-# home page), and its text alternative.
+# home page), and its text alternative. A visualization that draws itself
+# (assets/viz/<name>/index.js) shows it until it has drawn.
 still: still.png
 alt: ""
 # The published figure this visualization remakes, if any. Markdown.
 original_visualization: ""
 # How to read the visualization, and how it was made. Markdown.
 notes: ""
-# The data: a file in this directory or an address, and the words that follow
-# "Download the dataset".
+# The data: a file in this directory, the visualization's own `data.json`, or
+# an address; and the words that follow "Download the dataset".
 dataset: ""
 dataset_description: ""
 # The visualization's DOI. Until it has one, its citation gives its address.

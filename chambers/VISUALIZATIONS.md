@@ -1,36 +1,42 @@
 # Visualizations for public consumption
 
 This is the specification for visualizations meant to be read by people outside
-the project: in articles, talks, and eventually the project website. It does not
+the project: in articles, talks, and on the project website. It does not
 govern chambers' internal dashboards (`/linking`, `/linking/tiers`, the case and
 work pages), which can stay quick and utilitarian, though they may borrow from it.
 
 ## Where they are built
 
-For now, public visualizations are developed inside chambers, which serves both
-the page and its data. Eventually they may move to the Hugo website as
-JavaScript that calls the project's data through [Apiary](https://github.com/chnm/apiary),
-the RRCHNM API. Write them so that the move is cheap:
+A public visualization is drafted inside chambers, which serves both the page
+and its data from the database, and is published on the Hugo website
+(`website/`), where it is entirely static: the chart module bundled by Hugo,
+the data a JSON file beside it, no call to chambers or the database. The Field
+Code network (issue #117) was the first to make the move. Write a draft so
+that the move is cheap:
 
-- The chart code should depend only on a JSON array fetched from a URL. Don't let
+- The chart code should depend only on JSON fetched from a URL. Don't let
   it read Go template values, other than the URL itself.
 - Keep everything that sets the look and feel (fonts, sizes, colours, margins) in
-  one shared module rather than in each chart, so the Hugo site can import the
-  same module.
-- Keep the code for each chart in its own module, with a function that takes the
-  data and the options and returns a node.
+  the shared style module rather than in each chart.
+- Keep the code for each chart in its own module, with functions that take the
+  data and the options and return a node, and that read nothing from the page.
 
-Conventions in chambers:
+### Drafts in chambers
 
 - Page: `/viz/<name>`, template `templates/viz_<name>.html`.
 - Data: `/api/viz/<name>`, written with `writeJSON` (see `linking.go`), following
   the 503 convention of `apiError` for a view that is not populated yet.
 - Shared style module: `static/viz/style.js`. It exports the typefaces, the
-  colours (the registry below), the type sizes, the `plotStyle` every
-  `Plot.plot` call takes, a stylesheet for the anatomy and controls (classes
-  `viz-title`, `viz-subtitle`, `viz-source`, `viz-notes`, `viz-controls`, the
-  toggles and the two-handled year slider), and the number formats.
-  `ensureStyles()` loads the fonts and the stylesheet once.
+  colours of the design (`colors`) and of the registry below, the type sizes,
+  the `plotStyle` every `Plot.plot` call takes, `plotMarks` (the options of
+  the baseline, the gridlines, a value's label and the tooltip, so that every
+  chart draws them alike), a stylesheet, and the number formats. The
+  stylesheet has two parts: the page's (classes `viz-title`, `viz-subtitle`,
+  `viz-caption`, `viz-source`, `viz-cite`, `viz-notes`, `viz-controls`, the
+  toggles and the two-handled year slider) and the chart's (the network, the
+  tooltip, the table of the data). `ensureStyles()` loads the fonts and both
+  parts once. The website has its own stylesheet for the page, so it calls
+  `ensureStyles({ page: false, webfonts: false })`.
 - Chart module: `static/viz/<name>.js`, with a `summarize(data, options)` that
   reduces the JSON to what the chart shows and the words for the title and
   subtitle, a `chart(summary, {width, height})` that returns Plot's figure, and
@@ -40,6 +46,66 @@ Conventions in chambers:
   `Section` is `viz`.
 - Keep the view's state (the selection, the years) in the query string, so a
   view can be shared.
+
+### Published on the website
+
+Everything a visualization needs is in three places under `website/`, each
+named for it (`website/README.md` describes the site as a whole):
+
+- `content/visualizations/<name>/index.md`: the page. Its front matter fills
+  the template: the title, the `description` (one sentence, for search
+  engines and link previews), the `lede`, the `caption` (the finding as the
+  page is first drawn), the `still` picture and its `alt`, the `legend` as
+  first drawn, `original_visualization`, `notes`, `dataset`, `doi` and
+  `related`. The Markdown body is free text below the visualization. `hugo
+  new visualizations/<name>` starts one from the archetype, whose comments
+  say what each key is for.
+- `assets/viz/<name>/`: `index.js`, the entry module, which finds its place on
+  the page, fetches the data and wires the controls; the chart module or
+  modules it imports (`chart.js`); and `data.json`, the data, bundled into one
+  file by a program under `scripts/` that documents its source. Hugo serves
+  `data.json` as a fingerprinted static file and gives the module its URL.
+- `layouts/_partials/viz/controls/<name>.html`: the markup of the controls, if
+  it has any, in the classes of the site's stylesheet (`viz-control`,
+  `viz-toggle`, `viz-select`, `viz-button`).
+
+What they share:
+
+- `layouts/visualizations/page.html` is the page: the title, authors and
+  lede, the controls and legend, the stage (a band the width of the window),
+  the caption, the text, the citation, the sources and notes, and the related
+  work. It builds the entry module with `js.Build` and marks each element the
+  module fills with `data-viz-part`. A visualization needs no template of its
+  own. The stage holds the still picture until the module has drawn, and for
+  a reader without JavaScript.
+- `assets/css/main.css` is the look of the page, controls and legend
+  included. A chart module does not style them.
+- `assets/viz/lib/page.js` is the page's side of every entry module: `mount`
+  (the root and its parts), `getJSON`, `queryState` (the view in the query
+  string), `sizeChart` (the stylesheet makes the stage as tall as the window
+  allows; `sizeChart` keeps it no taller than the drawing, and tells the
+  chart when its box changes).
+- `assets/viz/lib/style.js` and `census.js` are the shared look and feel and
+  the regions. They are copies of chambers' `static/viz/style.js` and
+  `census.js`, since neither build can read the other's tree; the copies must
+  be identical, and `go test ./chambers/` fails when they differ. Change both.
+- Libraries are npm packages in `website/package.json`, imported by name
+  (`import { select } from "d3-selection"`) and bundled by Hugo. Run `npm ci`
+  in `website/` before `hugo` (the `Makefile` and the `Dockerfile` do). Import
+  the D3 modules a chart uses rather than all of `d3`, which keeps the bundle
+  small. Nothing is loaded from another host, the typefaces included.
+- The home page lists every page of the section, newest first, by its still
+  picture and citation; a page with `draft: true` is left out of a
+  production build.
+
+To move a draft from chambers: copy its chart module to
+`assets/viz/<name>/chart.js` and change its imports (the libraries by package
+name, the shared modules from `../lib/`); write `index.js` from the script of
+its chambers template, using `lib/page.js`; write the program that bundles its
+data out of the database into `data.json`; add the page, with a still picture
+taken from the chart, and the controls; then remove the page, its API and its
+module from chambers and point the draft's card on chambers' home page at the
+published page.
 
 ## Before starting one
 
@@ -59,11 +125,14 @@ import * as Plot from "https://esm.sh/@observablehq/plot@0.6?bundle-deps";
 Use D3 only where Plot can't do what is required (a force layout, a custom
 projection, an interaction Plot doesn't support). Plot's output is SVG, so mixing
 D3 into a Plot chart is acceptable when a chart needs a single D3 addition. A
-chart that is all D3, like the Field Code network, imports it the same way:
+chart in chambers that is all D3 imports it the same way:
 
 ```js
 import * as d3 from "https://esm.sh/d3@7.9.0?bundle-deps";
 ```
+
+On the website the libraries come from npm instead (see above), as the Field
+Code network's do.
 
 ## Data
 
@@ -74,42 +143,67 @@ query or a materialized view), not in the browser; the browser should only
 reshape the data for Plot. The title, subtitle, source and notes are part of the
 page, not the data.
 
-Data that is not in the database yet may be served from JSON files embedded in
-chambers (`data/`, served by `serveData` at the same `/api/viz/<name>/...` URLs),
-derived by a program under `scripts/` that documents its source, so that the
-chart does not change when the data moves. The Field Code network
-(`/viz/field-code`, issue #117) is the first: two arrays, the codes and the
-borrowings, from the compendium of Funk and Mullen's "The Spine of American
-Law".
+On the website the data is one static file, `assets/viz/<name>/data.json`: an
+object of such arrays when a chart needs more than one, as the Field Code
+network does (`codes` and `borrowings`, from the compendium of Funk and
+Mullen's "The Spine of American Law", by `scripts/field-code-network`). Leave
+out of it what the chart does not show: the file is the reader's download.
 
 ## Anatomy
 
-Every public visualization has, in this order:
+Every public visualization has, in this order (the website's page, which the
+design in issue #511 sets out):
 
-1. **Title** — what the chart shows, in a few words.
-2. **Subtitle** — the finding or the claim the chart supports, in a sentence.
-3. **The chart**, with its legend if it needs one.
-4. **Source** — where the data comes from (e.g. "Making of Modern Law; Caselaw
-   Access Project; Legal Modernism citation linker").
-5. **Notes** — anything a careful reader needs: what was counted, what was left
-   out, the date range, caveats.
-
-There is no link to download the data.
+1. **Title**, with the authors and a **lede** of one or two paragraphs: what
+   the visualization shows and what to notice in it.
+2. **The controls and the legend**, if it needs them.
+3. **The chart**, on a stage the width of the window.
+4. **Caption** — the finding or the claim the chart supports, in a sentence or
+   a few. Where the chart has a selection, the caption says what is selected,
+   and so changes with the view; it sits below the chart so that the chart
+   does not move when it does. (The drafts in chambers set this above the
+   chart, as a subtitle.)
+5. **Text**, if the authors have more to say, with its own subheadings.
+6. **Suggested citation** — how to cite the visualization itself, with its DOI.
+7. **Sources and notes** — the original visualization (the published work it
+   derives from, cited in full, if there is one); notes, only what a reader
+   needs in order to read the chart: what a mark is and how to use the
+   controls; and the dataset, a link to download the data.
+8. **Related work**, from the site's list of publications and talks.
 
 ## Look and feel
 
-- **Typeface:** IBM Plex Sans, the face of both the website and chambers, for
-  titles, labels, and annotations. Use IBM Plex Mono, or Plex Sans with
-  `font-variant-numeric: tabular-nums`, for numbers on axes and in tooltips so
-  that they align. Load both from Google Fonts.
-- **Sizes:** title larger and bold (700), subtitle at body size in regular weight,
-  axis labels and source/notes smaller and muted. Define these once in the shared
-  style module.
-- **Colour:** use the D3 and Observable colour schemes (`d3-scale-chromatic`,
-  which Plot exposes via `scheme`): a categorical scheme such as `observable10` or
-  `tableau10` for categories, a sequential scheme for quantities, and a diverging
-  scheme for quantities with a meaningful midpoint. The website's accent is
-  purple (`#ba02e8`), which chambers shares; it is not yet fixed for any category in charts.
+- **The design** is the website's (issue #511, `website/README.md`), and the
+  shared style module carries its tokens: the colours `ink`, `text`, `muted`,
+  `line`, the plum `accent` and its tint, the three IBM Plex faces. A draft
+  in chambers wears it too, so that it looks as it will when published.
+  Change a token in `website/assets/css/main.css` and in `style.js` together.
+- **Typeface:** IBM Plex Sans for everything in a chart, for controls and for
+  text; IBM Plex Serif for a title; IBM Plex Mono for the small capital
+  labels of controls and table headings. Numbers are in the sans with
+  `font-variant-numeric: tabular-nums`, so that they align. Chambers loads
+  the faces from Google Fonts; the website serves its own.
+- **Sizes:** axis text and labels 12 pixels; the legend, the caption and a
+  tooltip 13; a control 14. Define these once in the shared style module.
+- **A chart's furniture:** axis text is `muted`; the baseline is one pixel of
+  `ink` and the gridlines one pixel of `line` (`plotMarks.baseline`,
+  `plotMarks.grid`, in place of an axis's `grid: true`). Label only the
+  values that matter, in `ink` at weight 600 (`plotMarks.valueLabel`). The
+  end of a bar is rounded by 4 pixels; a segment of a stacked bar is not. A
+  single series has no legend.
+- **Controls:** a label in small capitals and its control, at least 44
+  pixels tall, with a one-pixel border and a 6-pixel radius. The selected
+  side of a toggle is the accent's tint, never black.
+- **No shadows, and square corners** but for the controls: a tooltip is a
+  white box with a one-pixel border. Rules and white space separate things.
+- **Colour:** a category in the registry below keeps its colour. A new chart
+  whose categories are not there takes the design's four, in this order:
+  `#7b2a8c`, `#c2681b`, `#0e9aa0`, `#9a8419` (`categorical` in `style.js`),
+  and a sequence takes tints of the first, light to dark. Where a chart needs
+  more categories than four, use a D3 or Observable scheme
+  (`d3-scale-chromatic`, which Plot exposes via `scheme`), as the regions do.
+  The accent, plum (`#6b1f7a`), is for links, focus and selection; it is not
+  fixed for any category.
 - **Consistency:** once a category has a colour, it keeps it in every chart.
   Record each decision in the colour registry below.
 - **Jurisdictions:** a state is coloured by its region, of which there are six,
@@ -147,7 +241,7 @@ must be usable by keyboard as well as mouse and touch.
 - Give the SVG an `ariaLabel` and `ariaDescription` (Plot options) that say what
   the chart shows and its main finding, not just its type.
 - Provide the data behind the chart as an accessible table, hidden visually
-  (Bootstrap's `visually-hidden`) or behind a "Show the data" disclosure.
+  (the class `visually-hidden`) or behind a "Show the data" disclosure.
 - Never encode a distinction by colour alone; pair it with position, a direct
   label, shape, or dash pattern. Check that the colours are distinguishable with
   the common forms of colour blindness.
@@ -159,7 +253,12 @@ must be usable by keyboard as well as mouse and touch.
 Target tablets and larger: the chart must work at 768px wide and up. Supporting
 phones is welcome but not required. Make charts responsive to their container's
 width (re-render on resize) rather than fixing a pixel width. A full-screen chart
-fills the window; a viewport chart fills the page's content column.
+fills the window of a laptop or a tablet, from the controls down to the caption,
+which stays in view; a viewport chart fills the page's content column. On the
+website every visualization is drawn on the page's stage, which is as tall as
+the window less the room the controls, legend and caption take. On a phone a
+chart that cannot shrink without losing its labels keeps them legible and is
+moved about by panning and zooming, as the Field Code network is.
 
 ## Export
 
@@ -183,11 +282,11 @@ chart to chart. Add a row whenever a visualization fixes one.
 | The federal courts of the United States | `#efb118` | `observable10` yellow | `/viz/jurisdictions` |
 | The United Kingdom | `#ff725c` | `observable10` red-orange | `/viz/jurisdictions` |
 | Territories and tribal courts | `#9498a0` | `observable10` grey | `/viz/jurisdictions` |
-| Field code (a draft of New York's Field Code) | `#e41a1c` | `schemeSet1` red, as in the article's figure 5 | `/viz/field-code` |
-| Original borrower (one step from a Field code) | `#377eb8` | `schemeSet1` blue | `/viz/field-code` |
-| Subsequent borrower (two or more steps) | `#4daf4a` | `schemeSet1` green | `/viz/field-code` |
-| Did not borrow (no step reaches a Field code) | `#984ea3` | `schemeSet1` purple | `/viz/field-code` |
-| New York, set apart from the Mid-Atlantic when a chart colours by region | `#e41a1c` | `schemeSet1` red, the Field code's, since the Field codes are New York's | `/viz/field-code` |
+| Field code (a draft of New York's Field Code) | `#e41a1c` | `schemeSet1` red, as in the article's figure 5 | the Field Code network |
+| Original borrower (one step from a Field code) | `#377eb8` | `schemeSet1` blue | the Field Code network |
+| Subsequent borrower (two or more steps) | `#4daf4a` | `schemeSet1` green | the Field Code network |
+| Did not borrow (no step reaches a Field code) | `#984ea3` | `schemeSet1` purple | the Field Code network |
+| New York, set apart from the Mid-Atlantic when a chart colours by region | `#e41a1c` | `schemeSet1` red, the Field code's, since the Field codes are New York's | the Field Code network |
 | American cases, the United States whole (a chart that splits citations only into US, UK and unknown) | `#4269d0` | `observable10` blue, New England's, since such a chart shows no regions | `/viz/stephen` |
 | English cases (UK), in the same split | `#ff725c` | `observable10` red-orange, the United Kingdom's | `/viz/stephen` |
 | Unknown jurisdiction (no case or reporter identified) | `#9498a0` | `observable10` grey, the territories', since such a chart shows no territories | `/viz/stephen` |

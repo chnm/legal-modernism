@@ -29,7 +29,6 @@ func TestRoutes(t *testing.T) {
 	require.Equal(t, http.StatusOK, get(t, "/static/viz/style.js").StatusCode)
 	require.Equal(t, http.StatusOK, get(t, "/static/viz/jurisdictions.js").StatusCode)
 	require.Equal(t, http.StatusOK, get(t, "/static/viz/census.js").StatusCode)
-	require.Equal(t, http.StatusOK, get(t, "/static/viz/field-code.js").StatusCode)
 	require.Equal(t, http.StatusOK, get(t, "/static/viz/stephen.js").StatusCode)
 
 	// Static files carry an ETag that a conditional request matches, and ask
@@ -52,7 +51,7 @@ func TestRoutes(t *testing.T) {
 
 	// The linking pages that only render a shell, for each corpus, and the
 	// requests refused before any query.
-	for _, path := range []string{"/linking", "/linking/tiers", "/linking/cap/tiers", "/linking/whitelist", "/linking/whitelist?corpus=cap", "/viz/jurisdictions", "/viz/field-code", "/viz/stephen"} {
+	for _, path := range []string{"/linking", "/linking/tiers", "/linking/cap/tiers", "/linking/whitelist", "/linking/whitelist?corpus=cap", "/viz/jurisdictions", "/viz/stephen"} {
 		require.Equal(t, http.StatusOK, get(t, path).StatusCode, path)
 	}
 	for _, path := range []string{
@@ -63,21 +62,10 @@ func TestRoutes(t *testing.T) {
 	} {
 		require.Equal(t, http.StatusBadRequest, get(t, path).StatusCode, path)
 	}
-	// The embedded data of the Field Code network is served as JSON, with an
-	// ETag that a conditional request matches.
-	for _, path := range []string{"/api/viz/field-code/codes", "/api/viz/field-code/borrowings"} {
-		resp := get(t, path)
-		require.Equal(t, http.StatusOK, resp.StatusCode, path)
-		require.Equal(t, "application/json", resp.Header.Get("Content-Type"), path)
-		require.NotEmpty(t, resp.Header.Get("ETag"), path)
-		req, err := http.NewRequest(http.MethodGet, srv.URL+path, nil)
-		require.NoError(t, err)
-		req.Header.Set("If-None-Match", resp.Header.Get("ETag"))
-		again, err := client.Do(req)
-		require.NoError(t, err)
-		again.Body.Close()
-		require.Equal(t, http.StatusNotModified, again.StatusCode, path)
-	}
+	// The Field Code network moved to the website; its old address follows.
+	moved := get(t, "/viz/field-code")
+	require.Equal(t, http.StatusFound, moved.StatusCode)
+	require.Equal(t, publicFieldCodeURL, moved.Header.Get("Location"))
 
 	resp := get(t, "/linking/cap/cases?id=+1343497")
 	require.Equal(t, http.StatusSeeOther, resp.StatusCode)

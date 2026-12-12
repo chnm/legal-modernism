@@ -10,12 +10,12 @@ import (
 	"sync"
 )
 
-// assetVersion is a hash of every embedded static file and data file, which
-// changes with any deploy that changes one of them. A page puts it in the
-// URLs it fetches (`?v=`), so that a browser holding a copy of the old file
-// asks for the new one rather than pairing new code with old data, which is
-// what the first visualizations' hour-long cache let happen.
-var assetVersion = hashFS(map[string]fs.FS{"static": staticFS, "data": dataFS})
+// assetVersion is a hash of every embedded static file, which changes with
+// any deploy that changes one of them. A page can put it in the URLs it
+// fetches (`?v=`), so that a browser holding a copy of an old file asks for
+// the new one rather than pairing new code with old data, which is what the
+// first visualizations' hour-long cache let happen.
+var assetVersion = hashFS(map[string]fs.FS{"static": staticFS})
 
 func init() {
 	funcMap["assetVersion"] = func() string { return assetVersion }

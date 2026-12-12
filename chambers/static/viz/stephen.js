@@ -12,7 +12,7 @@
 // accessible form of the same numbers.
 
 import * as Plot from "https://esm.sh/@observablehq/plot@0.6?bundle-deps";
-import { colors, citedColors, fonts, sizes, plotStyle, fmt, pct } from "./style.js";
+import { colors, citedColors, sizes, plotStyle, plotMarks, fmt, pct } from "./style.js";
 
 // JURISDICTIONS is the cited jurisdictions in legend and stacking order, with
 // the words the chart labels them by and the shape and dash that pair with the
@@ -129,8 +129,8 @@ export function chart(summary, { width, height: h, measure = "count" }) {
   const last = editions[editions.length - 1];
   const lastRows = rows.filter((r) => r.bibliographicid === last.bibliographicid);
   const description = summary.subtitle.replace(/<[^>]+>/g, "");
-  const tipStyle = { fontFamily: fonts.sans, fontSize: sizes.label, fill: colors.surface, stroke: colors.faint };
-  const labelStyle = { fontFamily: fonts.sans, fontSize: sizes.label, fontWeight: 600, textAnchor: "start", dx: 8 };
+  const tipStyle = plotMarks.tip;
+  const labelStyle = { ...plotMarks.valueLabel, textAnchor: "start", dx: 8 };
 
   if (measure === "share") {
     const half = 1.1; // half a bar's width in years, so the bars of 1851, 1854 and 1857 do not touch
@@ -140,9 +140,10 @@ export function chart(summary, { width, height: h, measure = "count" }) {
       ariaLabel: "Share of each American edition's citations that are to American, English and unknown cases",
       ariaDescription: description,
       x,
-      y: { domain: [0, 1], label: "Share of the edition's citations", tickFormat: (d) => `${Math.round(100 * d)}%`, tickSize: 0, grid: true },
+      y: { domain: [0, 1], label: "Share of the edition's citations", tickFormat: (d) => `${Math.round(100 * d)}%`, tickSize: 0 },
       color,
       marks: [
+        Plot.gridY(plotMarks.grid),
         Plot.rect(rows, {
           x1: (d) => d.year - half, x2: (d) => d.year + half, y1: "y1", y2: "y2",
           fill: "jurisdiction", stroke: colors.surface, strokeWidth: 0.75,
@@ -152,16 +153,16 @@ export function chart(summary, { width, height: h, measure = "count" }) {
         // too thin to carry one is in the legend and the table.
         Plot.text(lastRows.filter((r) => r.share >= 0.04), {
           x: (d) => d.year + half, y: (d) => (d.y1 + d.y2) / 2, text: (d) => byKey.get(d.jurisdiction).short,
-          fill: colors.ink, ...labelStyle,
+          ...labelStyle,
         }),
-        Plot.ruleY([0], { stroke: colors.faint }),
+        Plot.ruleY([0], plotMarks.baseline),
         Plot.tip(editions, Plot.pointerX({ x: "year", y: 1, title: tooltip, ...tipStyle })),
       ],
     });
   }
 
   const max = Math.max(1, ...rows.map((r) => r.citations));
-  const marks = [Plot.ruleY([0], { stroke: colors.faint })];
+  const marks = [Plot.gridY(plotMarks.grid), Plot.ruleY([0], plotMarks.baseline)];
   for (const j of JURISDICTIONS) {
     const series = rows.filter((r) => r.jurisdiction === j.key);
     marks.push(Plot.line(series, { x: "year", y: "citations", stroke: citedColors[j.key], strokeWidth: 2, strokeDasharray: j.dash }));
@@ -173,7 +174,7 @@ export function chart(summary, { width, height: h, measure = "count" }) {
   }
   marks.push(Plot.text(lastRows, {
     x: "year", y: "citations", text: (d) => byKey.get(d.jurisdiction).short,
-    fill: colors.ink, ...labelStyle,
+    ...labelStyle,
   }));
   marks.push(Plot.tip(editions, Plot.pointerX({ x: "year", y: (e) => Math.max(e.US, e.UK, e.Unknown), title: tooltip, ...tipStyle })));
   return Plot.plot({
@@ -182,7 +183,7 @@ export function chart(summary, { width, height: h, measure = "count" }) {
     ariaLabel: "Number of citations to American, English and unknown cases in each American edition",
     ariaDescription: description,
     x,
-    y: { domain: [0, max], nice: true, label: "Citations", tickFormat: fmt, tickSize: 0, grid: true },
+    y: { domain: [0, max], nice: true, label: "Citations", tickFormat: fmt, tickSize: 0 },
     symbol: { domain: JURISDICTIONS.map((j) => j.key), range: JURISDICTIONS.map((j) => j.symbol) },
     marks,
   });
