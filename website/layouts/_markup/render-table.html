@@ -1,0 +1,23 @@
+{{/* A Markdown table: the header cells say they head a column, and a column
+aligned right in the Markdown (`---:`), a column of numbers, has the class
+`num`. */}}
+<table>
+	<thead>
+		{{- range .THead }}
+		<tr>
+			{{- range . }}
+			<th scope="col"{{ if eq .Alignment "right" }} class="num"{{ end }}>{{ .Text }}</th>
+			{{- end }}
+		</tr>
+		{{- end }}
+	</thead>
+	<tbody>
+		{{- range .TBody }}
+		<tr>
+			{{- range . }}
+			<td{{ if eq .Alignment "right" }} class="num"{{ end }}>{{ .Text }}</td>
+			{{- end }}
+		</tr>
+		{{- end }}
+	</tbody>
+</table>

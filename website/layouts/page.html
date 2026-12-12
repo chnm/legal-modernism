@@ -1,0 +1,23 @@
+{{/* A page of text: its title, an optional `lede` (Markdown, in the front
+matter), and its content, set as running text. */}}
+{{ define "main" }}
+<article>
+	<header class="wrap page-header">
+		<h1 class="page-title">{{ .Title }}</h1>
+		{{ with .Params.lede }}
+		<div class="row">
+			<div class="main">
+				<div class="lede">{{ . | $.RenderString (dict "display" "block") }}</div>
+			</div>
+		</div>
+		{{ end }}
+	</header>
+	<div class="wrap">
+		<section class="page-text">
+			<div class="row">
+				<div class="main prose">{{ .Content }}</div>
+			</div>
+		</section>
+	</div>
+</article>
+{{ end }}

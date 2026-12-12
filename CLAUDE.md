@@ -124,11 +124,21 @@ The CAP corpus (issue #74) runs through the same script with `--corpus cap`: `pr
 
 ## Website
 
-Hugo static site in `website/`. Uses Bootstrap 5 via CDN, no external Hugo theme.
+Hugo static site in `website/`, with no theme, no CSS framework and no JavaScript on the home page. `website/README.md` documents the content model, the visualization page, the shortcodes and the design; read it before changing the site. The design itself is in issue #511.
 
-- `make preview` — Dev server on port 54321
+- `make preview` — Dev server on port 54321, drafts included (in the sandbox, `hugo serve --buildDrafts --bind 0.0.0.0 --port 4313` instead, one of the ports the user can reach)
 - `make build` — Production build with minification
-- `make deploy` — Build and rsync to production
+- A merge to `main` that changes `website/` builds `website/Dockerfile` and deploys it
+
+Things to know:
+
+- Hugo's version is pinned twice, in `mise.toml` and in `website/Dockerfile` (a `stagex/user-hugo` image, which lags Hugo's releases); keep them the same. Hugo has had no "extended" edition since 0.170.
+- Templates use Hugo's current layout: `layouts/baseof.html`, `home.html`, `page.html`, `_partials/`, `_shortcodes/`, `_markup/`.
+- Only the home page and the visualizations are pages. Work and news items are rows of the home page with no pages of their own, and a news item's feed `<guid>` is the address it would have had, so don't rename news files.
+- Every stylesheet, font and site image is in `website/assets/` and is published through `fingerprint`; nothing new goes in `static/` unless its address must stay fixed (`static/docs/`). Fonts are self-hosted IBM Plex, with no request to another host. Don't publish under `/img/`: the Caddyfile in `website/Dockerfile` rewrites that path.
+- Plain CSS in `assets/css/main.css`, whose tokens come first; pages are built of `.row` with a `.margin` and a `.main` column.
+- `content/visualizations/example/` is a draft specimen of the visualization page and of every text style. Check a change against it and the home page at 1280 and 390 pixels wide.
+- Build with `--environment development` when a browser or Lighthouse will load the result, so the analytics scripts are left out.
 
 ## Chambers
 

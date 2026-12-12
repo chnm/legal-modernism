@@ -1,0 +1,14 @@
+{{/*
+The stylesheet: the typefaces (assets/css/fonts.css, a template, which
+publishes each font it names under a fingerprinted name) and the styles
+(assets/css/main.css), joined, minified and fingerprinted. The three fonts
+that the top of every page is set in (title, lede, text) are preloaded; the
+rest load as the text that needs them appears.
+*/}}
+{{ $fonts := resources.Get "css/fonts.css" | resources.ExecuteAsTemplate "css/fonts.css" . }}
+{{ $css := slice $fonts (resources.Get "css/main.css") | resources.Concat "css/site.css" | minify | fingerprint }}
+{{ range slice "IBMPlexSerif-SemiBold-Latin1.woff2" "IBMPlexSerif-Regular-Latin1.woff2" "IBMPlexSans-Regular-Latin1.woff2" }}
+{{ $font := resources.Get (printf "fonts/%s" .) | fingerprint }}
+<link rel="preload" href="{{ $font.RelPermalink }}" as="font" type="font/woff2" crossorigin>
+{{ end }}
+<link rel="stylesheet" href="{{ $css.RelPermalink }}">

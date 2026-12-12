@@ -1,0 +1,3 @@
+{{/* The id of a news item on the home page, which its entry in the feed
+links to: "news-" and the name of its file. */}}
+{{ return printf "news-%s" .File.ContentBaseName }}
