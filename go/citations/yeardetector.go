@@ -42,6 +42,11 @@ type YearDetector struct {
 	starts       *regexp.Regexp // every place a year could begin
 	anchored     *regexp.Regexp // the whole pattern, pinned to a starting place
 	required     string         // a literal every match must contain; "" means no gate
+	// CitedFrom is the first year from which the reporter is cited by year
+	// (legalhist.reporters.cited_by_year_from), or 0 when it is not known.
+	// A match with a year before it and no volume is not a citation of the
+	// reporter: see Detect.
+	CitedFrom int
 }
 
 // yearCloser is what the OCR makes of the bracket that closes a year: itself,
@@ -103,6 +108,15 @@ func (d *YearDetector) Detect(doc sources.Document) []*Citation {
 
 		c := &Citation{ID: uuid.New(), Source: doc}
 		year, _ := strconv.Atoi(group(1))
+		// Before the reporter was cited by year, a year is decoration on a
+		// citation by volume, "(1889) 14 App. Cas. 337". A year of that time
+		// with no volume after it is not a citation of the reporter at all
+		// but a chapter of a year's session laws, "1849, Ch. 373", which the
+		// linker would otherwise read as page 373 of the Chancery reports
+		// (issue #484).
+		if d.CitedFrom != 0 && year < d.CitedFrom && group(2) == "" {
+			continue
+		}
 		c.Year = &year
 		if vol := group(2); vol != "" {
 			v, _ := strconv.Atoi(vol)

@@ -260,6 +260,16 @@ func (d *Detector) Detect(doc sources.Document) []*Citation {
 			continue
 		}
 
+		// A single-volume spelling that follows a versus is the defendant,
+		// not a reporter: "Bell, 5" in "Swire v. Bell, 5 T. R. 371" (issue
+		// #484). RemoveShadows drops that reading when the citation after it
+		// was detected; this drops it when it was not, and the name would
+		// otherwise link wherever Bell's Crown Cases has a page 5. Only the
+		// single-volume detectors match without a volume.
+		if d.initial == nil && reVersusBefore.MatchString(text[lookBehind(span[0]):span[0]]) {
+			continue
+		}
+
 		// Normalize all whitespace down to a single space. This happens before
 		// anything is decided about the match, because the OCR text separates
 		// lines with "\n\t\t\t" and every test below assumes a single space:
@@ -289,12 +299,20 @@ func (d *Detector) Detect(doc sources.Document) []*Citation {
 		if vol != "" {
 			v, _ := strconv.Atoi(vol)
 			// No reporter has a volume 0, so "0 Mass. 12" is a reading the
-			// detector knows to be wrong (issue #374). "012 Mass. 34" still
-			// parses as volume 12.
+			// detector knows to be wrong (issue #374).
 			if v == 0 {
 				continue
 			}
-			c.Volume = &v
+			// Nor is a volume printed with a leading zero: "09 Pa. St. 471"
+			// is volume 69 with its first digit misread, and recorded as
+			// volume 9 it links to whatever begins at page 471 there (issue
+			// #484). The reporter and the page are still what was printed,
+			// so the citation is kept without a volume: the linker can find
+			// the case by its name at that page, and otherwise reports the
+			// volume as missing.
+			if vol[0] != '0' {
+				c.Volume = &v
+			}
 		}
 
 		// Get the page
@@ -333,6 +351,22 @@ func (d *Detector) Detect(doc sources.Document) []*Citation {
 		citations = append(citations, c)
 	}
 	return citations
+}
+
+// reVersusBefore matches text that ends with a party's name and a versus:
+// "Swire v. ", "Hoffman vs. ", "Rex against ", and what the OCR makes of "v."
+// between two names, as reCaseNameReading lists it ("Coryell r. ").
+var reVersusBefore = regexp.MustCompile(
+	`[A-Z][\w'-]*,?\s(?:v|V|vs|VS|versus|against|ads)[.:,]*\s+$` +
+		`|[A-Z][\w'-]*,?\s(?:r|a|c|t|s|u|rs|')[.:,']+\s+$`)
+
+// lookBehind is where the text examined before a match at i begins: far
+// enough back to hold a name and a versus.
+func lookBehind(i int) int {
+	if i < 48 {
+		return 0
+	}
+	return i - 48
 }
 
 // isASCIIAlnum reports whether b is an ASCII letter or digit. Only ASCII is

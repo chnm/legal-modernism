@@ -33,7 +33,9 @@ func LoadFinders(ctx context.Context, store FinderSource) ([]Finder, error) {
 	// abbreviation the OCR corrupted by reading a letter as a digit ("F1ed."
 	// for "Fed."), which the first cannot match at all. It scans separately so
 	// that it can only add citations, never displace one.
-	detectors = append(detectors, GenericDetector, GenericOCRDigitDetector)
+	// The third finds "Id. 72", an idem form with no volume, which
+	// DetectDocument resolves to the citation before (issue #484).
+	detectors = append(detectors, GenericDetector, GenericOCRDigitDetector, IdemDetector{})
 	slog.Info("prepared general-purpose detectors", "num_detectors", len(detectors))
 
 	// Create and load the single volume detectors. Each row is a
@@ -67,7 +69,9 @@ func LoadFinders(ctx context.Context, store FinderSource) ([]Finder, error) {
 		return nil, fmt.Errorf("could not get year-cited reporters from database: %w", err)
 	}
 	for _, yc := range yearCitedReporters {
-		detectors = append(detectors, NewYearDetector(yc.Standard, yc.Abbr))
+		d := NewYearDetector(yc.Standard, yc.Abbr)
+		d.CitedFrom = yc.From
+		detectors = append(detectors, d)
 	}
 	slog.Info("prepared year-cited detectors", "spellings", len(yearCitedReporters), "num_detectors", len(detectors))
 
@@ -87,6 +91,9 @@ func DetectDocument(doc sources.Document, finders []Finder, ocr *sources.OCRRepl
 	// behind the volume so the series spelling survives detection
 	// (issue #314).
 	doc.Rewrite(NormalizeSeriesPrefix)
+	// And the forms the OCR ran together or read a letter into: "12Ves. jun.
+	// 361", "Pull.525", "I Lev. 273" (issue #484).
+	doc.Rewrite(NormalizeRunTogether)
 
 	// Run every detector over the document before deciding anything, so
 	// that a single-volume match found inside a longer citation can be
@@ -96,6 +103,9 @@ func DetectDocument(doc sources.Document, finders []Finder, ocr *sources.OCRRepl
 		found = append(found, f.Detect(doc)...)
 	}
 	kept = RemoveShadows(found)
+	// "Id." and "Ib." take the reporter of the citation before (issue #484).
+	// After the shadows are gone, so that the citation before is a real one.
+	ResolveIdem(kept)
 	// With the shadows gone, read the case name printed before each citation
 	// (issue #387). It runs last because a shadow -- "Comstock, 38" inside
 	// "Bass v. Comstock, 38 N. Y. 21" -- would otherwise swallow the real
