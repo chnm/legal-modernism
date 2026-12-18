@@ -65,6 +65,18 @@ type WhitelistEntry struct {
 	// Reports, whose volume numbers run side by side, so an Equity cite finds
 	// the Law Reports' volume and misses only at the page (issue #331).
 	FallbackAnyMiss bool
+	// StateReadings holds what the spelling means in the opinions of one
+	// state, where that is another reporter than its own
+	// (legalhist.whitelist_state_readings), keyed by the jurisdiction code of
+	// the citing document, or nil. A court cites its own state's reports by
+	// the shortest name that will do: "How." is Howard's United States
+	// Reports everywhere but in New York, where it is Howard's Practice
+	// Reports, and in Mississippi, where it is Howard's Mississippi Reports.
+	// One fallback cannot hold both. The linker reads a citation from such a
+	// state as the state's reporter first, and goes on to the spelling's
+	// usual course when that finds no case (issue #522). Each entry
+	// describes the state's reporter and has no readings of its own.
+	StateReadings map[string]*WhitelistEntry
 }
 
 // DiffVolEntry maps an original volume number to the corresponding CAP volume
@@ -269,6 +281,11 @@ const (
 	TierCAPSharedName = "cap_shared_name" // a cite several CAP cases share, linked to the one of the printed name
 	TierCAPNamePin    = "cap_name_pin"    // the case of the printed name that begins before the cited page of the volume: a pin cite
 	TierCAPNamePage   = "cap_name_page"   // the case of the printed name that begins after the cited page: a misprinted or misread page
+	// TierCAPPinMarked is a pin cite linked without a name: the citation says
+	// in words that its page is inside the case ("223 Mo. l. c. 501", "144
+	// N. Y., at page 688"), and one case of the cited volume holds the page
+	// (issue #522).
+	TierCAPPinMarked  = "cap_pin_marked"
 	TierCAPNameVolume = "cap_name_volume" // the case of the printed name that begins on the cited page of another volume of the reporter: a volume misprinted, misread or left out (#249)
 	TierERSharedName  = "er_shared_name"  // as cap_shared_name, in the English Reports
 	TierERNamePin     = "er_name_pin"     // as cap_name_pin

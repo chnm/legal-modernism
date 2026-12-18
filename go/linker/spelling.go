@@ -95,6 +95,11 @@ func newSpellingIndex(whitelist map[string]*citations.WhitelistEntry) *spellingI
 		if prev, ok := ix.canon[key]; ok {
 			if !sameReading(prev, e) {
 				conflict[key] = true
+			} else if len(e.StateReadings) > len(prev.StateReadings) {
+				// The rows agree on what the spelling is. What it means in
+				// one state is recorded on the row that was probed ("Pick."
+				// and not "Pick"), and holds for the canonical spelling.
+				ix.canon[key] = e
 			}
 			continue
 		}
@@ -132,7 +137,9 @@ var (
 	reTrailingReports = regexp.MustCompile(`[\s.,]+(?:R|Rep|Reps|Rept|Repts|Reports)\.?,?$`)
 	// What marks the number after it as a page within the case: "M. & W. at
 	// p.", "App. Cas. p.", "Q. B. D. at pp.".
-	reTrailingPin = regexp.MustCompile(`[\s.,]+(?:at|at p|at pp|p|pp)\.?,?$`)
+	// Missouri's "l. c." and "loc. cit." (loco citato) say the same of a
+	// case cited earlier in the opinion: "223 Mo. l. c. 501" (issue #522).
+	reTrailingPin = regexp.MustCompile(`[\s.,]+(?:at|(?:(?:at|on|and)[\s,]+)?(?:p|pp|page|pages)|l\. ?c|loc\. ?cit)\.?,?$`)
 	// A parenthetical, closed or cut short by the OCR: "(N. Y.)", "(Mass.(".
 	reParenthetical = regexp.MustCompile(`\s*,?\s*\(([^()]*)[)(]?\s*,?`)
 )
@@ -170,6 +177,13 @@ func (ix *spellingIndex) resolve(abbr string) (*citations.WhitelistEntry, bool) 
 		}
 	}
 	return nil, false
+}
+
+// pinMarked reports whether a reporter spelling says in words that the page
+// after it is a page within the case, not the page the case begins on: "Mo.
+// l. c.", "N. Y., at page", "App. Cas. p.".
+func pinMarked(abbr string) bool {
+	return reTrailingPin.MatchString(abbr)
 }
 
 func (ix *spellingIndex) lookup(s string) (*citations.WhitelistEntry, bool) {

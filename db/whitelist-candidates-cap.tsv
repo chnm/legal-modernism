@@ -1,0 +1,347 @@
+# Reporter spellings of the CAP opinions, and what was made of them (issue #522).
+# Written by scripts/build-cap-spellings-migration.py from the files TestWhitelistProbe and
+# TestStateReadingProbe wrote and db/whitelist-hand-readings-cap.tsv.
+# source, skipped spellings: opinion_citations, links of 2026-11-20, whitelist of the pipeline-detection-479 branch
+# source, state readings: opinion_citations, links of 2026-11-20, whitelist of the pipeline-detection-479 branch
+#
+# decision: reporter, a whitelist row added or changed; state, a row of
+# legalhist.whitelist_state_readings; skipped, proposed by a probe and not seeded.
+# citations: the spelling's citations in the ledger, or for a state reading its misses in
+# that state; 0 for a reading given by hand.
+# was: unlisted, junk, or the reporter the whitelist read the spelling as.
+decision	citations	reporter_found	jurisdiction	was	reading	evidence	example
+reporter	20294	Texas Crim. Rep.		unlisted	Tex. Crim.	proposed: of 40 sampled 37 linked, name agrees 34, differs 2, first pages 36 against 9 by chance, stubs 0	55 Texas Crim. Rep., 231
+reporter	2786	Sandf.		unlisted	Sandf.	proposed: of 39 sampled 35 linked, name agrees 27, differs 0, first pages 30 against 8 by chance, stubs 0	4 Sandf. 355
+reporter	2292	Coke		junk	Co Rep	proposed: of 37 sampled 19 linked, name agrees 8, differs 0, first pages 17 against 14 by chance, stubs 0	2 Coke, 439
+reporter	2082	Dick.)		junk	Dick. Eq.	proposed_unnamed: of 39 sampled 37 linked, name agrees 0, differs 0, first pages 37 against 5 by chance, stubs 0	12 Dick.) 91
+reporter	1016	Redf.		unlisted	Redf.	proposed: of 35 sampled 35 linked, name agrees 29, differs 0, first pages 31 against 5 by chance, stubs 0	1 Redf. 292
+reporter	910	Sch. & Lef.		unlisted	Sch. & Lef.	stubonly: of 35 sampled 0 linked, name agrees 0, differs 0, first pages 29 against 11 by chance, stubs 29	5 Sch. & Lef. 634
+reporter	859	Circ. Dec.		unlisted	Ohio Cir. Dec.	proposed: of 40 sampled 39 linked, name agrees 37, differs 0, first pages 39 against 6 by chance, stubs 0	31 Circ. Dec. 4
+reporter	519	Eng. Com. Law		unlisted	E.C.L.R.	stubonly: of 39 sampled 0 linked, name agrees 0, differs 0, first pages 14 against 0 by chance, stubs 14	84 Eng. Com. Law, 709
+reporter	412	Eng. Com. Law Rep.		unlisted	E.C.L.R.	stubonly: of 38 sampled 0 linked, name agrees 0, differs 0, first pages 6 against 1 by chance, stubs 6	6 Eng. Com. Law Rep. 530
+reporter	373	Robb.)		unlisted	Robb.	proposed_unnamed: of 34 sampled 32 linked, name agrees 0, differs 0, first pages 32 against 6 by chance, stubs 0	2 Robb.) 431
+reporter	357	Texas Criminal Reports		unlisted	Tex. Crim.	proposed: of 39 sampled 39 linked, name agrees 33, differs 0, first pages 38 against 11 by chance, stubs 0	33 Texas Criminal Reports, 7
+reporter	351	R. Ed.		unlisted	L. Ed.	proposed: of 40 sampled 40 linked, name agrees 17, differs 0, first pages 39 against 8 by chance, stubs 0	3 R. Ed. 421
+reporter	321	Tex. Or. R.		unlisted	Tex. Crim.	proposed: of 40 sampled 40 linked, name agrees 28, differs 0, first pages 31 against 16 by chance, stubs 0	85 Tex. Or. R. 482
+reporter	300	Mo. App. (St. L.)		unlisted	Mo. App.	proposed: of 40 sampled 40 linked, name agrees 38, differs 0, first pages 40 against 6 by chance, stubs 0	91 Mo. App. (St. L.) 93
+reporter	289	Prob. Div.		unlisted	P.D.	stubonly: of 36 sampled 0 linked, name agrees 0, differs 0, first pages 32 against 9 by chance, stubs 32	7 Prob. Div. 217
+reporter	252	E. L. & E.		junk	Eng. L. & Eq.	stubonly: of 37 sampled 0 linked, name agrees 0, differs 0, first pages 19 against 2 by chance, stubs 19	33 E. L. & E., 469
+reporter	236	Inch		unlisted	Ind.	proposed: of 39 sampled 39 linked, name agrees 30, differs 0, first pages 35 against 9 by chance, stubs 0	24 Inch 273
+reporter	230	Sandf. S. C. R.		unlisted	Sandf.	proposed: of 37 sampled 24 linked, name agrees 16, differs 1, first pages 20 against 7 by chance, stubs 0	4 Sandf. S. C. R., 293
+reporter	225	Law. Rep. Ann.		unlisted	L.R.A.	proposed: of 40 sampled 20 linked, name agrees 17, differs 0, first pages 20 against 5 by chance, stubs 0	4 Law. Rep. Ann., 101
+reporter	224	Civil Proc. R.		unlisted	N.Y. Civ. Pro.	stubonly: of 39 sampled 0 linked, name agrees 0, differs 0, first pages 20 against 2 by chance, stubs 20	9 Civil Proc. R. 128
+reporter	213	Texas Cr. App.		unlisted	Tex. Ct. App.	proposed: of 40 sampled 33 linked, name agrees 27, differs 0, first pages 29 against 8 by chance, stubs 0	22 Texas Cr. App., 262
+reporter	204	Mo. App. (K. C.)		unlisted	Mo. App.	proposed: of 40 sampled 39 linked, name agrees 35, differs 1, first pages 37 against 5 by chance, stubs 0	85 Mo. App. (K. C.) 148
+reporter	199	Alb. Law J.		unlisted	Alb. L.J.	stubonly: of 39 sampled 0 linked, name agrees 0, differs 0, first pages 10 against 0 by chance, stubs 10	19 Alb. Law J. 399
+reporter	198	Dyer		junk	Dy	proposed: of 35 sampled 22 linked, name agrees 11, differs 0, first pages 9 against 7 by chance, stubs 0	1 Dyer, 19
+reporter	194	N. X. S.		unlisted	N.Y.S.	proposed: of 40 sampled 39 linked, name agrees 32, differs 0, first pages 36 against 12 by chance, stubs 0	59 N. X. S. 374
+reporter	193	D. Ed.		unlisted	L. Ed.	proposed: of 38 sampled 38 linked, name agrees 28, differs 0, first pages 37 against 6 by chance, stubs 0	53 D. Ed. 1034
+reporter	186	Eq.)		unlisted	L.R. Eq.	stubonly: of 38 sampled 0 linked, name agrees 0, differs 0, first pages 33 against 11 by chance, stubs 33	8 Eq.) 459
+reporter	176	H. S.		unlisted	U.S.	proposed: of 40 sampled 35 linked, name agrees 29, differs 0, first pages 30 against 3 by chance, stubs 0	102 H. S. 372
+reporter	168	Eng. Com. Law R.		unlisted	E.C.L.R.	stubonly: of 34 sampled 0 linked, name agrees 0, differs 0, first pages 6 against 0 by chance, stubs 6	60 Eng. Com. Law R. 131
+reporter	165	Bald.		unlisted	Baldw.	proposed: of 35 sampled 8 linked, name agrees 7, differs 0, first pages 7 against 3 by chance, stubs 0	1 Bald., 223
+reporter	165	Nev. & Man.		junk	Nev. & M.	stubonly: of 33 sampled 0 linked, name agrees 0, differs 0, first pages 22 against 3 by chance, stubs 22	6 Nev. & Man. 342
+reporter	163	Ohio St., page		unlisted	Ohio St.	proposed: of 40 sampled 33 linked, name agrees 12, differs 0, first pages 29 against 3 by chance, stubs 0	57 Ohio St., page 1097
+reporter	150	Sandf. S. C.		unlisted	Sandf.	proposed: of 37 sampled 27 linked, name agrees 25, differs 1, first pages 27 against 8 by chance, stubs 0	5 Sandf. S. C., 197
+reporter	145	Jacobs		junk	Jac	proposed: of 30 sampled 12 linked, name agrees 9, differs 1, first pages 11 against 8 by chance, stubs 0	Jacobs, 110
+reporter	134	Fed. Eep.		unlisted	F.	proposed: of 40 sampled 33 linked, name agrees 9, differs 0, first pages 31 against 8 by chance, stubs 0	16 Fed. Eep. 881
+reporter	125	R. R. A.		unlisted	L.R.A.	proposed: of 40 sampled 20 linked, name agrees 15, differs 0, first pages 20 against 6 by chance, stubs 0	35 R. R. A. 623
+reporter	124	W. Ya.		unlisted	W. Va.	proposed: of 40 sampled 34 linked, name agrees 23, differs 0, first pages 32 against 3 by chance, stubs 0	65 W. Ya. 700
+reporter	116	Term Reports		unlisted	TR	proposed: of 38 sampled 29 linked, name agrees 17, differs 0, first pages 27 against 9 by chance, stubs 0	4 Term Reports, 790
+reporter	115	S. W. (Tex. Civ. App.)		unlisted	S.W.	proposed: of 39 sampled 17 linked, name agrees 15, differs 0, first pages 17 against 11 by chance, stubs 0	47 S. W. (Tex. Civ. App.) 834
+reporter	115	Vesey, Sr.		unlisted	Ves Sen	proposed: of 33 sampled 30 linked, name agrees 16, differs 0, first pages 15 against 7 by chance, stubs 0	2 Vesey, Sr. 431
+reporter	112	Scho. & Lef.		unlisted	Sch. & Lef.	stubonly: of 32 sampled 0 linked, name agrees 0, differs 0, first pages 29 against 9 by chance, stubs 29	2 Scho. & Lef. 230
+reporter	111	Page		junk	Paige Ch.	proposed: of 39 sampled 26 linked, name agrees 14, differs 0, first pages 20 against 2 by chance, stubs 0	2 Page 264
+reporter	110	Sch. and Lef.		unlisted	Sch. & Lef.	stubonly: of 35 sampled 0 linked, name agrees 0, differs 0, first pages 30 against 9 by chance, stubs 30	1 Sch. and Lef. 192
+reporter	110	U. Ed.		unlisted	L. Ed.	proposed: of 40 sampled 39 linked, name agrees 28, differs 0, first pages 38 against 11 by chance, stubs 0	21 U. Ed. 538
+reporter	110	Yesey		unlisted	Ves Jun	proposed: of 36 sampled 21 linked, name agrees 10, differs 1, first pages 18 against 5 by chance, stubs 0	17 Yesey, 354
+reporter	108	Texas Cr. Rep.		unlisted	Tex. Crim.	proposed: of 40 sampled 39 linked, name agrees 34, differs 0, first pages 36 against 9 by chance, stubs 0	35 Texas Cr. Rep., 573
+reporter	107	E. L. & Eq.		junk	Eng. L. & Eq.	stubonly: of 38 sampled 0 linked, name agrees 0, differs 0, first pages 25 against 1 by chance, stubs 25	6 E. L. & Eq. 179
+reporter	107	Sandf. (N. Y.)		unlisted	Sandf.	proposed: of 32 sampled 27 linked, name agrees 22, differs 0, first pages 24 against 5 by chance, stubs 0	5 Sandf. (N. Y.) 224
+reporter	95	Abb. Ct. of App. Dec.		unlisted	Abb. Ct. App.	proposed: of 34 sampled 31 linked, name agrees 26, differs 0, first pages 27 against 5 by chance, stubs 0	2 Abb. Ct. of App. Dec., 458
+reporter	94	F. Ed.		unlisted	L. Ed.	proposed: of 39 sampled 38 linked, name agrees 24, differs 0, first pages 38 against 10 by chance, stubs 0	46 F. Ed. 405
+reporter	90	Bla. Rep.		junk	Black W	proposed: of 34 sampled 23 linked, name agrees 11, differs 0, first pages 17 against 8 by chance, stubs 0	2 Bla. Rep. 793
+reporter	89	N. Y. C. P.		unlisted	N.Y. Civ. Pro.	stubonly: of 40 sampled 0 linked, name agrees 0, differs 0, first pages 17 against 0 by chance, stubs 17	5 N. Y. C. P. 149
+reporter	88	Adol. & E. (N. S.)		unlisted	QB	proposed: of 34 sampled 30 linked, name agrees 19, differs 0, first pages 21 against 0 by chance, stubs 0	4 Adol. & E. (N. S.) 891
+reporter	88	Texas Grim. Rep.		unlisted	Tex. Crim.	proposed: of 40 sampled 40 linked, name agrees 32, differs 0, first pages 36 against 7 by chance, stubs 0	35 Texas Grim. Rep., 2
+reporter	84	Ins. Law J.		unlisted	Ins. L. J.	stubonly: of 34 sampled 0 linked, name agrees 0, differs 0, first pages 11 against 0 by chance, stubs 11	6 Ins. Law J. 159
+reporter	83	Amer. Law Reg.		unlisted	Am. Law Reg.	proposed: of 36 sampled 6 linked, name agrees 5, differs 0, first pages 6 against 0 by chance, stubs 0	5 Amer. Law Reg. 142
+reporter	83	McMullen		unlisted	McMul.	proposed: of 24 sampled 17 linked, name agrees 12, differs 1, first pages 18 against 7 by chance, stubs 0	McMullen, 14
+reporter	83	Wms.		unlisted	P Wms	proposed: of 39 sampled 24 linked, name agrees 7, differs 2, first pages 24 against 15 by chance, stubs 0	1 Wms. 446
+reporter	81	C. Cls. B.		unlisted	Ct. Cl.	proposed: of 39 sampled 32 linked, name agrees 18, differs 1, first pages 33 against 3 by chance, stubs 0	9 C. Cls. B., 31
+reporter	80	Schoales & Lefroy		unlisted	Sch. & Lef.	stubonly: of 28 sampled 0 linked, name agrees 0, differs 0, first pages 23 against 6 by chance, stubs 23	1 Schoales & Lefroy, 22
+reporter	80	Ya.		unlisted	Va.	proposed: of 40 sampled 31 linked, name agrees 25, differs 0, first pages 29 against 1 by chance, stubs 0	78 Ya., 139
+reporter	79	Law Rep. Ann.		unlisted	L.R.A.	proposed: of 38 sampled 17 linked, name agrees 13, differs 0, first pages 17 against 2 by chance, stubs 0	15 Law Rep. Ann. 145
+reporter	78	P. E. Smith		unlisted	Smith Pa.	proposed: of 34 sampled 32 linked, name agrees 23, differs 0, first pages 25 against 6 by chance, stubs 0	2 P. E. Smith, 525
+reporter	75	Alt.		unlisted	A.	proposed: of 37 sampled 22 linked, name agrees 21, differs 2, first pages 24 against 14 by chance, stubs 0	62 Alt., 71
+reporter	75	Heigh		unlisted	Leigh	proposed: of 40 sampled 38 linked, name agrees 23, differs 0, first pages 35 against 6 by chance, stubs 0	4 Heigh 252
+reporter	75	N. W. Rep. (Neb.)		unlisted	N.W.	proposed: of 39 sampled 23 linked, name agrees 22, differs 0, first pages 23 against 12 by chance, stubs 0	90 N. W. Rep. (Neb.), 898
+reporter	72	Chan. Div.		unlisted	L.R.Ch.	stubonly: of 35 sampled 0 linked, name agrees 0, differs 0, first pages 31 against 13 by chance, stubs 31	13 Chan. Div., 144
+reporter	72	Sel.		unlisted	Seld.	proposed: of 30 sampled 17 linked, name agrees 9, differs 1, first pages 13 against 4 by chance, stubs 0	1 Sel. 443
+reporter	69	FT. Y.		unlisted	N.Y.	proposed: of 40 sampled 37 linked, name agrees 21, differs 0, first pages 31 against 6 by chance, stubs 0	108 FT. Y. 571
+reporter	68	A. & E. (N. S.)		unlisted	QB	proposed: of 35 sampled 33 linked, name agrees 23, differs 0, first pages 27 against 4 by chance, stubs 0	5 A. & E. (N. S.) 303
+reporter	67	Texas Crim Rep.		unlisted	Tex. Crim.	proposed: of 40 sampled 40 linked, name agrees 33, differs 0, first pages 37 against 6 by chance, stubs 0	40 Texas Crim Rep., 470
+reporter	65	Ad. & El. N. R.		unlisted	QB	proposed: of 37 sampled 34 linked, name agrees 23, differs 0, first pages 24 against 0 by chance, stubs 0	2 Ad. & El. N. R. 388
+reporter	65	D. R. A.		unlisted	L.R.A.	proposed: of 38 sampled 17 linked, name agrees 16, differs 0, first pages 17 against 0 by chance, stubs 0	53 D. R. A. 471
+reporter	64	Bed.		unlisted	F.	proposed: of 40 sampled 37 linked, name agrees 21, differs 0, first pages 35 against 8 by chance, stubs 0	180 Bed. 910
+reporter	64	Him		unlisted	Hun	proposed: of 40 sampled 33 linked, name agrees 26, differs 0, first pages 29 against 5 by chance, stubs 0	35 Him, 647
+reporter	64	N. E. (Ill.)		unlisted	N.E.	proposed: of 40 sampled 21 linked, name agrees 21, differs 1, first pages 22 against 10 by chance, stubs 0	58 N. E. (Ill.) 416
+reporter	63	McArthur		unlisted	MacArth.	proposed: of 30 sampled 28 linked, name agrees 25, differs 0, first pages 27 against 2 by chance, stubs 0	1 McArthur, 169
+reporter	63	Vezey		unlisted	Ves Jun	proposed: of 39 sampled 16 linked, name agrees 7, differs 2, first pages 17 against 9 by chance, stubs 0	1 Vezey, 119
+reporter	62	D. R. A. (N. S.)		unlisted	L.R.A. (n.s.)	proposed: of 40 sampled 5 linked, name agrees 4, differs 0, first pages 5 against 1 by chance, stubs 0	7 D. R. A. (N. S.) 609
+reporter	62	S. W. Bep.		unlisted	S.W.	proposed: of 39 sampled 21 linked, name agrees 16, differs 2, first pages 22 against 7 by chance, stubs 0	43 S. W. Bep., 1005
+reporter	61	Bans.		unlisted	Lans.	proposed: of 37 sampled 37 linked, name agrees 28, differs 0, first pages 29 against 6 by chance, stubs 0	2 Bans. 156
+reporter	61	Hass.		unlisted	Mass.	proposed: of 39 sampled 36 linked, name agrees 30, differs 0, first pages 32 against 7 by chance, stubs 0	151 Hass., 275
+reporter	60	Texas Crim.		unlisted	Tex. Crim.	proposed: of 40 sampled 34 linked, name agrees 30, differs 1, first pages 32 against 10 by chance, stubs 0	55 Texas Crim., 524
+reporter	59	C. Bob. Adm.		unlisted	C Rob	proposed: of 38 sampled 33 linked, name agrees 15, differs 0, first pages 17 against 13 by chance, stubs 0	3 C. Bob. Adm. 22
+reporter	58	H. Y. Supp.		unlisted	N.Y.S.	proposed: of 40 sampled 37 linked, name agrees 17, differs 0, first pages 36 against 21 by chance, stubs 0	35 H. Y. Supp. 548
+reporter	57	Myl. & Keene		unlisted	My & K	proposed: of 31 sampled 30 linked, name agrees 23, differs 0, first pages 26 against 6 by chance, stubs 0	3 Myl. & Keene, 655
+reporter	56	Ad. & E. (N. S.)		unlisted	QB	proposed: of 36 sampled 35 linked, name agrees 28, differs 0, first pages 28 against 6 by chance, stubs 0	9 Ad. & E. (N. S.) 101
+reporter	56	Sandf. R.		unlisted	Sandf.	proposed: of 40 sampled 30 linked, name agrees 14, differs 2, first pages 26 against 6 by chance, stubs 0	5 Sandf. R. 219
+reporter	54	Ch. App. Cas.		unlisted	L.R. Ch. App.	stubonly: of 31 sampled 0 linked, name agrees 0, differs 0, first pages 27 against 4 by chance, stubs 27	9 Ch. App. Cas. 97
+reporter	53	Com. Bench, N. S.		unlisted	CB NS	proposed: of 31 sampled 28 linked, name agrees 20, differs 1, first pages 23 against 3 by chance, stubs 0	3 Com. Bench, N. S., 622
+reporter	53	Levintz		unlisted	Lev	proposed: of 27 sampled 14 linked, name agrees 7, differs 0, first pages 11 against 15 by chance, stubs 0	1 Levintz 33
+reporter	52	U. SJ		unlisted	U.S.	proposed_unnamed: of 40 sampled 23 linked, name agrees 0, differs 0, first pages 23 against 2 by chance, stubs 0	71 U. SJ 382
+reporter	50	Norr.		unlisted	Nor.	proposed: of 39 sampled 38 linked, name agrees 35, differs 1, first pages 37 against 8 by chance, stubs 0	11 Norr. 112
+reporter	48	DeS.		unlisted	Des. Eq.	proposed: of 39 sampled 38 linked, name agrees 20, differs 0, first pages 24 against 6 by chance, stubs 0	1 DeS., 382
+reporter	48	Okla. Or.		unlisted	Okla. Crim.	proposed: of 38 sampled 37 linked, name agrees 33, differs 0, first pages 35 against 9 by chance, stubs 0	16 Okla. Or. 352
+reporter	48	Ves. Ch.		unlisted	Ves Jun	proposed: of 34 sampled 30 linked, name agrees 17, differs 0, first pages 20 against 4 by chance, stubs 0	3 Ves. Ch. 545
+reporter	47	L. Ed. U. S.		unlisted	L. Ed.	proposed_unnamed: of 34 sampled 28 linked, name agrees 1, differs 0, first pages 28 against 9 by chance, stubs 0	9 L. Ed. U. S. 624
+reporter	47	Merrivale		unlisted	Mer	proposed: of 25 sampled 21 linked, name agrees 12, differs 0, first pages 16 against 7 by chance, stubs 0	1 Merrivale, 572
+reporter	46	Bart.		unlisted	Barb.	proposed: of 37 sampled 31 linked, name agrees 22, differs 1, first pages 24 against 5 by chance, stubs 0	8 Bart. 440
+reporter	46	Grill		unlisted	Gill	proposed: of 36 sampled 33 linked, name agrees 24, differs 0, first pages 27 against 1 by chance, stubs 0	4 Grill, 301
+reporter	46	Md. Chy.		unlisted	Md. Ch.	proposed: of 34 sampled 33 linked, name agrees 21, differs 0, first pages 24 against 8 by chance, stubs 0	2 Md. Chy. 255
+reporter	46	Mise. Eep.		unlisted	Misc.	proposed: of 40 sampled 40 linked, name agrees 21, differs 0, first pages 40 against 7 by chance, stubs 0	83 Mise. Eep. 186
+reporter	46	Sanf.		unlisted	Sandf.	proposed: of 37 sampled 27 linked, name agrees 14, differs 0, first pages 23 against 8 by chance, stubs 0	4 Sanf. 115
+reporter	45	Black)		unlisted	Black	proposed_unnamed: of 27 sampled 26 linked, name agrees 0, differs 0, first pages 26 against 5 by chance, stubs 0	2 Black) 418
+reporter	45	Butcher		unlisted	Dutch.	proposed: of 38 sampled 31 linked, name agrees 27, differs 0, first pages 29 against 9 by chance, stubs 0	2 Butcher 451
+reporter	45	Sandf. S. C. Rep.		unlisted	Sandf.	proposed: of 38 sampled 31 linked, name agrees 18, differs 3, first pages 29 against 10 by chance, stubs 0	3 Sandf. S. C. Rep. 371
+reporter	44	N. X. Supp.		unlisted	N.Y.S.	proposed: of 38 sampled 32 linked, name agrees 11, differs 0, first pages 32 against 13 by chance, stubs 0	112 N. X. Supp. 968
+reporter	44	Sandf		unlisted	Sandf.	proposed: of 39 sampled 29 linked, name agrees 21, differs 2, first pages 28 against 11 by chance, stubs 0	2 Sandf 475
+reporter	44	Sandf. Sup. Ct. R.		unlisted	Sandf.	proposed: of 27 sampled 16 linked, name agrees 10, differs 2, first pages 14 against 7 by chance, stubs 0	3 Sandf. Sup. Ct. R. 368
+reporter	44	Wm. Saund.		unlisted	Wms Saund	proposed: of 29 sampled 21 linked, name agrees 6, differs 0, first pages 13 against 14 by chance, stubs 0	2 Wm. Saund. 382
+reporter	43	McN. & G.		unlisted	Mac & G	proposed: of 27 sampled 25 linked, name agrees 19, differs 0, first pages 21 against 2 by chance, stubs 0	2 McN. & G. 156
+reporter	43	S. W. (Texas)		unlisted	S.W.	proposed: of 40 sampled 20 linked, name agrees 20, differs 2, first pages 22 against 10 by chance, stubs 0	50 S. W. (Texas) 183
+reporter	43	St. & Por.		unlisted	Stew. & P.	proposed: of 14 sampled 14 linked, name agrees 11, differs 0, first pages 12 against 3 by chance, stubs 0	5 St. & Por. 94
+reporter	42	Barb. Sup. C. Rep.		unlisted	Barb.	proposed: of 35 sampled 32 linked, name agrees 13, differs 0, first pages 25 against 7 by chance, stubs 0	1 Barb. Sup. C. Rep. 499
+reporter	41	Russel		unlisted	Russ	proposed: of 35 sampled 20 linked, name agrees 8, differs 0, first pages 16 against 6 by chance, stubs 0	1 Russel, 1
+reporter	41	U. S. B.		unlisted	U.S.	proposed: of 40 sampled 33 linked, name agrees 16, differs 0, first pages 31 against 1 by chance, stubs 0	119 U. S. B., 1
+reporter	41	Vesey, sr.		unlisted	Ves Sen	proposed: of 15 sampled 14 linked, name agrees 11, differs 0, first pages 11 against 5 by chance, stubs 0	2 Vesey, sr., 170
+reporter	40	Hew York		unlisted	N.Y.	proposed_unnamed: of 40 sampled 33 linked, name agrees 3, differs 0, first pages 32 against 9 by chance, stubs 0	120 Hew York, 485
+reporter	40	McQueen		unlisted	Macq.	stubonly: of 17 sampled 0 linked, name agrees 0, differs 0, first pages 11 against 2 by chance, stubs 11	1 McQueen, 748
+reporter	40	N. J. Raw		unlisted	N.J.L.	proposed: of 40 sampled 40 linked, name agrees 34, differs 0, first pages 37 against 5 by chance, stubs 0	35 N. J. Raw, 537
+reporter	40	Sch. & Lef. Rep.		unlisted	Sch. & Lef.	stubonly: of 17 sampled 0 linked, name agrees 0, differs 0, first pages 15 against 2 by chance, stubs 15	2 Sch. & Lef. Rep. 327
+reporter	40	wash.		unlisted	Wash.	proposed: of 38 sampled 28 linked, name agrees 6, differs 1, first pages 27 against 13 by chance, stubs 0	1 wash. 135
+reporter	39	DeSaus.		unlisted	Des. Eq.	proposed: of 32 sampled 30 linked, name agrees 21, differs 0, first pages 21 against 6 by chance, stubs 0	2 DeSaus., 378
+reporter	39	Rev.		unlisted	Nev.	proposed: of 37 sampled 23 linked, name agrees 20, differs 0, first pages 22 against 3 by chance, stubs 0	7 Rev. 294
+reporter	39	St. Bep.		unlisted	N.Y. St. Rep.	proposed: of 39 sampled 35 linked, name agrees 17, differs 0, first pages 35 against 16 by chance, stubs 0	39 St. Bep., 786
+reporter	39	Texas Crim. Rep		unlisted	Tex. Crim.	proposed: of 39 sampled 38 linked, name agrees 30, differs 0, first pages 34 against 10 by chance, stubs 0	69 Texas Crim. Rep, 468
+reporter	38	Buls.		junk	Bulst	proposed: of 31 sampled 18 linked, name agrees 4, differs 0, first pages 13 against 9 by chance, stubs 0	3 Buls. 192
+reporter	38	N. and McC.		unlisted	Nott & McC.	proposed: of 34 sampled 31 linked, name agrees 25, differs 0, first pages 29 against 10 by chance, stubs 0	2 N. and McC. 377
+reporter	38	Nat. Bankr. R.		unlisted	N.B.R.	stubonly: of 36 sampled 0 linked, name agrees 0, differs 0, first pages 28 against 5 by chance, stubs 28	6 Nat. Bankr. R. 260
+reporter	38	Va. (Hansbrough)		unlisted	Va.	proposed: of 36 sampled 29 linked, name agrees 19, differs 1, first pages 22 against 2 by chance, stubs 0	86 Va. (Hansbrough) 79
+reporter	37	American Law Register		unlisted	Am. Law Reg.	proposed: of 37 sampled 6 linked, name agrees 5, differs 0, first pages 6 against 1 by chance, stubs 0	9 American Law Register, 540
+reporter	37	Maulé & S.		unlisted	M & S	proposed: of 31 sampled 24 linked, name agrees 12, differs 0, first pages 22 against 1 by chance, stubs 0	1 Maulé & S. 234
+reporter	37	N. W. Eep.		unlisted	N.W.	proposed: of 37 sampled 24 linked, name agrees 8, differs 0, first pages 24 against 9 by chance, stubs 0	55 N. W. Eep. 502
+reporter	37	Vesey Sr.		unlisted	Ves Sen	proposed: of 25 sampled 22 linked, name agrees 16, differs 0, first pages 20 against 5 by chance, stubs 0	2 Vesey Sr., 527
+reporter	37	Vroorn		unlisted	Vroom	proposed: of 37 sampled 29 linked, name agrees 23, differs 1, first pages 28 against 6 by chance, stubs 0	4 Vroorn 434
+reporter	36	Bro. C.		junk	Bro CC	proposed: of 21 sampled 17 linked, name agrees 10, differs 1, first pages 12 against 6 by chance, stubs 0	3 Bro. C. 18
+reporter	36	Eq. Cases		unlisted	L.R. Eq.	stubonly: of 27 sampled 0 linked, name agrees 0, differs 0, first pages 24 against 11 by chance, stubs 24	18 Eq. Cases 686
+reporter	36	N. W. Hep.		unlisted	N.W.	proposed: of 34 sampled 19 linked, name agrees 6, differs 0, first pages 19 against 12 by chance, stubs 0	57 N. W. Hep. 934
+reporter	35	B. Ed.		unlisted	L. Ed.	proposed: of 34 sampled 33 linked, name agrees 18, differs 0, first pages 31 against 6 by chance, stubs 0	25 B. Ed. 209
+reporter	34	Branch		unlisted	Cranch	proposed: of 27 sampled 16 linked, name agrees 10, differs 2, first pages 15 against 4 by chance, stubs 0	1 Branch 63
+reporter	34	Clark & Finn.		unlisted	Cl & Fin	proposed: of 17 sampled 15 linked, name agrees 7, differs 1, first pages 11 against 0 by chance, stubs 0	9 Clark & Finn. 279
+reporter	34	Mise. Bep.		unlisted	Misc.	proposed: of 34 sampled 34 linked, name agrees 25, differs 0, first pages 32 against 4 by chance, stubs 0	22 Mise. Bep. 709
+reporter	34	S. and P.		unlisted	Stew. & P.	proposed: of 12 sampled 10 linked, name agrees 7, differs 0, first pages 9 against 1 by chance, stubs 0	2 S. and P. 341
+reporter	34	W. Bob. Adm.		unlisted	W Rob	proposed: of 33 sampled 31 linked, name agrees 14, differs 0, first pages 16 against 3 by chance, stubs 0	2 W. Bob. Adm. 110
+reporter	33	Atl. (Md.)		unlisted	A.	proposed: of 32 sampled 30 linked, name agrees 27, differs 0, first pages 30 against 10 by chance, stubs 0	18 Atl. (Md.) 864
+reporter	33	Bur. Rep.		unlisted	Burr	proposed: of 27 sampled 18 linked, name agrees 8, differs 0, first pages 13 against 5 by chance, stubs 0	1 Bur. Rep. 221
+reporter	33	Has.		unlisted	Kan.	proposed: of 32 sampled 30 linked, name agrees 23, differs 0, first pages 27 against 4 by chance, stubs 0	36 Has. 572
+reporter	33	L. R. Ex. Div.		unlisted	L.R.Ex.	stubonly: of 21 sampled 0 linked, name agrees 0, differs 0, first pages 18 against 4 by chance, stubs 18	2 L. R. Ex. Div. 441
+reporter	32	D. Ch.		unlisted	D. Chip.	proposed: of 28 sampled 26 linked, name agrees 19, differs 0, first pages 23 against 10 by chance, stubs 0	1 D. Ch. 346
+reporter	32	Eng. L. and E.		unlisted	Eng. L. & Eq.	stubonly: of 29 sampled 0 linked, name agrees 0, differs 0, first pages 14 against 3 by chance, stubs 14	29 Eng. L. and E., 323
+reporter	32	Fitzgibbon		unlisted	Fitzg	proposed: of 17 sampled 12 linked, name agrees 5, differs 0, first pages 8 against 1 by chance, stubs 0	Fitzgibbon, 162
+reporter	32	O. Cls. R.		unlisted	Ct. Cl.	proposed: of 31 sampled 22 linked, name agrees 14, differs 0, first pages 21 against 3 by chance, stubs 0	29 O. Cls. R., 44
+reporter	32	Revised Rep.		junk	R.R.	stubonly: of 32 sampled 0 linked, name agrees 0, differs 0, first pages 24 against 4 by chance, stubs 24	29 Revised Rep. 695
+reporter	32	Sup. Gt.		unlisted	S. Ct.	proposed: of 32 sampled 29 linked, name agrees 19, differs 1, first pages 27 against 4 by chance, stubs 0	35 Sup. Gt. 393
+reporter	31	Ad. & Ell. (N. S.)		unlisted	QB	proposed: of 20 sampled 19 linked, name agrees 13, differs 0, first pages 16 against 1 by chance, stubs 0	10 Ad. & Ell. (N. S.), 899
+reporter	31	Jo. Ch.		unlisted	Johns. Ch.	proposed: of 23 sampled 22 linked, name agrees 16, differs 0, first pages 16 against 1 by chance, stubs 0	4 Jo. Ch. 99
+reporter	31	Johns, cases		unlisted	Johns. Cas.	proposed: of 21 sampled 12 linked, name agrees 8, differs 1, first pages 12 against 2 by chance, stubs 0	2 Johns, cases, 92
+reporter	31	Vez. Jr.		unlisted	Ves Jun	proposed: of 26 sampled 16 linked, name agrees 10, differs 0, first pages 13 against 5 by chance, stubs 0	2 Vez. Jr. 42
+reporter	30	Grey		unlisted	Gray	proposed: of 29 sampled 24 linked, name agrees 14, differs 1, first pages 18 against 8 by chance, stubs 0	2 Grey, 524
+reporter	30	Hurls. & Nor.		unlisted	H & N	proposed: of 25 sampled 23 linked, name agrees 12, differs 0, first pages 13 against 6 by chance, stubs 0	7 Hurls. & Nor. 632
+reporter	30	N. J. Daw		unlisted	N.J.L.	proposed: of 30 sampled 29 linked, name agrees 23, differs 0, first pages 25 against 3 by chance, stubs 0	61 N. J. Daw, 318
+reporter	30	Paige Chan.		unlisted	Paige Ch.	proposed: of 23 sampled 21 linked, name agrees 17, differs 1, first pages 21 against 3 by chance, stubs 0	9 Paige Chan. 388
+reporter	30	Pr. Williams		unlisted	P Wms	proposed: of 20 sampled 17 linked, name agrees 12, differs 0, first pages 12 against 6 by chance, stubs 0	2 Pr. Williams, 412
+reporter	30	Sandf. Sup. Ct.		unlisted	Sandf.	proposed: of 18 sampled 15 linked, name agrees 11, differs 0, first pages 13 against 3 by chance, stubs 0	1 Sandf. Sup. Ct. 27
+reporter	30	Stew. Eg.		unlisted	Stewart	proposed: of 30 sampled 30 linked, name agrees 23, differs 0, first pages 23 against 3 by chance, stubs 0	14 Stew. Eg. 162
+reporter	29	Bro. Ch. Cases		unlisted	Bro CC	proposed: of 26 sampled 21 linked, name agrees 13, differs 0, first pages 16 against 6 by chance, stubs 0	2 Bro. Ch. Cases 152
+reporter	29	H. Y. State Rep.		unlisted	N.Y. St. Rep.	proposed_unnamed: of 29 sampled 26 linked, name agrees 2, differs 0, first pages 26 against 11 by chance, stubs 0	5 H. Y. State Rep., 661
+reporter	29	Ivy.		unlisted	Ky.	proposed: of 26 sampled 24 linked, name agrees 20, differs 0, first pages 21 against 2 by chance, stubs 0	89 Ivy., 340
+reporter	29	Ned.		unlisted	F.	proposed: of 27 sampled 26 linked, name agrees 21, differs 1, first pages 27 against 5 by chance, stubs 0	167 Ned. 542
+reporter	29	O. O. A.		unlisted	C.C.A.	proposed_unnamed: of 28 sampled 16 linked, name agrees 4, differs 2, first pages 18 against 5 by chance, stubs 0	18 O. O. A. 044
+reporter	29	Prob. & Div.		unlisted	L.R.P.D.	stubonly: of 19 sampled 0 linked, name agrees 0, differs 0, first pages 16 against 5 by chance, stubs 16	2 Prob. & Div. 193
+reporter	29	Sanf. Ch.		unlisted	Sand. Ch.	proposed: of 24 sampled 18 linked, name agrees 15, differs 0, first pages 16 against 2 by chance, stubs 0	2 Sanf. Ch. 494
+reporter	29	Stew		unlisted	Stew.	proposed_unnamed: of 15 sampled 8 linked, name agrees 5, differs 2, first pages 10 against 2 by chance, stubs 0	1 Stew 70
+reporter	29	Sun		unlisted	Hun	proposed: of 29 sampled 27 linked, name agrees 22, differs 0, first pages 25 against 6 by chance, stubs 0	9 Sun, 637
+reporter	28	Ad. & Ell. N. S.		unlisted	QB	proposed: of 24 sampled 23 linked, name agrees 18, differs 0, first pages 18 against 4 by chance, stubs 0	1 Ad. & Ell. N. S. 29
+reporter	28	Dev. & Bat. Law		unlisted	Dev. & Bat.	proposed: of 17 sampled 16 linked, name agrees 11, differs 1, first pages 15 against 6 by chance, stubs 0	2 Dev. & Bat. Law, 365
+reporter	28	Holst.		unlisted	Halst.	proposed: of 27 sampled 20 linked, name agrees 4, differs 0, first pages 8 against 5 by chance, stubs 0	4 Holst. 209
+reporter	28	Ins. Law Jour.		unlisted	Ins. L. J.	stubonly: of 25 sampled 0 linked, name agrees 0, differs 0, first pages 9 against 0 by chance, stubs 9	13 Ins. Law Jour. 450
+reporter	28	L. R. K. B.		unlisted	K.B.	stubonly: of 20 sampled 0 linked, name agrees 0, differs 0, first pages 13 against 5 by chance, stubs 13	2 L. R. K. B. 627
+reporter	28	O. Rob. Adm.		unlisted	C Rob	proposed: of 23 sampled 21 linked, name agrees 15, differs 0, first pages 17 against 5 by chance, stubs 0	3 O. Rob. Adm. 266
+reporter	28	Pac. (Mont.)		unlisted	P.	proposed: of 25 sampled 22 linked, name agrees 20, differs 0, first pages 20 against 12 by chance, stubs 0	125 Pac. (Mont.) 137
+reporter	28	S. & Mar. Rep.		unlisted	S. & M.	proposed: of 10 sampled 9 linked, name agrees 8, differs 0, first pages 9 against 2 by chance, stubs 0	1 S. & Mar. Rep. 208
+reporter	28	Weekly Reporter		unlisted	W.R.	stubonly: of 28 sampled 0 linked, name agrees 0, differs 0, first pages 25 against 10 by chance, stubs 25	11 Weekly Reporter, 746
+reporter	27	Binny		unlisted	Binn.	proposed: of 24 sampled 20 linked, name agrees 9, differs 0, first pages 18 against 3 by chance, stubs 0	1 Binny 502
+reporter	27	Eng. Com. Law)		unlisted	E.C.L.R.	stubonly: of 21 sampled 0 linked, name agrees 0, differs 0, first pages 5 against 0 by chance, stubs 5	19 Eng. Com. Law), 205
+reporter	27	Grilm.		unlisted	Gilm.	proposed: of 24 sampled 23 linked, name agrees 19, differs 0, first pages 21 against 6 by chance, stubs 0	4 Grilm. 370
+reporter	27	Mum.		unlisted	Munf.	proposed: of 19 sampled 14 linked, name agrees 11, differs 0, first pages 14 against 7 by chance, stubs 0	1 Mum. 373
+reporter	27	Sandf. C. R.		unlisted	Sand. Ch.	proposed: of 24 sampled 21 linked, name agrees 17, differs 0, first pages 18 against 3 by chance, stubs 0	2 Sandf. C. R., 173
+reporter	26	Bar. Ch. R.		unlisted	Barb. Ch.	proposed: of 24 sampled 21 linked, name agrees 11, differs 0, first pages 12 against 3 by chance, stubs 0	2 Bar. Ch. R., 216
+reporter	26	Ch. Ap.		junk	L.R. Ch. App.	stubonly: of 24 sampled 0 linked, name agrees 0, differs 0, first pages 20 against 5 by chance, stubs 20	2 Ch. Ap. 58
+reporter	26	Clark & Finelly		unlisted	Cl & Fin	proposed: of 18 sampled 14 linked, name agrees 9, differs 0, first pages 10 against 0 by chance, stubs 0	6 Clark & Finelly, 232
+reporter	26	Edw. Chy.		unlisted	Edw. Ch.	proposed: of 23 sampled 20 linked, name agrees 15, differs 0, first pages 17 against 4 by chance, stubs 0	3 Edw. Chy. 394
+reporter	26	Grill & J.		unlisted	G. & J.	proposed: of 26 sampled 24 linked, name agrees 18, differs 1, first pages 20 against 2 by chance, stubs 0	9 Grill & J., 31
+reporter	26	Humphries		unlisted	Hum.	proposed: of 23 sampled 22 linked, name agrees 12, differs 0, first pages 19 against 2 by chance, stubs 0	10 Humphries 234
+reporter	26	Ohio St. page		unlisted	Ohio St.	proposed: of 26 sampled 18 linked, name agrees 6, differs 0, first pages 13 against 2 by chance, stubs 0	48 Ohio St. page 112
+reporter	26	Sup. Ct. Eep.		unlisted	S. Ct.	proposed: of 26 sampled 23 linked, name agrees 13, differs 0, first pages 22 against 7 by chance, stubs 0	11 Sup. Ct. Eep. 215
+reporter	25	Ad. & E. N. S.		unlisted	QB	proposed: of 25 sampled 23 linked, name agrees 17, differs 0, first pages 19 against 2 by chance, stubs 0	1 Ad. & E. N. S. 302
+reporter	25	Cas. Ch.		junk	Chan Cas	proposed: of 18 sampled 15 linked, name agrees 11, differs 1, first pages 13 against 13 by chance, stubs 0	2 Cas. Ch. 173
+reporter	25	Ch. Div. L. R.		unlisted	L.R.Ch.	stubonly: of 20 sampled 0 linked, name agrees 0, differs 0, first pages 16 against 3 by chance, stubs 16	1 Ch. Div. L. R. 19
+reporter	25	L. R. Equity Cases		unlisted	L.R. Eq.	stubonly: of 18 sampled 0 linked, name agrees 0, differs 0, first pages 17 against 4 by chance, stubs 17	19 L. R. Equity Cases, 462
+reporter	25	Mr. App.		unlisted	Mo. App.	proposed: of 25 sampled 23 linked, name agrees 19, differs 0, first pages 23 against 5 by chance, stubs 0	60 Mr. App. 274
+reporter	25	Rick.		unlisted	Pick.	proposed: of 25 sampled 12 linked, name agrees 6, differs 0, first pages 7 against 4 by chance, stubs 0	1 Rick. 56
+reporter	25	Stew. Fq.		unlisted	Stewart	proposed: of 24 sampled 24 linked, name agrees 21, differs 0, first pages 22 against 3 by chance, stubs 0	1 Stew. Fq. 229
+reporter	25	Ñ. Y. Supp.		unlisted	N.Y.S.	proposed: of 25 sampled 22 linked, name agrees 10, differs 0, first pages 22 against 5 by chance, stubs 0	154 Ñ. Y. Supp. 1151
+reporter	24	Am. Bank. R.		unlisted	A.B.R.	stubonly: of 24 sampled 0 linked, name agrees 0, differs 0, first pages 24 against 5 by chance, stubs 24	17 Am. Bank. R. 760
+reporter	24	Civil Pro.		unlisted	N.Y. Civ. Pro.	stubonly: of 21 sampled 0 linked, name agrees 0, differs 0, first pages 7 against 1 by chance, stubs 7	1 Civil Pro., 285
+reporter	24	L. R. A. (Ind.)		unlisted	L.R.A.	proposed: of 15 sampled 12 linked, name agrees 11, differs 0, first pages 12 against 0 by chance, stubs 0	26 L. R. A. (Ind.) 222
+reporter	24	L. R. Com. Pleas		unlisted	L.R.C.P.	stubonly: of 19 sampled 0 linked, name agrees 0, differs 0, first pages 16 against 2 by chance, stubs 16	5 L. R. Com. Pleas, 102
+reporter	24	N. E. Rep. (Ind. Sup.)		unlisted	N.E.	proposed: of 24 sampled 19 linked, name agrees 19, differs 0, first pages 19 against 9 by chance, stubs 0	31 N. E. Rep. (Ind. Sup.) 564
+reporter	24	N. E. Rep. (N. Y.)		unlisted	N.E.	proposed: of 24 sampled 19 linked, name agrees 19, differs 1, first pages 20 against 6 by chance, stubs 0	26 N. E. Rep. (N. Y.) 928
+reporter	24	Term Reps.		unlisted	TR	proposed: of 23 sampled 20 linked, name agrees 14, differs 0, first pages 14 against 3 by chance, stubs 0	5 Term Reps. 143
+reporter	23	Barb. Sup. C. R.		unlisted	Barb.	proposed: of 21 sampled 19 linked, name agrees 12, differs 0, first pages 17 against 4 by chance, stubs 0	5 Barb. Sup. C. R. 9
+reporter	23	Barnwell & Alderson		unlisted	B & A	proposed: of 17 sampled 16 linked, name agrees 9, differs 0, first pages 13 against 3 by chance, stubs 0	4 Barnwell & Alderson, 590
+reporter	23	Ct. Clms.		unlisted	Ct. Cl.	proposed: of 22 sampled 21 linked, name agrees 9, differs 0, first pages 21 against 1 by chance, stubs 0	52 Ct. Clms. 338
+reporter	23	DeS. Eq.		unlisted	Des. Eq.	proposed: of 21 sampled 21 linked, name agrees 14, differs 0, first pages 15 against 6 by chance, stubs 0	2 DeS. Eq., 142
+reporter	23	How. Pr. P.		unlisted	How. Pr.	proposed: of 23 sampled 21 linked, name agrees 14, differs 0, first pages 19 against 3 by chance, stubs 0	6 How. Pr. P. 492
+reporter	23	John, cases		unlisted	Johns. Cas.	proposed: of 20 sampled 15 linked, name agrees 8, differs 0, first pages 11 against 5 by chance, stubs 0	1 John, cases, 22
+reporter	23	L. R. Com. Pl.		unlisted	L.R.C.P.	stubonly: of 17 sampled 0 linked, name agrees 0, differs 0, first pages 17 against 7 by chance, stubs 17	1 L. R. Com. Pl. 300
+reporter	23	N. W. Kep.		unlisted	N.W.	proposed: of 22 sampled 18 linked, name agrees 4, differs 0, first pages 18 against 10 by chance, stubs 0	52 N. W. Kep. 960
+reporter	23	Pac. Eep.		unlisted	P.	proposed: of 23 sampled 10 linked, name agrees 5, differs 0, first pages 10 against 9 by chance, stubs 0	22 Pac. Eep. 266
+reporter	23	Sandf. Chy.		unlisted	Sand. Ch.	proposed: of 22 sampled 16 linked, name agrees 12, differs 0, first pages 13 against 2 by chance, stubs 0	1 Sandf. Chy., 83
+reporter	23	Texas Crim, Rep.		unlisted	Tex. Crim.	proposed: of 23 sampled 20 linked, name agrees 18, differs 1, first pages 19 against 6 by chance, stubs 0	73 Texas Crim, Rep., 409
+reporter	23	U. S. (L. Ed.)		unlisted	L. Ed.	proposed: of 23 sampled 20 linked, name agrees 18, differs 0, first pages 19 against 8 by chance, stubs 0	54 U. S. (L. Ed.), 839
+reporter	23	Ves. junior		unlisted	Ves Jun	proposed_unnamed: of 23 sampled 12 linked, name agrees 2, differs 0, first pages 12 against 3 by chance, stubs 0	6 Ves. junior, 734
+reporter	23	Was.		unlisted	Wis.	proposed: of 22 sampled 18 linked, name agrees 16, differs 0, first pages 17 against 4 by chance, stubs 0	141 Was. 363
+reporter	22	Colo. Ct. App.		unlisted	Colo. App.	proposed: of 22 sampled 22 linked, name agrees 15, differs 0, first pages 21 against 2 by chance, stubs 0	8 Colo. Ct. App. 463
+reporter	22	Dev. Law R.		unlisted	Dev.	proposed: of 13 sampled 12 linked, name agrees 7, differs 0, first pages 9 against 1 by chance, stubs 0	2 Dev. Law R. 156
+reporter	22	Ed. Raym.		unlisted	Ld Raym	proposed: of 19 sampled 8 linked, name agrees 5, differs 0, first pages 4 against 8 by chance, stubs 0	1 Ed. Raym. 742
+reporter	22	Har. (Pa.)		unlisted	Harris	proposed: of 4 sampled 4 linked, name agrees 4, differs 0, first pages 4 against 0 by chance, stubs 0	6 Har. (Pa.) 103
+reporter	22	Heist.		unlisted	Heisk.	proposed: of 22 sampled 20 linked, name agrees 12, differs 0, first pages 12 against 4 by chance, stubs 0	1 Heist. 389
+reporter	22	L. R. A. (O. S.)		unlisted	L.R.A.	proposed: of 21 sampled 10 linked, name agrees 9, differs 1, first pages 11 against 2 by chance, stubs 0	48 L. R. A. (O. S.) 418
+reporter	22	M. N. S.		unlisted	Mart. (n.s.)	proposed: of 22 sampled 15 linked, name agrees 6, differs 0, first pages 14 against 5 by chance, stubs 0	3 M. N. S. 336
+reporter	22	Milne & Craig		unlisted	My & Cr	proposed: of 15 sampled 14 linked, name agrees 9, differs 0, first pages 11 against 0 by chance, stubs 0	2 Milne & Craig, 317
+reporter	22	Morr. Minn. R.		unlisted	Mor. Min. Rep.	stubonly: of 18 sampled 0 linked, name agrees 0, differs 0, first pages 12 against 0 by chance, stubs 12	4 Morr. Minn. R. 411
+reporter	22	S D.		unlisted	S.D.	proposed: of 22 sampled 21 linked, name agrees 15, differs 0, first pages 19 against 3 by chance, stubs 0	4 S D. 420
+reporter	22	Tex. Giv. App.		unlisted	Tex. Civ. App.	proposed: of 22 sampled 22 linked, name agrees 19, differs 0, first pages 20 against 3 by chance, stubs 0	59 Tex. Giv. App. 357
+reporter	21	Ala. R. N. S.		unlisted	Ala.	proposed: of 12 sampled 12 linked, name agrees 9, differs 0, first pages 10 against 0 by chance, stubs 0	1 Ala. R. N. S., 393
+reporter	21	Bed. Rep.		unlisted	F.	proposed: of 21 sampled 17 linked, name agrees 13, differs 0, first pages 17 against 6 by chance, stubs 0	15 Bed. Rep. 624
+reporter	21	Dessaussure		unlisted	Des. Eq.	proposed: of 19 sampled 15 linked, name agrees 7, differs 0, first pages 11 against 5 by chance, stubs 0	1 Dessaussure, 170
+reporter	21	Inch App.		unlisted	Ind. App.	proposed: of 20 sampled 20 linked, name agrees 18, differs 0, first pages 18 against 1 by chance, stubs 0	3 Inch App. 11
+reporter	21	Misc. Pep.		unlisted	Misc.	proposed: of 21 sampled 20 linked, name agrees 17, differs 1, first pages 20 against 7 by chance, stubs 0	63 Misc. Pep. 520
+reporter	21	N. Y. Supplt.		unlisted	N.Y.S.	proposed: of 18 sampled 16 linked, name agrees 12, differs 0, first pages 14 against 11 by chance, stubs 0	14 N. Y. Supplt., 315
+reporter	21	New York State Reporter		unlisted	N.Y. St. Rep.	proposed_unnamed: of 20 sampled 17 linked, name agrees 3, differs 0, first pages 17 against 7 by chance, stubs 0	1 New York State Reporter, 758
+reporter	21	Penn. Super. Ct.		unlisted	Pa. Super.	proposed: of 18 sampled 18 linked, name agrees 15, differs 0, first pages 17 against 7 by chance, stubs 0	15 Penn. Super. Ct. 520
+reporter	21	S. & Port.		unlisted	Stew. & P.	proposed: of 7 sampled 7 linked, name agrees 7, differs 0, first pages 7 against 0 by chance, stubs 0	2 S. & Port. 276
+reporter	21	S. W. Rep. (Texas)		unlisted	S.W.	proposed: of 21 sampled 14 linked, name agrees 13, differs 0, first pages 14 against 9 by chance, stubs 0	23 S. W. Rep. (Texas), 321
+reporter	21	Serg. & Rawls		unlisted	Serg. & Rawl.	proposed: of 9 sampled 8 linked, name agrees 6, differs 0, first pages 6 against 2 by chance, stubs 0	7 Serg. & Rawls, 111
+reporter	21	Sergt. and Rawle		unlisted	Serg. & Rawl.	proposed: of 18 sampled 11 linked, name agrees 4, differs 0, first pages 6 against 1 by chance, stubs 0	3 Sergt. and Rawle, 590
+reporter	21	So. Rep. (La.)		unlisted	So.	proposed: of 13 sampled 4 linked, name agrees 4, differs 0, first pages 4 against 1 by chance, stubs 0	22 So. Rep. (La.) 954
+reporter	21	St. Eep.		unlisted	N.Y. St. Rep.	proposed: of 21 sampled 19 linked, name agrees 9, differs 1, first pages 19 against 5 by chance, stubs 0	27 St. Eep. 254
+reporter	21	hi. Y.		unlisted	N.Y.	proposed: of 21 sampled 16 linked, name agrees 9, differs 0, first pages 12 against 4 by chance, stubs 0	22 hi. Y. 289
+reporter	20	Ad. & E., N. S.		unlisted	QB	proposed: of 18 sampled 17 linked, name agrees 10, differs 0, first pages 11 against 2 by chance, stubs 0	1 Ad. & E., N. S., 29
+reporter	20	Am. Bk. R.		unlisted	A.B.R.	stubonly: of 20 sampled 0 linked, name agrees 0, differs 0, first pages 17 against 5 by chance, stubs 17	9 Am. Bk. R. 476
+reporter	20	Broom		unlisted	Vroom	proposed: of 20 sampled 18 linked, name agrees 12, differs 1, first pages 17 against 6 by chance, stubs 0	30 Broom 48
+reporter	20	Ellis & Blackburne		unlisted	El & Bl	proposed: of 16 sampled 13 linked, name agrees 8, differs 0, first pages 9 against 2 by chance, stubs 0	4 Ellis & Blackburne, 963
+reporter	20	H. and M.		unlisted	Hen. & M.	proposed: of 20 sampled 19 linked, name agrees 6, differs 0, first pages 15 against 3 by chance, stubs 0	1 H. and M. 365
+reporter	20	Hop.		unlisted	Hopk. Ch.	proposed: of 14 sampled 12 linked, name agrees 8, differs 0, first pages 12 against 3 by chance, stubs 0	1 Hop. 284
+reporter	20	IST. Y.		unlisted	N.Y.	proposed: of 20 sampled 18 linked, name agrees 11, differs 0, first pages 14 against 6 by chance, stubs 0	65 IST. Y. 522
+reporter	20	L. R. A. (N. C.)		unlisted	L.R.A.	proposed: of 14 sampled 4 linked, name agrees 4, differs 0, first pages 4 against 1 by chance, stubs 0	45 L. R. A. (N. C.) 853
+reporter	20	Mylne and Keene		unlisted	My & K	proposed: of 19 sampled 18 linked, name agrees 16, differs 0, first pages 17 against 2 by chance, stubs 0	2 Mylne and Keene, 390
+reporter	20	Pa. St., page		unlisted	Pa.	proposed: of 16 sampled 14 linked, name agrees 7, differs 0, first pages 12 against 0 by chance, stubs 0	171 Pa. St., page 26
+reporter	20	Plun		unlisted	Hun	proposed: of 19 sampled 19 linked, name agrees 16, differs 0, first pages 17 against 7 by chance, stubs 0	22 Plun 354
+reporter	20	Rac.		unlisted	P.	proposed: of 20 sampled 16 linked, name agrees 14, differs 0, first pages 16 against 7 by chance, stubs 0	81 Rac. 352
+reporter	20	Ray.		unlisted	Ld Raym	proposed: of 19 sampled 6 linked, name agrees 5, differs 0, first pages 4 against 8 by chance, stubs 0	5 Ray. 52
+reporter	20	Redf. (N. Y.)		unlisted	Redf.	proposed: of 14 sampled 14 linked, name agrees 12, differs 0, first pages 12 against 4 by chance, stubs 0	5 Redf. (N. Y.) 32
+reporter	20	Sanders		unlisted	Wms Saund	proposed: of 19 sampled 9 linked, name agrees 5, differs 0, first pages 5 against 7 by chance, stubs 0	1 Sanders, 233
+reporter	20	Sandf. Rep.		unlisted	Sandf.	proposed: of 20 sampled 17 linked, name agrees 11, differs 1, first pages 17 against 6 by chance, stubs 0	1 Sandf. Rep. 323
+reporter	20	Sill		unlisted	Hill (N.Y.)	proposed: of 20 sampled 17 linked, name agrees 10, differs 0, first pages 14 against 5 by chance, stubs 0	5 Sill, 54
+reporter	20	Tex. Cr. E.		unlisted	Tex. Crim.	proposed: of 20 sampled 20 linked, name agrees 12, differs 0, first pages 12 against 6 by chance, stubs 0	52 Tex. Cr. E. 353
+reporter	0	B. M.		Burr	B. Mon	by hand: Ben Monroe's Kentucky Reports; it was read as Burrow, which linked 4 of 1,000	
+reporter	0	N. Y. St. Repr.		N.Y.	N.Y. St. Rep.	by hand: the New York State Reporter, not the New York Reports	
+reporter	0	N. Y. State Rep.		N.Y.S.	N.Y. St. Rep.	by hand: the New York State Reporter, not the New York Supplement	
+reporter	0	Ohio L.		Ohio	Stat. Acts	by hand: the Ohio Laws ("66 Ohio L. 119"), not the Ohio Reports; none of 1,096 linked	
+reporter	0	Red.		Redf.	Redf. (then F.)	by hand: "147 Red. 598" is the Federal Reporter misread; Redfield has five volumes, so a higher one falls back	
+reporter	0	St. Rep.		N.Y.	N.Y. St. Rep.	by hand: the New York State Reporter; it was read as the New York Reports, which linked 1,665 of 17,137 in New York opinions	
+reporter	0	Texas Crim. App.		unlisted	Tex. Ct. App. (then Tex. Crim.)	by hand: volumes 1-30 are the Court of Appeals Reports and 31 on the Criminal Reports: one numbered series	
+reporter	0	ch.		Ch.	Stat. Acts	by hand: a chapter of a statute ("Laws 1909, ch. 15"), not the Chancery Division; 3,434 CAP and 13,501 treatise citations linked to stubs	
+state	4757	How.	us:ny	How.	How. Pr.	of 40 sampled 39 linked, name agrees 26, differs 0, first pages 31 against 8 by chance; as How. name agrees 0, differs 0	9 How. 342
+state	1451	C. C.	us:oh	Cole. Cas.	Ohio C.C.	of 39 sampled 34 linked, name agrees 26, differs 0, first pages 31 against 5 by chance; as Cole. Cas. name agrees 0, differs 0	1 C. C., 38
+state	1199	A.	us:la	A.	La. Ann.	of 40 sampled 26 linked, name agrees 10, differs 0, first pages 26 against 7 by chance; as A. name agrees 0, differs 0	36 A., 425
+state	959	How.	us:ms	How.	Howard	of 40 sampled 32 linked, name agrees 18, differs 0, first pages 22 against 8 by chance; as How. name agrees 0, differs 0	3 How. 337
+state	895	Martin	us:la	Martin	Mart. (o.s.)	of 39 sampled 28 linked, name agrees 13, differs 0, first pages 23 against 6 by chance; as Martin name agrees 0, differs 0	10 Martin, 222
+state	719	Harr.	us:nj	Harr.	Harrison	of 39 sampled 24 linked, name agrees 20, differs 0, first pages 23 against 6 by chance; as Harr. name agrees 0, differs 0	3 Harr. 11
+state	703	L. R.	us:la	L.R.	La.	of 40 sampled 28 linked, name agrees 6, differs 0, first pages 17 against 10 by chance; as L.R. name agrees 0, differs 0	3 L. R. 282
+state	671	McC.	us:sc	Nott & McC.	McCord	of 40 sampled 30 linked, name agrees 21, differs 0, first pages 25 against 13 by chance; as Nott & McC. name agrees 0, differs 0	4 McC. 96
+state	559	S. R.	us:ny	Am. St. Rep.	N.Y. St. Rep.	of 40 sampled 35 linked, name agrees 27, differs 0, first pages 32 against 12 by chance; as Am. St. Rep. name agrees 0, differs 0	72 S. R. 584
+state	533	Ire.	us:nc	L.R.Ir.	Ired.	of 40 sampled 38 linked, name agrees 32, differs 0, first pages 33 against 11 by chance; as L.R.Ir. name agrees 0, differs 0	2 Ire. 239
+state	343	Green	us:nj	Green.	Green	of 37 sampled 30 linked, name agrees 21, differs 2, first pages 25 against 5 by chance; as Green. name agrees 0, differs 0	2 Green 288
+state	338	Howard	us:ny	Howard	How. Pr.	of 39 sampled 31 linked, name agrees 21, differs 2, first pages 31 against 9 by chance; as Howard name agrees 0, differs 0	3 Howard, 426
+state	309	Pick.	us:tn	Pick.	Pickle	of 39 sampled 33 linked, name agrees 18, differs 0, first pages 18 against 3 by chance; as Pick. name agrees 0, differs 0	11 Pick., 314
+state	306	Col.	us:tn	Colo.	Cold.	of 38 sampled 28 linked, name agrees 17, differs 0, first pages 22 against 5 by chance; as Colo. name agrees 0, differs 0	5 Col., 642
+state	291	N. P.	us:oh	N.E.	Ohio N.P.	of 36 sampled 28 linked, name agrees 23, differs 0, first pages 27 against 8 by chance; as N.E. name agrees 0, differs 0	6 N. P., 452
+state	277	Mart.	us:la	Mart.	Mart. (o.s.)	of 38 sampled 26 linked, name agrees 7, differs 1, first pages 16 against 9 by chance; as Mart. name agrees 0, differs 0	6 Mart., 216
+state	265	Foster	us:nh	Foster	Fost.	of 38 sampled 32 linked, name agrees 22, differs 2, first pages 27 against 3 by chance; as Foster name agrees 0, differs 0	2 Foster 1
+state	240	Gil.	us:il	Gil.	Gilm.	of 34 sampled 34 linked, name agrees 24, differs 0, first pages 28 against 5 by chance; as Gil. name agrees 0, differs 0	5 Gil. 506
+state	218	Penn.	us:de	Pa.	Penne.	of 39 sampled 34 linked, name agrees 28, differs 0, first pages 32 against 12 by chance; as Pa. name agrees 0, differs 0	7 Penn. 64
+state	209	Park.	us:ny	Park	Park. Crim. Rep.	of 38 sampled 35 linked, name agrees 30, differs 1, first pages 32 against 5 by chance; as Park name agrees 0, differs 0	1 Park. 649
+state	197	H. & McH.	us:md	H. & McH.	Md.	of 34 sampled 29 linked, name agrees 18, differs 0, first pages 22 against 7 by chance; as H. & McH. name agrees 2, differs 0	1 H. & McH. 316
+state	193	R. R.	us:la	R.R.	Rob. (La.)	of 39 sampled 24 linked, name agrees 9, differs 0, first pages 22 against 12 by chance; as R.R. name agrees 0, differs 0	10 R. R. 474
+state	192	Penn. Rep.	us:pa	Pa.	Pen. & W.	of 37 sampled 35 linked, name agrees 26, differs 0, first pages 27 against 9 by chance; as Pa. name agrees 0, differs 0	3 Penn. Rep. 295
+state	175	Doug.	us:mi	Doug	Doug. Mich.	of 30 sampled 29 linked, name agrees 22, differs 0, first pages 22 against 2 by chance; as Doug name agrees 0, differs 0	2 Doug. 433
+state	173	Parker	us:ny	Park	Park. Crim. Rep.	of 36 sampled 20 linked, name agrees 14, differs 0, first pages 16 against 2 by chance; as Park name agrees 0, differs 0	5 Parker, 231
+state	157	Ca.	us:ga	Cal.	Ga.	of 40 sampled 40 linked, name agrees 33, differs 0, first pages 34 against 12 by chance; as Cal. name agrees 0, differs 0	115 Ca. 659
+state	135	Penn.	us:nj	Pa.	Pennington	of 38 sampled 32 linked, name agrees 9, differs 1, first pages 19 against 13 by chance; as Pa. name agrees 0, differs 0	2 Penn. 662
+state	132	R.	us:la	R. (H.L.)	Rob. (La.)	of 40 sampled 25 linked, name agrees 9, differs 0, first pages 24 against 10 by chance; as R. (H.L.) name agrees 0, differs 0	9 R., 324
+state	127	Jon.	us:nc	T Jones	Jones	of 39 sampled 39 linked, name agrees 37, differs 0, first pages 39 against 11 by chance; as T Jones name agrees 0, differs 0	4 Jon. 159
+state	125	Supr. Ct.	us:ny	S. Ct.	N.Y. Super. Ct.	of 38 sampled 32 linked, name agrees 23, differs 0, first pages 28 against 5 by chance; as S. Ct. name agrees 0, differs 0	55 Supr. Ct., 25
+state	117	A. R.	us:al	Am. Rep.	Ala.	of 28 sampled 28 linked, name agrees 18, differs 0, first pages 26 against 4 by chance; as Am. Rep. name agrees 0, differs 0	15 A. R. 28
+state	114	Penns. Rep.	us:pa	Pa.	Pen. & W.	of 40 sampled 34 linked, name agrees 17, differs 0, first pages 18 against 4 by chance; as Pa. name agrees 0, differs 0	2 Penns. Rep. 211
+state	113	Edwards	us:ny	Edw	Edw. Ch.	of 19 sampled 8 linked, name agrees 5, differs 0, first pages 6 against 2 by chance; as Edw name agrees 0, differs 0	Edwards, 88
+state	111	Penna. Rep.	us:pa	Pa.	Pen. & W.	of 36 sampled 33 linked, name agrees 19, differs 0, first pages 22 against 8 by chance; as Pa. name agrees 0, differs 0	1 Penna. Rep. 198
+state	110	C. C. R.	us:oh	Pa. C.C.	Ohio C.C.	of 37 sampled 31 linked, name agrees 25, differs 0, first pages 29 against 1 by chance; as Pa. C.C. name agrees 0, differs 0	21 C. C. R., 78
+state	0	App.	us:il	L.R.A.C.	Ill. App.	by hand: "77 App. 257" in an Illinois opinion; the probe tied it with Bradw., the first twenty volumes of the same reports	
+state	0	Eng. R.	us:ar	E.R.	Eng.	by hand: English's Arkansas Reports: 17 of the sample's names agree, none differ	
+skipped	15472	St. Rep.	us:ny	N.Y.	N.Y. St. Rep.	read as N.Y. St. Rep. everywhere; of 40 sampled 39 linked, name agrees 32, differs 0, first pages 36 against 6 by chance; as N.Y. name agrees 0, differs 0	49 St. Rep., 886
+skipped	6386	N. Y. State Rep.	us:ny	N.Y.S.	N.Y. St. Rep.	read as N.Y. St. Rep. everywhere; of 40 sampled 38 linked, name agrees 21, differs 0, first pages 36 against 10 by chance; as N.Y.S. name agrees 0, differs 0	1 N. Y. State Rep., 367
+skipped	3223	N. Y. St. Repr.	us:ny	N.Y.	N.Y. St. Rep.	read as N.Y. St. Rep. everywhere; of 39 sampled 38 linked, name agrees 34, differs 0, first pages 36 against 10 by chance; as N.Y. name agrees 0, differs 0	35 N. Y. St. Repr. 247
+skipped	961	B. M.	us:ky	Burr	B. Mon	read as B. Mon everywhere; of 40 sampled 39 linked, name agrees 29, differs 1, first pages 34 against 9 by chance; as Burr name agrees 0, differs 0	7 B. M., 236
+skipped	542	Tex. Crim. App.	us:tx	Tex. Crim.	Tex. Ct. App.	every spelling of either Texas series falls back to the other; of 40 sampled 40 linked, name agrees 36, differs 0, first pages 36 against 4 by chance; as Tex. Crim. name agrees 0, differs 0	30 Tex. Crim. App., 448
+skipped	500	Abb. Pr. N. S.	us:ny	Abb. Pr. (n.s.)	Abb. Pr.	CAP cites the new series as Abb. Pr.: reporter_cap of Abb. Pr. (n.s.); of 40 sampled 38 linked, name agrees 29, differs 0, first pages 36 against 14 by chance; as Abb. Pr. (n.s.) name agrees 0, differs 0	11 Abb. Pr. N. S. 378
+skipped	469	Am.		junk	A.B.R.	the beginning of several reporters' names; stubonly: of 39 sampled 0 linked, name agrees 0, differs 0, first pages 12 against 4 by chance, stubs 12	8 Am. 159
+skipped	396	Red.	us:us	Redf.	F.	made the fallback of Red. instead; of 40 sampled 38 linked, name agrees 29, differs 1, first pages 37 against 10 by chance; as Redf. name agrees 0, differs 0	147 Red. 598
+skipped	325	Abb. N. S.	us:ny	Abb. Pr. (n.s.)	Abb. Pr.	as Abb. Pr. N. S.; of 40 sampled 36 linked, name agrees 27, differs 0, first pages 33 against 16 by chance; as Abb. Pr. (n.s.) name agrees 0, differs 0	12 Abb. N. S. 301
+skipped	245	Abb. Prac. (N. S.)	us:ny	Abb. Pr. (n.s.)	Abb. Pr.	as Abb. Pr. N. S.; of 38 sampled 37 linked, name agrees 29, differs 0, first pages 33 against 12 by chance; as Abb. Pr. (n.s.) name agrees 0, differs 0	10 Abb. Prac. (N. S.) 338
+skipped	109	Abb. (N. S.)	us:ny	Abb. Pr. (n.s.)	Abb. Pr.	as Abb. Pr. N. S.; of 35 sampled 33 linked, name agrees 21, differs 0, first pages 32 against 12 by chance; as Abb. Pr. (n.s.) name agrees 0, differs 0	3 Abb. (N. S.) 267
+skipped	82	Old.		unlisted	Okla.	Oklahoma in the opinions, but in the treatises five names differ and none agree; proposed: of 38 sampled 37 linked, name agrees 34, differs 0, first pages 36 against 5 by chance, stubs 0	49 Old. 231
+skipped	70	S. B.		unlisted	S.E.	the South Eastern Reporter misread in the opinions; the treatises' is something else; proposed: of 39 sampled 21 linked, name agrees 14, differs 0, first pages 21 against 13 by chance, stubs 0	60 S. B. 470
+skipped	49	L. J. (N. S.)		unlisted	L.J.Ch.	doubted in the treatises' probe: the Law Journal's new series, of which the Chancery reports are one part; stubonly: of 36 sampled 0 linked, name agrees 0, differs 0, first pages 21 against 7 by chance, stubs 21	56 L. J. (N. S.) 501
+skipped	45	Croke		unlisted	Cro Eliz	Croke's reports are three, by reign; the spelling does not say which; proposed: of 32 sampled 9 linked, name agrees 5, differs 0, first pages 1 against 3 by chance, stubs 0	3 Croke, 166
+skipped	42	M. A. L.		unlisted	M & W	no name agrees; not Meeson & Welsby on thirteen first pages; proposed_unnamed: of 29 sampled 13 linked, name agrees 0, differs 0, first pages 13 against 4 by chance, stubs 0	13 M. A. L. 22
+skipped	35	Pen.		unlisted	Pennington	Pennington in the opinions (6 names); in the treatises four names differ from every reading; proposed: of 33 sampled 19 linked, name agrees 6, differs 0, first pages 14 against 9 by chance, stubs 0	3 Pen., 110
+skipped	32	Irish C. L.		unlisted	Ir. Eq. Rep.	the Irish Common Law Reports, which have no row; not the Irish Equity Reports; stubonly: of 24 sampled 0 linked, name agrees 0, differs 0, first pages 16 against 1 by chance, stubs 16	8 Irish C. L. 240
+skipped	30	Fac.		unlisted	P.	the spelling is the standard one of another reporter; proposed: of 30 sampled 20 linked, name agrees 11, differs 0, first pages 19 against 6 by chance, stubs 0	154 Fac. 574
+skipped	30	Irish Ch.		unlisted	Ir. Eq. Rep.	the Irish Chancery Reports, which have no row; not the Irish Equity Reports; stubonly: of 27 sampled 0 linked, name agrees 0, differs 0, first pages 20 against 4 by chance, stubs 20	4 Irish Ch. 274
+skipped	29	times		unlisted	T.L.R.	five stubs are not evidence of the Times Law Reports; stubonly: of 22 sampled 0 linked, name agrees 0, differs 0, first pages 5 against 1 by chance, stubs 5	31 times 3

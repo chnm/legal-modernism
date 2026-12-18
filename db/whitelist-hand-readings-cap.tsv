@@ -1,0 +1,42 @@
+# Reporter spellings of the CAP opinions read by hand (issue #522), for
+# scripts/build-cap-spellings-migration.py. Tab-separated: what to do, the spelling as the
+# detector records it, the citing jurisdiction (state readings only), the reporter_standard,
+# its fallback_standard if any, and why.
+#
+#   reporter  the whitelist reads the spelling as this reporter, whatever it read before
+#   state     in opinions of that jurisdiction the spelling is this reporter
+#             (legalhist.whitelist_state_readings)
+#   skip      do not seed what the probe proposed for the spelling
+#   nostate   do not seed the state reading the probe proposed, because the reading is
+#             made for every state by a reporter line or in the migration's own statements
+#
+reporter	St. Rep.		N.Y. St. Rep.		the New York State Reporter; it was read as the New York Reports, which linked 1,665 of 17,137 in New York opinions
+nostate	St. Rep.	us:ny			read as N.Y. St. Rep. everywhere
+reporter	N. Y. St. Repr.		N.Y. St. Rep.		the New York State Reporter, not the New York Reports
+nostate	N. Y. St. Repr.	us:ny			read as N.Y. St. Rep. everywhere
+reporter	N. Y. State Rep.		N.Y. St. Rep.		the New York State Reporter, not the New York Supplement
+nostate	N. Y. State Rep.	us:ny			read as N.Y. St. Rep. everywhere
+reporter	B. M.		B. Mon		Ben Monroe's Kentucky Reports; it was read as Burrow, which linked 4 of 1,000
+nostate	B. M.	us:ky			read as B. Mon everywhere
+reporter	Red.		Redf.	F.	"147 Red. 598" is the Federal Reporter misread; Redfield has five volumes, so a higher one falls back
+nostate	Red.	us:us			made the fallback of Red. instead
+reporter	Texas Crim. App.		Tex. Ct. App.	Tex. Crim.	volumes 1-30 are the Court of Appeals Reports and 31 on the Criminal Reports: one numbered series
+nostate	Tex. Crim. App.	us:tx			every spelling of either Texas series falls back to the other
+nostate	Abb. Pr. N. S.	us:ny			CAP cites the new series as Abb. Pr.: reporter_cap of Abb. Pr. (n.s.)
+nostate	Abb. N. S.	us:ny			as Abb. Pr. N. S.
+nostate	Abb. Prac. (N. S.)	us:ny			as Abb. Pr. N. S.
+nostate	Abb. (N. S.)	us:ny			as Abb. Pr. N. S.
+reporter	ch.		Stat. Acts		a chapter of a statute ("Laws 1909, ch. 15"), not the Chancery Division; 3,434 CAP and 13,501 treatise citations linked to stubs
+reporter	Ohio L.		Stat. Acts		the Ohio Laws ("66 Ohio L. 119"), not the Ohio Reports; none of 1,096 linked
+state	App.	us:il	Ill. App.		"77 App. 257" in an Illinois opinion; the probe tied it with Bradw., the first twenty volumes of the same reports
+state	Eng. R.	us:ar	Eng.		English's Arkansas Reports: 17 of the sample's names agree, none differ
+skip	Old.				Oklahoma in the opinions, but in the treatises five names differ and none agree
+skip	S. B.				the South Eastern Reporter misread in the opinions; the treatises' is something else
+skip	Pen.				Pennington in the opinions (6 names); in the treatises four names differ from every reading
+skip	Croke				Croke's reports are three, by reign; the spelling does not say which
+skip	times				five stubs are not evidence of the Times Law Reports
+skip	Irish C. L.				the Irish Common Law Reports, which have no row; not the Irish Equity Reports
+skip	Irish Ch.				the Irish Chancery Reports, which have no row; not the Irish Equity Reports
+skip	L. J. (N. S.)				doubted in the treatises' probe: the Law Journal's new series, of which the Chancery reports are one part
+skip	M. A. L.				no name agrees; not Meeson & Welsby on thirteen first pages
+skip	Am.				the beginning of several reporters' names

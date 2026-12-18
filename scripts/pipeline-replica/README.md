@@ -61,6 +61,38 @@ A run takes about half a minute. Before any change, `run.sh` on `main` should
 give the same numbers as the first command; if it does not, the replica is out
 of date with the real database.
 
+## The CAP opinions
+
+`create.sh` loads none of `cap.opinions`. To measure the CAP detector and
+linker, load a sample of the citing cases (issue #522):
+
+```bash
+scripts/pipeline-replica/load-cap-sample.sh
+```
+
+It copies, through `LAW_CLAUDE`, the opinions of about 31,000 cases decided by
+1920: every case whose id is 3 mod 67, and more of Missouri, Pennsylvania and
+New York. With them come the real database's detections and links for those
+cases (`eval.cap_base_cu`, `eval.cap_base_cl`) and CAP's own citation graph
+from them (`eval.cap_graph`), to compare a run with. `eval.cap_sample` says
+which cases are the random ones. Then, from the worktree of the branch:
+
+```bash
+go build -o /tmp/bin/ ./cite-detector-cap/ ./cite-linker-cap/
+psql "$REPLICA_URL" -c 'truncate opinion_citations.citations_unlinked cascade'
+LAW_DBSTR="$REPLICA_URL" /tmp/bin/cite-detector-cap --max-year 1920 --workers 8
+LAW_DBSTR="$REPLICA_URL" /tmp/bin/cite-linker-cap --batch-size=4000 --workers=8
+```
+
+For a change to the linker or the lookup tables alone, truncate
+`opinion_citations.citation_links` and run the linker. There are no readings
+by Claude of these opinions, so there is no score: compare the statuses with
+production's, and a new kind of link with CAP's graph. A link CAP's graph
+lacks is not thereby wrong. On this sample the graph has 85% of the links
+made at `cap_direct` and 22% of the pin cites linked by a full name
+(`cap_name_pin`), which CAP's graph mostly does not hold, so a new tier is
+judged against the tier it resembles.
+
 ## Read the score
 
 The unit is a (page, case) pair: a page, and a case linked from it. **Recall**

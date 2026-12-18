@@ -131,6 +131,11 @@ func Load(ctx context.Context, store citations.LinkerStore) (*Tables, error) {
 	if names.ER, err = store.LoadERCaseNames(ctx); err != nil {
 		return nil, fmt.Errorf("could not load English Reports case names: %w", err)
 	}
+	// How long each CAP case is, for finding the case a pin cite falls in
+	// (issue #522).
+	if names.CAPPages, err = store.LoadCAPCasePages(ctx); err != nil {
+		return nil, fmt.Errorf("could not load CAP case pages: %w", err)
+	}
 	// The recorded names go through the detectors' OCR corrections before
 	// they are compared, as the printed ones did (see Names.Rewrite).
 	ocr, err := store.LoadOCRCorrections(ctx)
@@ -141,7 +146,7 @@ func Load(ctx context.Context, store citations.LinkerStore) (*Tables, error) {
 	if len(names.CAP) == 0 && len(names.ER) == 0 {
 		slog.Warn("no case names loaded; no link will be checked against the printed case name (issue #323)")
 	}
-	slog.Info("loaded case names", "cap_cases", len(names.CAP), "er_cases", len(names.ER), "ocr_corrections", len(ocr))
+	slog.Info("loaded case names", "cap_cases", len(names.CAP), "er_cases", len(names.ER), "cap_cases_paged", len(names.CAPPages), "ocr_corrections", len(ocr))
 
 	// Assemble the lookup tables, which also walks every loaded cite string once
 	// to build the reporter/volume indexes a no_match is attributed with.

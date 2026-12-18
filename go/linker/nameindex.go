@@ -14,6 +14,10 @@ import (
 type Names struct {
 	CAP map[int64]string             // cap.cases.name_abbreviation
 	ER  map[string]citations.ERNames // english_reports.cases er_name and murrell_title
+	// CAPPages is the number of pages after the first of each CAP case of
+	// more than one page, for finding the case a pin cite falls in (issue
+	// #522). Nil finds none.
+	CAPPages map[int64]int32
 	// Rewrite is applied to a recorded name before it is compared, and should
 	// be the rewriting the detector applied to the text the printed name was
 	// read from: the OCR corrections of legalhist.ocr_corrections. Those are
@@ -40,6 +44,7 @@ type pagedCase[K comparable] struct {
 // searched.
 type nameIndex struct {
 	capNames map[int64]string
+	capPages map[int64]int32
 	rewrite  func(string) string
 	erNames  map[string]erParsed
 	capVols  map[string][]pagedCase[int64]
@@ -65,6 +70,7 @@ func (t *Tables) SetNames(n Names) {
 	}
 	ix := &nameIndex{
 		capNames: n.CAP,
+		capPages: n.CAPPages,
 		rewrite:  rewrite,
 		erNames:  make(map[string]erParsed, len(n.ER)),
 		capVols:  make(map[string][]pagedCase[int64]),
@@ -431,4 +437,82 @@ func (t *Tables) erByNameAtPage(printed parties, page int, probes []string, gate
 			return a, one
 		},
 		func(id string) bool { return admits(&g, t.years.ER, id) })
+}
+
+// maxCasePages bounds how far back in a volume capPin looks for the case a
+// page falls in. The longest opinions run to a few hundred pages.
+const maxCasePages = 1500
+
+// capPin finds the CAP case a pin cite falls in: the case of the cited
+// volume that begins before the cited page and has not ended by it (issue
+// #522).
+//
+// The page alone does not say which case is cited. Page-range matching once
+// linked every such citation (issues #242 and #243) and was removed, because
+// most of its links were wrong (issue #393): a citation that misses is as
+// often a misread number or a parallel cite as a pin cite, and every page of
+// a volume is inside some case. So something else must say the citation is a
+// pin cite into this case, one of two things.
+//
+// The printed name. When it agrees with the name of the case the page falls
+// in, in any degree, that is the case: one party of two is weak evidence
+// anywhere in a volume, which is why capByName asks for both, but the case
+// that holds the cited page is one case, not a volume of them. Measured on
+// the opinions of 31,536 CAP cases, the name of the case before a page that
+// it does not hold agreed in 27 of 1,650 citations.
+//
+// The citation's own words. "223 Mo. l. c. 501" and "144 N. Y., at page 688"
+// say that the page is inside the case (pinMarked), so the case that holds
+// it is linked with no name, or with one that cannot be compared. A name
+// that plainly differs is never linked on.
+//
+// Exactly one case may hold the page: a memorandum printed in the space a
+// longer case leaves begins inside it, and then nothing says which is meant.
+// A name inherited from the citation before is not evidence for the first
+// rule. The year gate applies on a copy, as in capByName.
+func (t *Tables) capPin(printed parties, marked bool, page int, probes []string, gate *yearGate) (named[int64], string, bool) {
+	if t.names == nil || t.names.capPages == nil {
+		return named[int64]{}, "", false
+	}
+	if printed.empty() && !marked {
+		return named[int64]{}, "", false
+	}
+	g := *gate
+	var holding []named[int64]
+	seen := make(map[int64]bool)
+	for _, key := range volumeKeys(probes) {
+		cases := t.names.capVols[key]
+		// The cases that begin before the page, latest first.
+		i := sort.Search(len(cases), func(i int) bool { return cases[i].page >= page })
+		for i--; i >= 0 && page-cases[i].page <= maxCasePages; i-- {
+			pc := cases[i]
+			if seen[pc.id] {
+				continue
+			}
+			seen[pc.id] = true
+			if extra, ok := t.names.capPages[pc.id]; !ok || pc.page+int(extra) < page {
+				continue
+			}
+			if !admits(&g, t.years.CAP, pc.id) {
+				continue
+			}
+			holding = append(holding, named[int64]{id: pc.id, page: pc.page, match: t.checkCAP(printed, pc.id), cite: joinCite(key, pc.page)})
+		}
+	}
+	if len(holding) != 1 {
+		return named[int64]{}, "", false
+	}
+	n := holding[0]
+	switch n.match {
+	case NameFull, NameSingle, NamePartial:
+		if !printed.inherited {
+			return n, citations.TierCAPNamePin, true
+		}
+	case NameMismatch:
+		return named[int64]{}, "", false
+	}
+	if marked {
+		return n, citations.TierCAPPinMarked, true
+	}
+	return named[int64]{}, "", false
 }
