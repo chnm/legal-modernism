@@ -150,11 +150,16 @@ in reporters held only as stubs. Issue #459
 3: Willes, Marshall's Common Pleas and Willmore, Wollaston & Davison got
 reporter rows; the cases missing from a reporter the English Reports hold
 (Colthirst v. Bejushin and Wimbish v. Tailbois in Plowden, Denison v.
-Richardson, Lord Evers v. Buckton, Lewis v. Reilly, Colson v. Selby and four
-more) got stubs with their names; and the year books got a reporter row for
-each reign and a stub for each folio cited, keyed `10 Y.B. Hen. VI 7`.
-1,895 readings were linked to 89 stubs, and five Plowden cites were aligned
-to the Dyer records the other editions use. 207 readings stay `no_match`:
+Richardson, Lewis v. Reilly, Colson v. Selby and four more) got stubs with
+their names; and the year books got a reporter row for each reign and a
+stub for each folio cited, keyed `10 Y.B. Hen. VI 7`. 1,873 readings were
+linked to 88 stubs, and five Plowden cites were aligned to the Dyer records
+the other editions use. Benloe's pages 44-88 turned out not to be missing:
+bare `Benl.` is Benloe & Dalison (`1 Ben & D`), not New Benloe (`Benl`), so
+the 22 readings of Lord Evers v. Buckton, Benl. 65, were linked to the
+record at `1 Ben & D 65`, and the 22 of Thorn v. Rolfe, Benl. 86, which the
+readers had linked to the report in Dyer, were moved to `1 Ben & D 86`.
+207 readings stay `no_match`:
 cites with no case named, year books cited by plea number or by the page of
 Maynard's edition, cases found inside another case's record, and American
 cases, which neither issue covered. As with #464, the per-page JSON still

@@ -68,6 +68,25 @@ func TestCompareNames(t *testing.T) {
 	}
 }
 
+func TestTermHeading(t *testing.T) {
+	for name, want := range map[string]bool{
+		"Pasch quarto & quinto Ph & Mar":                  true,
+		"Hill Anno tertio Elizabethæ":                     true,
+		"P vicesimo octavo Henrici octavi":                true,
+		"Anno primo Regis Henrici Septimi":                true,
+		"Paschæ Anno secundo Eliz":                        true,
+		"Elizabeth Primo against Henrici":                 false,
+		"Stowel v Lord Zouch":                             false,
+		"Margaret Thorne que fuit le femme N Thorne":      false,
+		"The Record of Sir Thomas Wroth's Case":           false,
+		"Mich tertio & quarto Ph & Mar":                   true,
+		"Informacon fuit exhibit evers Pulliaon Alderman": false,
+		"Anno Domini":                                     false,
+	} {
+		assert.Equal(t, want, termHeading(name), name)
+	}
+}
+
 func TestParseName(t *testing.T) {
 	tests := []struct {
 		name string

@@ -29,8 +29,8 @@ SET ROLE = law_admin;
 --    `2 Marsh. 354` in an English book from landing on a Kentucky case.
 --
 -- 2. A case missing from a reporter the English Reports do hold: Plowden's
---    pages 1-130, Benloe's 44-88, 14 East 290-300, 1 Espinasse 450-455,
---    1 Q.B. 346-349, and single cases in Keble, Wilson and Anstruther. The
+--    pages 1-130, 14 East 290-300, 1 Espinasse 450-455, 1 Q.B. 346-349, and
+--    single cases in Keble, Wilson and Anstruther. The
 --    stub registry is how the database records a case it knows of and no
 --    source holds, so each case the readers identified there gets a stub,
 --    with its name in legalhist.stub_case_metadata. The linker used to look
@@ -38,6 +38,19 @@ SET ROLE = law_admin;
 --    stub that has metadata when a held reporter has no case at the cited
 --    page (go/linker/cascade.go). A stub make db-stubs counted up is still
 --    only ever used for a reporter with no source.
+--
+--    Benloe's pages 44-88, which the issue lists with these, are not
+--    missing. There are two books of Benloe's reports: the King's Bench cases
+--    called New Benloe (73 E.R., keyed `Benl`), and his Common Pleas cases
+--    printed with Dalison's (123 E.R., keyed `1 Ben & D`). The whitelist read
+--    bare `Benl.` as the first, which has no pages 44-88. Of the 223
+--    citations spelled `Benl.` in the treatises, 186 give a page on which a
+--    case begins in Benloe & Dalison, where 52% of pages have one, and 68 a
+--    page on which one begins in New Benloe, where 42% do. So `Benl.` is
+--    Benloe & Dalison first and New Benloe second, and Lord Evers v.
+--    Buckton, Benl. 65, is the record at `1 Ben & D 65`. `Bendl.` is left
+--    as New Benloe: its 599 citations fall on a first page of either book
+--    more often than chance (478 and 384), so it is used for both.
 --
 -- 3. The year books. Stephen cites them by regnal year and folio,
 --    "10 Hen. 6, 7", and the readers recorded the regnal year as the volume
@@ -49,11 +62,12 @@ SET ROLE = law_admin;
 --    read a year-book citation yet, which is a separate piece of work.
 --
 -- The readings: of the 2,107 citations the readers recorded as no_match,
--- 1895 are linked here to 89 stubs: 1525 year-book citations to 57 folios, and
--- 370 citations to 32 named cases, 30 of them new stubs. Five more, to
--- Partridge v. Strange and Fulmerston v. Steward in Plowden, are linked to
--- the cases' reports in Dyer, as the readers of the other editions linked
--- the same citations.
+-- 1873 are linked here to 88 stubs: 1525 year-book citations to 57 folios, and
+-- 348 citations to 31 named cases, 29 of them new stubs. 27 more are linked to
+-- a record of the English Reports: five to Partridge v. Strange and
+-- Fulmerston v. Steward in Plowden, at the cases' reports in Dyer, as the
+-- readers of the other editions linked the same citations, and the rest to
+-- Lord Evers v. Buckton in Benloe & Dalison.
 --
 -- A case cited at several pages across the editions has one stub, at its
 -- first page, and the readings at the other pages are marked pin cites:
@@ -140,6 +154,13 @@ SET fallback_standard = 'Marsh. C.P.'
 WHERE reporter_found IN ('Marsh.', 'Marsh', 'Marsh,', 'Marshall', 'Marshall,')
   AND reporter_standard = 'A.K. Marsh.' AND fallback_standard IS NULL AND NOT junk;
 
+-- Bare `Benl.`: Benloe & Dalison, then New Benloe. `Benl. K. B.` stays New
+-- Benloe alone.
+UPDATE legalhist.whitelist
+SET reporter_standard = 'Ben & D', fallback_standard = 'Benl'
+WHERE reporter_found IN ('Benl.', 'Benl', 'Benloe')
+  AND reporter_standard = 'Benl' AND fallback_standard IS NULL AND NOT junk;
+
 -- 3. The stubs. The count is the readings linked to each.
 INSERT INTO legalhist.stub_cases (cite, reporter_standard, vol_year, volume, page)
 VALUES
@@ -164,7 +185,6 @@ VALUES
   ('1 Willes 528'            , 'Willes'        , NULL,   1,  528),  -- Johnson v. Warner; 19 readings
   ('1 Willes 619'            , 'Willes'        , NULL,   1,  619),  -- Greenhow v. Ilsley; 1 reading
   ('2 Anst 469'              , 'Anst'          , NULL,   2,  469),  -- Ward v. Duke of Northumberland; 2 readings
-  ('1 Benl 65'               , 'Benl'          , NULL,   1,   65),  -- Lord Evers v. Buckton; 22 readings
   ('14 East 291'             , 'East'          , NULL,  14,  291),  -- Denison v. Richardson; 24 readings
   ('1 Esp 452'               , 'Esp'           , NULL,   1,  452),  -- Colson v. Selby; 9 readings
   ('3 Keb 150'               , 'Keb'           , NULL,   3,  150),  -- Holding v. Haling; 5 readings
@@ -255,7 +275,6 @@ VALUES
   ('1 Willes 528'            , 'Johnson v. Warner'),
   ('1 Willes 619'            , 'Greenhow v. Ilsley'),
   ('2 Anst 469'              , 'Ward v. Duke of Northumberland'),
-  ('1 Benl 65'               , 'Lord Evers v. Buckton'),
   ('14 East 291'             , 'Denison v. Richardson'),
   ('1 Esp 452'               , 'Colson v. Selby'),
   ('3 Keb 150'               , 'Holding v. Haling'),
@@ -271,28 +290,6 @@ ON CONFLICT (cite) DO NOTHING;
 UPDATE moml_citations.llm_links l
 SET status = 'linked_stub', stub_cite = v.stub_cite, pincite = v.pincite
 FROM (VALUES
-  ('19005764100', '02270',   9, '1 Benl 65', false),
-  ('19005765000', '04240',   3, '1 Benl 65', false),
-  ('19005765700', '03260',   8, '1 Benl 65', false),
-  ('19005773800', '02900',   8, '1 Benl 65', false),
-  ('19005781000', '02270',   9, '1 Benl 65', false),
-  ('19005784900', '02270',   9, '1 Benl 65', false),
-  ('19005785400', '02510',   8, '1 Benl 65', false),
-  ('19005816500', '02910',   8, '1 Benl 65', false),
-  ('19005840400', '02500',   8, '1 Benl 65', false),
-  ('19005904300', '04050',   8, '1 Benl 65', false),
-  ('19005940200', '04090',   8, '1 Benl 65', false),
-  ('19005967100', '03940',   8, '1 Benl 65', false),
-  ('19007986500', '03630',   8, '1 Benl 65', false),
-  ('hathi00001', '03690',   5, '1 Benl 65', false),
-  ('hathi00002', '02990',   8, '1 Benl 65', false),
-  ('hathi00003', '02620',   8, '1 Benl 65', false),
-  ('hathi00004', '02330',   9, '1 Benl 65', false),
-  ('hathi00005', '02330',   9, '1 Benl 65', false),
-  ('hathi00006', '02330',   9, '1 Benl 65', false),
-  ('hathi00009', '03290',   9, '1 Benl 65', false),
-  ('hathi00010', '03310',   9, '1 Benl 65', false),
-  ('hathi00013', '04630',   3, '1 Benl 65', false),
   ('19005764100', '01620',   2, '1 Esp 452', false),
   ('19005781000', '01620',   2, '1 Esp 452', false),
   ('19005784900', '01620',   2, '1 Esp 452', false),
@@ -2171,29 +2168,87 @@ WHERE l.psmid = v.psmid AND l.pageid = v.pageid AND l.seq = v.seq AND l.status =
 
 -- Partridge v. Strange (Plowd. 77; 1 Dy 74) and Fulmerston v. Steward (Plowd.
 -- 101; 1 Dy 102): the other editions' readers linked these citations to the
--- reports in Dyer, at medium.
+-- reports in Dyer, at medium. Lord Evers v. Buckton, Benl. 65: the one
+-- record at `1 Ben & D 65`, which has no title to check the name against,
+-- so medium too.
 UPDATE moml_citations.llm_links l
 SET status = 'linked_english_reports', er_case_id = v.er_case_id, confidence = 'medium'
 FROM (VALUES
+  ('19005764100', '02270',   9, '16890245', 'high'),
+  ('19005765000', '04240',   3, '16890245', 'medium'),
+  ('19005765700', '03260',   8, '16890245', 'high'),
+  ('19005773800', '02900',   8, '16890245', 'high'),
+  ('19005781000', '02270',   9, '16890245', 'high'),
+  ('19005784900', '02270',   9, '16890245', 'high'),
+  ('19005785400', '02510',   8, '16890245', 'high'),
+  ('19005816500', '02910',   8, '16890245', 'high'),
   ('19005816500', '02980',   5, '17941252', 'high'),
   ('19005816500', '03110',   6, '17941252', 'high'),
   ('19005816500', '03120',   3, '17941252', 'high'),
   ('19005816500', '03190',   5, '17940707', 'high'),
-  ('19005816500', '03410',   3, '17940707', 'high')
+  ('19005816500', '03410',   3, '17940707', 'high'),
+  ('19005840400', '02500',   8, '16890245', 'high'),
+  ('19005904300', '04050',   8, '16890245', 'high'),
+  ('19005940200', '04090',   8, '16890245', 'high'),
+  ('19005967100', '03940',   8, '16890245', 'high'),
+  ('19007986500', '03630',   8, '16890245', 'high'),
+  ('hathi00001', '03690',   5, '16890245', 'medium'),
+  ('hathi00002', '02990',   8, '16890245', 'high'),
+  ('hathi00003', '02620',   8, '16890245', 'high'),
+  ('hathi00004', '02330',   9, '16890245', 'high'),
+  ('hathi00005', '02330',   9, '16890245', 'high'),
+  ('hathi00006', '02330',   9, '16890245', 'high'),
+  ('hathi00009', '03290',   9, '16890245', 'high'),
+  ('hathi00010', '03310',   9, '16890245', 'high'),
+  ('hathi00013', '04630',   3, '16890245', 'medium')
 ) AS v(psmid, pageid, seq, er_case_id, was_confidence)
 WHERE l.psmid = v.psmid AND l.pageid = v.pageid AND l.seq = v.seq AND l.status = 'no_match';
+
+-- Thorn v. Rolfe, "Dyer 185; Benl. 86, S. C.": finding no Benloe at page 86,
+-- the readers linked the Benloe cite to the report in Dyer as well. Its own
+-- record is the one at `1 Ben & D 86`, of Easter term 2 Eliz., the term of
+-- the report in Dyer. The Dyer cite keeps its link.
+UPDATE moml_citations.llm_links
+SET er_case_id = '16890247'
+WHERE er_case_id = '17941944' AND reporter_abbr ILIKE 'benl%' AND status = 'linked_english_reports';
 
 -- migrate:down
 SET ROLE = law_admin;
 
+UPDATE moml_citations.llm_links
+SET er_case_id = '17941944'
+WHERE er_case_id = '16890247' AND reporter_abbr ILIKE 'benl%' AND status = 'linked_english_reports';
+
 UPDATE moml_citations.llm_links l
 SET status = 'no_match', er_case_id = NULL, confidence = v.was_confidence
 FROM (VALUES
+  ('19005764100', '02270',   9, '16890245', 'high'),
+  ('19005765000', '04240',   3, '16890245', 'medium'),
+  ('19005765700', '03260',   8, '16890245', 'high'),
+  ('19005773800', '02900',   8, '16890245', 'high'),
+  ('19005781000', '02270',   9, '16890245', 'high'),
+  ('19005784900', '02270',   9, '16890245', 'high'),
+  ('19005785400', '02510',   8, '16890245', 'high'),
+  ('19005816500', '02910',   8, '16890245', 'high'),
   ('19005816500', '02980',   5, '17941252', 'high'),
   ('19005816500', '03110',   6, '17941252', 'high'),
   ('19005816500', '03120',   3, '17941252', 'high'),
   ('19005816500', '03190',   5, '17940707', 'high'),
-  ('19005816500', '03410',   3, '17940707', 'high')
+  ('19005816500', '03410',   3, '17940707', 'high'),
+  ('19005840400', '02500',   8, '16890245', 'high'),
+  ('19005904300', '04050',   8, '16890245', 'high'),
+  ('19005940200', '04090',   8, '16890245', 'high'),
+  ('19005967100', '03940',   8, '16890245', 'high'),
+  ('19007986500', '03630',   8, '16890245', 'high'),
+  ('hathi00001', '03690',   5, '16890245', 'medium'),
+  ('hathi00002', '02990',   8, '16890245', 'high'),
+  ('hathi00003', '02620',   8, '16890245', 'high'),
+  ('hathi00004', '02330',   9, '16890245', 'high'),
+  ('hathi00005', '02330',   9, '16890245', 'high'),
+  ('hathi00006', '02330',   9, '16890245', 'high'),
+  ('hathi00009', '03290',   9, '16890245', 'high'),
+  ('hathi00010', '03310',   9, '16890245', 'high'),
+  ('hathi00013', '04630',   3, '16890245', 'medium')
 ) AS v(psmid, pageid, seq, er_case_id, was_confidence)
 WHERE l.psmid = v.psmid AND l.pageid = v.pageid AND l.seq = v.seq
   AND l.status = 'linked_english_reports' AND l.er_case_id = v.er_case_id;
@@ -2202,28 +2257,6 @@ WHERE l.psmid = v.psmid AND l.pageid = v.pageid AND l.seq = v.seq
 UPDATE moml_citations.llm_links l
 SET status = 'no_match', stub_cite = NULL, pincite = false
 FROM (VALUES
-  ('19005764100', '02270',   9, '1 Benl 65'),
-  ('19005765000', '04240',   3, '1 Benl 65'),
-  ('19005765700', '03260',   8, '1 Benl 65'),
-  ('19005773800', '02900',   8, '1 Benl 65'),
-  ('19005781000', '02270',   9, '1 Benl 65'),
-  ('19005784900', '02270',   9, '1 Benl 65'),
-  ('19005785400', '02510',   8, '1 Benl 65'),
-  ('19005816500', '02910',   8, '1 Benl 65'),
-  ('19005840400', '02500',   8, '1 Benl 65'),
-  ('19005904300', '04050',   8, '1 Benl 65'),
-  ('19005940200', '04090',   8, '1 Benl 65'),
-  ('19005967100', '03940',   8, '1 Benl 65'),
-  ('19007986500', '03630',   8, '1 Benl 65'),
-  ('hathi00001', '03690',   5, '1 Benl 65'),
-  ('hathi00002', '02990',   8, '1 Benl 65'),
-  ('hathi00003', '02620',   8, '1 Benl 65'),
-  ('hathi00004', '02330',   9, '1 Benl 65'),
-  ('hathi00005', '02330',   9, '1 Benl 65'),
-  ('hathi00006', '02330',   9, '1 Benl 65'),
-  ('hathi00009', '03290',   9, '1 Benl 65'),
-  ('hathi00010', '03310',   9, '1 Benl 65'),
-  ('hathi00013', '04630',   3, '1 Benl 65'),
   ('19005764100', '01620',   2, '1 Esp 452'),
   ('19005781000', '01620',   2, '1 Esp 452'),
   ('19005784900', '01620',   2, '1 Esp 452'),
@@ -4105,8 +4138,8 @@ DELETE FROM legalhist.stub_case_metadata WHERE cite IN (
   '2 B. Moore 93', '2 B. Moore 114', '2 Gale 28', '3 Hodges 1', '1 Lutw. 590', '2 Marsh. C.P. 354',
   '1 W. W. & D. 54', '1 W. W. & D. 76', '1 Willes 14', '1 Willes 27', '1 Willes 40', '1 Willes 52',
   '1 Willes 122', '1 Willes 131', '1 Willes 218', '1 Willes 344', '1 Willes 378', '1 Willes 512',
-  '1 Willes 528', '1 Willes 619', '2 Anst 469', '1 Benl 65', '14 East 291', '1 Esp 452',
-  '3 Keb 150', '1 Plowden 21', '1 Plowden 38', '1 QB 349', '[1893] 1 QB 771', '3 Wils KB 20');
+  '1 Willes 528', '1 Willes 619', '2 Anst 469', '14 East 291', '1 Esp 452', '3 Keb 150',
+  '1 Plowden 21', '1 Plowden 38', '1 QB 349', '[1893] 1 QB 771', '3 Wils KB 20');
 
 -- A stub in a reporter that had its row before this migration stays if the
 -- pipeline's own links point at it by now: make db-stubs would have made it.
@@ -4114,18 +4147,18 @@ DELETE FROM legalhist.stub_cases s WHERE s.cite IN (
   '2 B. Moore 93', '2 B. Moore 114', '2 Gale 28', '3 Hodges 1', '1 Lutw. 590', '2 Marsh. C.P. 354',
   '1 W. W. & D. 54', '1 W. W. & D. 76', '1 Willes 14', '1 Willes 27', '1 Willes 40', '1 Willes 52',
   '1 Willes 122', '1 Willes 131', '1 Willes 218', '1 Willes 344', '1 Willes 378', '1 Willes 512',
-  '1 Willes 528', '1 Willes 619', '2 Anst 469', '1 Benl 65', '14 East 291', '1 Esp 452',
-  '3 Keb 150', '1 Plowden 21', '1 Plowden 38', '1 QB 349', '[1893] 1 QB 771', '3 Wils KB 20',
-  '22 Ass. 41', '29 Ass. 37', '1 Y.B. Edw. II 8', '1 Y.B. Edw. II 14', '3 Y.B. Edw. II 59', '7 Y.B. Edw. II 213',
-  '7 Y.B. Edw. II 226', '7 Y.B. Edw. II 242', '17 Y.B. Edw. II 534', '18 Y.B. Edw. II 614', '2 Y.B. Edw. III 1', '3 Y.B. Edw. III 21',
-  '8 Y.B. Edw. III 8', '9 Y.B. Edw. III 5', '10 Y.B. Edw. III 19', '10 Y.B. Edw. III 23', '10 Y.B. Edw. III 24', '10 Y.B. Edw. III 25',
-  '24 Y.B. Edw. III 75', '38 Y.B. Edw. III 28', '39 Y.B. Edw. III 3', '40 Y.B. Edw. III 17', '40 Y.B. Edw. III 20', '40 Y.B. Edw. III 23',
-  '40 Y.B. Edw. III 45', '43 Y.B. Edw. III 1', '43 Y.B. Edw. III 17', '45 Y.B. Edw. III 15', '48 Y.B. Edw. III 11', '2 Y.B. Edw. IV 8',
-  '10 Y.B. Edw. IV 12', '15 Y.B. Edw. IV 1', '20 Y.B. Edw. IV 1', '21 Y.B. Edw. IV 35', '22 Y.B. Edw. IV 29', '2 Y.B. Hen. IV 20',
-  '11 Y.B. Hen. IV 78', '7 Y.B. Hen. VI 29', '9 Y.B. Hen. VI 115', '10 Y.B. Hen. VI 7', '10 Y.B. Hen. VI 16', '21 Y.B. Hen. VI 12',
-  '22 Y.B. Hen. VI 37', '28 Y.B. Hen. VI 7', '33 Y.B. Hen. VI 14', '35 Y.B. Hen. VI 12', '36 Y.B. Hen. VI 15', '36 Y.B. Hen. VI 18',
-  '36 Y.B. Hen. VI 36', '37 Y.B. Hen. VI 24', '1 Y.B. Hen. VII 16', '2 Y.B. Hen. VII 4', '4 Y.B. Hen. VII 8', '5 Y.B. Hen. VII 10',
-  '5 Y.B. Hen. VII 11', '5 Y.B. Hen. VII 13', '15 Y.B. Hen. VII 10')
+  '1 Willes 528', '1 Willes 619', '2 Anst 469', '14 East 291', '1 Esp 452', '3 Keb 150',
+  '1 Plowden 21', '1 Plowden 38', '1 QB 349', '[1893] 1 QB 771', '3 Wils KB 20', '22 Ass. 41',
+  '29 Ass. 37', '1 Y.B. Edw. II 8', '1 Y.B. Edw. II 14', '3 Y.B. Edw. II 59', '7 Y.B. Edw. II 213', '7 Y.B. Edw. II 226',
+  '7 Y.B. Edw. II 242', '17 Y.B. Edw. II 534', '18 Y.B. Edw. II 614', '2 Y.B. Edw. III 1', '3 Y.B. Edw. III 21', '8 Y.B. Edw. III 8',
+  '9 Y.B. Edw. III 5', '10 Y.B. Edw. III 19', '10 Y.B. Edw. III 23', '10 Y.B. Edw. III 24', '10 Y.B. Edw. III 25', '24 Y.B. Edw. III 75',
+  '38 Y.B. Edw. III 28', '39 Y.B. Edw. III 3', '40 Y.B. Edw. III 17', '40 Y.B. Edw. III 20', '40 Y.B. Edw. III 23', '40 Y.B. Edw. III 45',
+  '43 Y.B. Edw. III 1', '43 Y.B. Edw. III 17', '45 Y.B. Edw. III 15', '48 Y.B. Edw. III 11', '2 Y.B. Edw. IV 8', '10 Y.B. Edw. IV 12',
+  '15 Y.B. Edw. IV 1', '20 Y.B. Edw. IV 1', '21 Y.B. Edw. IV 35', '22 Y.B. Edw. IV 29', '2 Y.B. Hen. IV 20', '11 Y.B. Hen. IV 78',
+  '7 Y.B. Hen. VI 29', '9 Y.B. Hen. VI 115', '10 Y.B. Hen. VI 7', '10 Y.B. Hen. VI 16', '21 Y.B. Hen. VI 12', '22 Y.B. Hen. VI 37',
+  '28 Y.B. Hen. VI 7', '33 Y.B. Hen. VI 14', '35 Y.B. Hen. VI 12', '36 Y.B. Hen. VI 15', '36 Y.B. Hen. VI 18', '36 Y.B. Hen. VI 36',
+  '37 Y.B. Hen. VI 24', '1 Y.B. Hen. VII 16', '2 Y.B. Hen. VII 4', '4 Y.B. Hen. VII 8', '5 Y.B. Hen. VII 10', '5 Y.B. Hen. VII 11',
+  '5 Y.B. Hen. VII 13', '15 Y.B. Hen. VII 10')
   AND NOT EXISTS (SELECT 1 FROM moml_citations.citation_links cl WHERE cl.stub_cite = s.cite)
   AND NOT EXISTS (SELECT 1 FROM opinion_citations.citation_links cl WHERE cl.stub_cite = s.cite);
 
@@ -4133,6 +4166,11 @@ UPDATE legalhist.whitelist
 SET fallback_standard = NULL
 WHERE reporter_found IN ('Marsh.', 'Marsh', 'Marsh,', 'Marshall', 'Marshall,')
   AND reporter_standard = 'A.K. Marsh.' AND fallback_standard = 'Marsh. C.P.';
+
+UPDATE legalhist.whitelist
+SET reporter_standard = 'Benl', fallback_standard = NULL
+WHERE reporter_found IN ('Benl.', 'Benl', 'Benloe')
+  AND reporter_standard = 'Ben & D' AND fallback_standard = 'Benl';
 
 DELETE FROM legalhist.whitelist
 WHERE (reporter_found, reporter_standard) IN (

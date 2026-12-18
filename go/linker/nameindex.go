@@ -73,7 +73,11 @@ func (t *Tables) SetNames(n Names) {
 		erReps:   make(map[string][]string),
 	}
 	for id, names := range n.ER {
-		ix.erNames[id] = erParsed{name: parseName(rewrite(names.Name)), title: parseName(rewrite(names.Title))}
+		parsed := erParsed{title: parseName(rewrite(names.Title))}
+		if !termHeading(names.Name) {
+			parsed.name = parseName(rewrite(names.Name))
+		}
+		ix.erNames[id] = parsed
 	}
 	add := func(cite string, id int64) {
 		vol, reporter, page, ok := splitCite(cite)
