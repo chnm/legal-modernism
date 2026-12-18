@@ -375,6 +375,14 @@ func linkCAPThenCode(
 		result.CAPCaseID, result.CiteLinked = &n.id, &n.cite
 		return result
 	}
+	// Not in the cited volume: the case of the printed name that begins on
+	// the cited page of another volume of the reporter, when the volume was
+	// misprinted, misread or left out (issue #249).
+	if n, ok := t.capByNameAtPage(printed, c.Page, searched, gate); ok {
+		result.Status, result.MatchTier, result.NameCheck = citations.StatusLinkedCAP, citations.TierCAPNameVolume, n.match.String()
+		result.CAPCaseID, result.CiteLinked = &n.id, &n.cite
+		return result
+	}
 	// Nothing of the printed name was found, and the only case the cite
 	// reached has another name. That case is refused: measured against the
 	// pages read by Claude (issue #479), about three in four such links were
@@ -513,6 +521,12 @@ func linkEnglishReports(
 		if n.page > c.Page {
 			result.MatchTier = citations.TierERNamePage
 		}
+		result.ERCaseID, result.CiteLinked = &n.id, &n.cite
+		return result
+	}
+	// Or on the cited page of another volume of the reporter (issue #249).
+	if n, ok := t.erByNameAtPage(printed, c.Page, probes, gate); ok {
+		result.Status, result.MatchTier, result.NameCheck = citations.StatusLinkedEnglishReports, citations.TierERNameVolume, n.match.String()
 		result.ERCaseID, result.CiteLinked = &n.id, &n.cite
 		return result
 	}
