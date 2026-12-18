@@ -109,6 +109,11 @@ func Load(ctx context.Context, store citations.LinkerStore) (*Tables, error) {
 		slog.Warn("no stub cases loaded; citations to reporters no source covers stay no_match — the registry is built by make db-stubs from the linkers' misses, then a truncate and relink links citations to it")
 	}
 	slog.Info("loaded stub cases", "entries", len(stubs))
+	namedStubs, err := store.LoadNamedStubCases(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("could not load named stub cases: %w", err)
+	}
+	slog.Info("loaded named stub cases", "entries", len(namedStubs))
 
 	// The years that refuse an anachronistic link (issue #319): those of the
 	// cases; the citing document's year arrives on each citation. The CAP map
@@ -152,6 +157,7 @@ func Load(ctx context.Context, store citations.LinkerStore) (*Tables, error) {
 	// to build the reporter/volume indexes a no_match is attributed with.
 	slog.Info("indexing cite strings by reporter and volume")
 	t := NewTables(whitelist, diffvols, capCites, capShared, freelawCites, altAbbrs, codeCites, erCites, stubs, years)
+	t.namedStubs = stubIndex(namedStubs)
 	t.SetNames(names)
 
 	// The reporters' titles, for reading a spelling nothing lists by the case

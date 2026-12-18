@@ -79,7 +79,11 @@ func (t *Tables) SetNames(n Names) {
 		erReps:   make(map[string][]string),
 	}
 	for id, names := range n.ER {
-		ix.erNames[id] = erParsed{name: parseName(rewrite(names.Name)), title: parseName(rewrite(names.Title))}
+		parsed := erParsed{title: parseName(rewrite(names.Title))}
+		if !termHeading(names.Name) {
+			parsed.name = parseName(rewrite(names.Name))
+		}
+		ix.erNames[id] = parsed
 	}
 	add := func(cite string, id int64) {
 		vol, reporter, page, ok := splitCite(cite)
@@ -353,6 +357,61 @@ func volumeKeys(probes []string) []string {
 		}
 	}
 	return keys
+}
+
+// pagedRunProbes narrows the probes of a citation that names no volume, of
+// reports paged straight through their volumes, to the volume its page falls
+// in (issue #459). volumeForms tries such a citation under every volume of
+// the run, which is right for the cite itself, since only one volume has the
+// page. A search of a volume for the printed name is another matter: "Plowd.
+// 118" is in the first part, and a case of a like name at page 526 of the
+// second is not the case at a misprinted page. The volume is the last one
+// whose first case begins at or before the page, or the first volume when
+// the page comes before them all.
+func (t *Tables) pagedRunProbes(probes []string, page int) []string {
+	if t.names == nil {
+		return probes
+	}
+	first := make(map[string]int)
+	for _, key := range volumeKeys(probes) {
+		cases := t.names.erVols[key]
+		if len(cases) == 0 {
+			continue
+		}
+		lo := cases[0].page
+		for _, c := range cases {
+			if c.page < lo {
+				lo = c.page
+			}
+		}
+		first[key] = lo
+	}
+	if len(first) < 2 {
+		return probes
+	}
+	var in, earliest string
+	for key, lo := range first {
+		if earliest == "" || lo < first[earliest] {
+			earliest = key
+		}
+		if lo <= page && (in == "" || lo > first[in]) {
+			in = key
+		}
+	}
+	if in == "" {
+		in = earliest
+	}
+	kept := make([]string, 0, len(probes))
+	for _, p := range probes {
+		vol, reporter, _, ok := splitCite(p)
+		if !ok {
+			continue
+		}
+		if key := volumeKey(vol, reporter); key == in || len(t.names.erVols[key]) == 0 {
+			kept = append(kept, p)
+		}
+	}
+	return kept
 }
 
 // capByName looks for the CAP case of the printed name in the volumes the

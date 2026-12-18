@@ -55,6 +55,9 @@ func (f *fakeStore) LoadEnglishReportsCitations(context.Context) (map[string]cit
 func (f *fakeStore) LoadStubCases(context.Context) (map[string]struct{}, error) {
 	return nil, f.step("stubs")
 }
+func (f *fakeStore) LoadNamedStubCases(context.Context) (map[string]struct{}, error) {
+	return nil, f.step("named stubs")
+}
 func (f *fakeStore) LoadCAPCaseYears(context.Context) (map[int64]int, error) {
 	return nil, f.step("years")
 }
@@ -101,7 +104,7 @@ func TestLoad(t *testing.T) {
 // with the step, so the driver's startup message says what did not load.
 func TestLoadNamesTheFailedStep(t *testing.T) {
 	sentinel := errors.New("boom")
-	for _, step := range []string{"whitelist", "diffvols", "cap", "capshared", "freelaw", "alts", "code", "er", "stubs", "years"} {
+	for _, step := range []string{"whitelist", "diffvols", "cap", "capshared", "freelaw", "alts", "code", "er", "stubs", "named stubs", "years"} {
 		_, err := Load(context.Background(), &fakeStore{failAt: step, fail: sentinel})
 		require.Error(t, err, step)
 		assert.True(t, errors.Is(err, sentinel), step)

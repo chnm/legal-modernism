@@ -1,6 +1,7 @@
 package linker
 
 import (
+	"regexp"
 	"strings"
 	"unicode"
 )
@@ -151,6 +152,24 @@ var nameClasses = map[string]string{
 	"queen": "#crown", "dominus": "#crown", "crown": "#crown",
 	"state": "#state", "commonwealth": "#state", "com": "#state", "comm": "#state",
 	"people": "#state", "territory": "#state",
+}
+
+// A regnal date in Latin: the reign, and the year or the word for it.
+var (
+	regnalReign = regexp.MustCompile(`(?i)\b(henrici|edwardi|elizabeth|eliz\b|mari[æa]|ph\.? ?& ?mar\b|philippi|jacobi|caroli|ricardi)`)
+	regnalYear  = regexp.MustCompile(`(?i)\b(anno|annis|primo|secundo|tertio|quarto|quinto|sexto|septimo|octavo|nono|decimo|undecimo|duodecimo|vicesimo|tricesimo|quadragesimo)\b`)
+	versusIn    = regexp.MustCompile(`(?i)\b(v|vs|versus|vers|against|agst|ads|adsm)\b`)
+)
+
+// termHeading reports whether a record's name is the heading of a law term
+// and not the name of a case: "Pasch quarto & quinto Ph & Mar", "Hill Anno
+// tertio Elizabethæ" (issue #459). The early reports print cases under the
+// term they were heard in and give them no names, and the English Reports
+// data records the heading as the name, for most of Benloe & Dalison and a
+// few cases elsewhere. A heading says nothing about the parties, so it must
+// not count against a link as a name that differs would.
+func termHeading(name string) bool {
+	return regnalReign.MatchString(name) && regnalYear.MatchString(name) && !versusIn.MatchString(name)
 }
 
 // parseName reduces a case name to its parties. Words are lower-cased and cut

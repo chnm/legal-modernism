@@ -519,6 +519,14 @@ func linkCAPThenCode(
 			return linkStub(result, cite)
 		}
 	}
+	// A source can hold a reporter and lack a case of it. A stub someone
+	// identified, one with metadata, stands in for such a case (issue #459);
+	// one minted by count would as likely be a pin cite into a case held.
+	if fillsGap(tier) {
+		if cite, ok := t.namedStubs.lookup(standard); ok {
+			return linkStub(result, cite)
+		}
+	}
 
 	result.Status = citations.StatusNoMatch
 	result.MatchTier = tier
@@ -617,7 +625,11 @@ func linkEnglishReports(
 
 	// The case of the printed name in the cited volume, as on the US route:
 	// a pin cite, or a page misprinted or misread.
-	if n, ok := t.erByName(printed, c.Page, probes, gate); ok {
+	inVolume := probes
+	if c.Volume == nil && entry.PagedVolumes > 1 {
+		inVolume = t.pagedRunProbes(probes, c.Page)
+	}
+	if n, ok := t.erByName(printed, c.Page, inVolume, gate); ok {
 		result.Status, result.NameCheck = citations.StatusLinkedEnglishReports, n.match.String()
 		result.MatchTier = citations.TierERNamePin
 		if n.page > c.Page {
@@ -658,6 +670,13 @@ func linkEnglishReports(
 			return linkStub(result, cite)
 		}
 	}
+	// A case the English Reports lack in a reporter they hold, as on the US
+	// route: "14 East 291" is Denison v. Richardson, which the data skips.
+	if fillsGap(tier) {
+		if cite, ok := t.namedStubs.lookup(probes); ok {
+			return linkStub(result, cite)
+		}
+	}
 
 	result.Status = citations.StatusNoMatch
 	result.MatchTier = tier
@@ -669,7 +688,8 @@ func linkEnglishReports(
 // such reports were often cited with a redundant volume 1 even though there is
 // only one volume to cite -- so both are tried. A volume within a reporter's
 // run of continuously paginated volumes (PagedVolumes) is tried without its
-// volume too. Everything else yields just the citation as detected.
+// volume too, and a citation with no volume under each volume of the run.
+// Everything else yields just the citation as detected.
 //
 // The variant is a copy of the citation with the volume flipped rather than a
 // rewritten string, so buildStandardCite and buildCAPCite handle it with their
@@ -695,6 +715,18 @@ func volumeForms(c *citations.UnlinkedCitation, entry *citations.WhitelistEntry)
 	case c.Volume == nil:
 		one := 1
 		variant.Volume = &one
+		forms = append(forms, &variant)
+		// Reports paged straight through their volumes and cited by the page
+		// alone, where the source keys each volume by its number: "Plowd.
+		// 450" is "2 Plowden 450" (issue #459). The page is in one volume
+		// only, so trying each can find no more than one case.
+		for v := 2; v <= entry.PagedVolumes; v++ {
+			later := *c
+			vol := v
+			later.Volume = &vol
+			forms = append(forms, &later)
+		}
+		return forms
 	case *c.Volume == 1:
 		variant.Volume = nil
 	default:

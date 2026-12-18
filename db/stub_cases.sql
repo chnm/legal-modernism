@@ -65,8 +65,10 @@
 -- key onto stub_cases means an annotated stub cannot be deleted, so the prune
 -- below leaves annotated stubs in place even when they fall below the
 -- threshold or their reporter gains a source: metadata settles directly the
--- question the threshold only estimates, and the linker never consults the
--- registry for a reporter that has a source, so such a row is inert.
+-- question the threshold only estimates. In a reporter that has a source, the
+-- linker takes an annotated stub only where the source has no case at the
+-- cited page (issue #459: the cases the English Reports data skips), and a
+-- stub without metadata never, so a stub this script minted is inert there.
 --
 -- The pipeline is linker -> db-stubs -> truncate-and-relink: the registry is
 -- built from misses, and the linker then links those citations to it under

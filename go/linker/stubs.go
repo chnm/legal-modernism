@@ -16,6 +16,11 @@ import "github.com/lmullen/legal-modernism/go/citations"
 // before a dataset covering the reporter was imported -- cannot capture
 // citations that now reach a real case or a real miss deeper in the cascade.
 //
+// The one exception is a stub someone identified, one with a row in
+// legalhist.stub_case_metadata (Tables.namedStubs): it stands in for a case
+// missing from a reporter a source does hold, and is taken after a miss that
+// says the source has no case at the page (fillsGap, issue #459).
+//
 // A nil index is valid and never matches, so a run against a database whose
 // registry has not been built behaves exactly as before.
 type stubIndex map[string]struct{}
@@ -31,6 +36,20 @@ func (ix stubIndex) lookup(forms []string) (string, bool) {
 		}
 	}
 	return "", false
+}
+
+// fillsGap reports whether a miss at this tier, in a reporter a source holds,
+// may be a case the source lacks: the reporter was found and no case begins
+// at the cited page, or the cited volume is not there. It is not so when
+// several cases share the cite, or one was found and refused, since then the
+// source does hold something at the page.
+func fillsGap(tier string) bool {
+	switch tier {
+	case citations.TierUSPageAbsent, citations.TierUSVolumeAbsent,
+		citations.TierUKPageAbsent, citations.TierUKVolumeAbsent:
+		return true
+	}
+	return false
 }
 
 // linkStub records a link to the stub keyed by cite. The key is recorded both
