@@ -95,4 +95,10 @@ type LinkerStore interface {
 	// them to a recorded case name before comparing it with a printed one,
 	// which was read from the corrected text (issue #323).
 	LoadOCRCorrections(ctx context.Context) ([]*sources.OCRSubstitution, error)
+
+	// LoadReporterTitles loads legalhist.reporters.reporter_title keyed by
+	// reporter_standard, statute rows left out. The linker finds by them the
+	// reporter a spelling writes out or abbreviates in a way the whitelist
+	// does not list (issue #506).
+	LoadReporterTitles(ctx context.Context) (map[string]string, error)
 }

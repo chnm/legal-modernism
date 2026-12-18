@@ -274,4 +274,9 @@ const (
 	TierERNamePin     = "er_name_pin"     // as cap_name_pin
 	TierERNamePage    = "er_name_page"    // as cap_name_page
 	TierERNameVolume  = "er_name_volume"  // as cap_name_volume
+
+	// A spelling nothing reads, linked because under exactly one reporter it
+	// is near a case begins on the cited page under the printed name (#506).
+	TierCAPNameSpelling = "cap_name_spelling"
+	TierERNameSpelling  = "er_name_spelling"
 )

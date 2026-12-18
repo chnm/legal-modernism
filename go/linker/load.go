@@ -148,6 +148,16 @@ func Load(ctx context.Context, store citations.LinkerStore) (*Tables, error) {
 	slog.Info("indexing cite strings by reporter and volume")
 	t := NewTables(whitelist, diffvols, capCites, capShared, freelawCites, altAbbrs, codeCites, erCites, stubs, years)
 	t.SetNames(names)
+
+	// The reporters' titles, for reading a spelling nothing lists by the case
+	// name printed with it (issue #506).
+	slog.Info("loading reporter titles")
+	titles, err := store.LoadReporterTitles(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("could not load reporter titles: %w", err)
+	}
+	t.SetReporterTitles(titles)
+	slog.Info("indexed near spellings", "reporters", len(t.near.entries), "spellings", len(t.near.keys), "remnants", len(t.near.byDeletion))
 	stats := t.Stats()
 	slog.Info("indexed cite strings",
 		"us_reporters", stats.USReporters, "us_volumes", stats.USVolumes,
