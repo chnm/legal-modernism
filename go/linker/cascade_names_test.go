@@ -294,6 +294,84 @@ func TestLinkCitation_PrintedNameOverAStub(t *testing.T) {
 	}
 }
 
+// A stub someone identified stands in for a case missing from a reporter a
+// source holds (issue #459): the English Reports hold 14 East and skip
+// Denison v. Richardson at page 291. A stub minted by count never does, since
+// in a held reporter it is as likely a pin cite into a case that is there.
+func TestLinkCitation_NamedStubFillsAGap(t *testing.T) {
+	east, plowden := "East", "Plowden"
+	whitelist := map[string]*citations.WhitelistEntry{
+		"East":   {ReporterStandard: &east, UK: true},
+		"Plowd.": {ReporterStandard: &plowden, UK: true, SingleVol: true, PagedVolumes: 2},
+	}
+	erCites := map[string]citations.ERCase{
+		"14 East 289":   {ID: "bowring", Cases: 1},
+		"14 East 301":   {ID: "bateman", Cases: 1},
+		"14 East 310":   {Ambiguous: true, Cases: 2, IDs: []string{"one", "two"}},
+		"1 Plowden 131": {ID: "browning", Cases: 1},
+		"2 Plowden 450": {ID: "part-two", Cases: 1},
+	}
+	// The registry holds both kinds; only the first two are named.
+	stubs := map[string]struct{}{"14 East 291": {}, "1 Plowden 21": {}, "14 East 295": {}, "14 East 310": {}}
+	tables := NewTables(whitelist, nil, nil, nil, nil, nil, nil, erCites, stubs, Years{})
+	tables.namedStubs = stubIndex{"14 East 291": {}, "1 Plowden 21": {}, "14 East 310": {}}
+	cite := func(vol *int, abbr string, page int) *citations.LinkResult {
+		c := citations.UnlinkedCitation{ID: uuid.New(), Volume: vol, ReporterAbbr: abbr, Page: page}
+		return tables.Link(&c)
+	}
+
+	got := cite(ptr(14), "East", 291)
+	assert.Equal(t, citations.StatusLinkedStub, got.Status, "a named stub where the held reporter has no case")
+	if assert.NotNil(t, got.StubCite) {
+		assert.Equal(t, "14 East 291", *got.StubCite)
+	}
+
+	got = cite(ptr(14), "East", 289)
+	assert.Equal(t, citations.StatusLinkedEnglishReports, got.Status, "the source's own case comes first")
+
+	got = cite(ptr(14), "East", 295)
+	assert.Equal(t, citations.StatusNoMatch, got.Status, "a stub with no name is not used in a held reporter")
+	assert.Equal(t, citations.TierUKPageAbsent, got.MatchTier)
+
+	got = cite(ptr(14), "East", 310)
+	assert.Equal(t, citations.StatusNoMatch, got.Status, "nor is any stub where the source holds cases at the page")
+	assert.Equal(t, citations.TierUKPageAmbiguous, got.MatchTier)
+
+	// Plowden is cited with no volume: the stub is keyed under volume 1, and
+	// a page of the second part is found under volume 2.
+	got = cite(nil, "Plowd.", 21)
+	assert.Equal(t, citations.StatusLinkedStub, got.Status)
+	if assert.NotNil(t, got.StubCite) {
+		assert.Equal(t, "1 Plowden 21", *got.StubCite)
+	}
+	got = cite(nil, "Plowd.", 450)
+	assert.Equal(t, citations.StatusLinkedEnglishReports, got.Status, "a page of the second part, cited with no volume")
+	if assert.NotNil(t, got.ERCaseID) {
+		assert.Equal(t, "part-two", *got.ERCaseID)
+	}
+
+	// The printed name is looked for only in the part the page falls in.
+	// Buckley v. Rice Thomas, Plowd. 118, is in the pages the source lacks,
+	// and Hare v. Bickley in the second part is not that case misprinted.
+	tables.SetNames(Names{ER: map[string]citations.ERNames{
+		"browning": {Title: "Browning v Beston"},
+		"part-two": {Title: "Hare v Thomas Bickley"},
+	}})
+	named := func(page int, name string) *citations.LinkResult {
+		c := citations.UnlinkedCitation{ID: uuid.New(), ReporterAbbr: "Plowd.", Page: page, CaseName: name, CaseNameSource: citations.CaseNameDirect}
+		return tables.Link(&c)
+	}
+	got = named(118, "Bickley v. Thomas")
+	assert.Equal(t, citations.StatusNoMatch, got.Status, "a like name in the other part is not searched for")
+	got = named(460, "Hare v. Bickley")
+	assert.Equal(t, citations.StatusLinkedEnglishReports, got.Status, "a pin cite into the second part is found by its name")
+	if assert.NotNil(t, got.ERCaseID) {
+		assert.Equal(t, "part-two", *got.ERCaseID)
+	}
+	got = named(120, "Browning v. Beston")
+	assert.Equal(t, citations.StatusLinkedEnglishReports, got.Status, "and a page before the first part's first case is searched in the first part")
+}
+
 // TestLinkCitation_PrintedNameInAnotherVolume covers issue #249: a citation
 // whose volume was misprinted, misread or left out is linked to the case of
 // the printed name that begins on the cited page of another volume of the

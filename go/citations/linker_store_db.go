@@ -438,6 +438,29 @@ func (s *LinkerDBStore) LoadStubCases(ctx context.Context) (map[string]struct{},
 	return m, nil
 }
 
+// LoadNamedStubCases loads the cite strings of the stubs that have metadata,
+// which are the cases identified by a reader and not minted by count.
+func (s *LinkerDBStore) LoadNamedStubCases(ctx context.Context) (map[string]struct{}, error) {
+	rows, err := s.DB.Query(ctx, `SELECT cite FROM legalhist.stub_case_metadata`)
+	if err != nil {
+		return nil, fmt.Errorf("loading named stub cases: %w", err)
+	}
+	defer rows.Close()
+
+	m := make(map[string]struct{})
+	for rows.Next() {
+		var cite string
+		if err := rows.Scan(&cite); err != nil {
+			return nil, fmt.Errorf("scanning named stub case: %w", err)
+		}
+		m[cite] = struct{}{}
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("iterating named stub cases: %w", err)
+	}
+	return m, nil
+}
+
 // LoadCAPCaseYears loads cap.cases.decision_year by case id.
 func (s *LinkerDBStore) LoadCAPCaseYears(ctx context.Context) (map[int64]int, error) {
 	return loadYears[int64](ctx, s.DB, "CAP case years",

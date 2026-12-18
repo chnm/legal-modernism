@@ -49,6 +49,12 @@ type Tables struct {
 	// depends on -- impossible to report. May be nil.
 	stubs stubIndex
 
+	// namedStubs is the part of the registry someone identified: the stubs
+	// with a row in legalhist.stub_case_metadata. One of these stands in for
+	// a case missing from a reporter a source does hold (issue #459), where
+	// a stub minted by count is never used. May be nil.
+	namedStubs stubIndex
+
 	// years refuses a hit on a case decided after the citing document, a
 	// treatise volume or an opinion's case (issue #319). Its zero value holds
 	// no years and refuses nothing.

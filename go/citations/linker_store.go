@@ -68,6 +68,12 @@ type LinkerStore interface {
 	// registry has been built (make db-stubs).
 	LoadStubCases(ctx context.Context) (map[string]struct{}, error)
 
+	// LoadNamedStubCases loads the keys of the stubs that have a row in
+	// legalhist.stub_case_metadata: the cases someone identified, as against
+	// the cite strings make db-stubs counted up. The linker takes one of these
+	// for a case missing from a reporter a source does hold (issue #459).
+	LoadNamedStubCases(ctx context.Context) (map[string]struct{}, error)
+
 	// LoadCAPCaseYears loads cap.cases.decision_year keyed by case id. The
 	// linker refuses a link to a case decided after the citing document's year
 	// (issue #319), which the corpus store puts on each citation as SourceYear.

@@ -671,6 +671,26 @@ func TestLoadEnglishReportsCitationsIntegration(t *testing.T) {
 	}, got)
 }
 
+func TestLoadNamedStubCasesIntegration(t *testing.T) {
+	s := newTestStore(t)
+	ctx := context.Background()
+
+	// The loader reads only the key of the metadata table.
+	for _, stmt := range []string{
+		`CREATE SCHEMA IF NOT EXISTS legalhist`,
+		`DROP TABLE IF EXISTS legalhist.stub_case_metadata`,
+		`CREATE TABLE legalhist.stub_case_metadata (cite text PRIMARY KEY, party_names text)`,
+		`INSERT INTO legalhist.stub_case_metadata VALUES ('14 East 291', 'Denison v. Richardson')`,
+	} {
+		_, err := s.DB.Exec(ctx, stmt)
+		require.NoError(t, err, "setup: %s", stmt)
+	}
+
+	got, err := s.LoadNamedStubCases(ctx)
+	require.NoError(t, err)
+	assert.Equal(t, map[string]struct{}{"14 East 291": {}}, got)
+}
+
 func TestLoadStubCasesIntegration(t *testing.T) {
 	s := newTestStore(t)
 	ctx := context.Background()

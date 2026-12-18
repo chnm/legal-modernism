@@ -16,6 +16,16 @@ SET ROLE = law_admin;
 --
 --   1. The 35 reporters of #501 that have no row yet. The other two, Plowden
 --      and the Reports in Chancery, got theirs for #492 (20261201023744).
+--      The issue gave no years for seven of them and no closing year for
+--      four. Those are supplied here and were checked afterwards: the
+--      Cardiff Index to Legal Abbreviations gives the same periods for Eagle
+--      & Younge (1204-1825), Holmes (1870-1875), the Luzerne Legal Register
+--      (1872-1886), New York Annotated Cases (1894-1908) and the Law Journal
+--      Reports, Probate (1875-1946). The rest (Woolworth, Newberry, Deady,
+--      Abbott's Admiralty, the Ohio decisions, the Ontario Law Reports) are
+--      the usual dates for those reports and were not looked up. Only
+--      year_start bears on linking, and only to choose between two readings
+--      of one spelling, which none of these has.
 --   2. The spellings found for them, and the spellings found for the
 --      reporters of #492 and #494 that waited for those rows: the "pending"
 --      lines of db/whitelist-candidates-probe.tsv. 75 spellings, 99,785 and

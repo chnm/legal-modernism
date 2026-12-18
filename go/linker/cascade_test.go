@@ -1440,7 +1440,7 @@ func TestVolumeForms(t *testing.T) {
 		{"single-vol volume 2 has no variant", ptr(2), single, 1, nil},
 		{"multi-vol nil volume has no variant", nil, multi, 1, nil},
 		{"multi-vol volume 1 has no variant", ptr(1), multi, 1, nil},
-		{"paged nil volume gains a 1", nil, paged, 2, ptr(1)},
+		{"paged nil volume gains a 1, then each later volume", nil, paged, 3, ptr(1)},
 		{"paged volume 1 loses it", ptr(1), paged, 2, nil},
 		{"paged volume 2 loses it", ptr(2), paged, 2, nil},
 		{"volume past the paged run has no variant", ptr(3), paged, 1, nil},
@@ -1461,6 +1461,13 @@ func TestVolumeForms(t *testing.T) {
 				assert.Nil(t, forms[1].Volume)
 			} else if assert.NotNil(t, forms[1].Volume) {
 				assert.Equal(t, *tt.wantVar, *forms[1].Volume)
+			}
+			// A citation with no volume, of reports paged straight through,
+			// is also tried under each later volume (issue #459).
+			for i := 2; i < len(forms); i++ {
+				if assert.NotNil(t, forms[i].Volume) {
+					assert.Equal(t, i, *forms[i].Volume)
+				}
 			}
 			// The variant is a copy: the original must not be mutated.
 			assert.Equal(t, tt.volume, c.Volume)

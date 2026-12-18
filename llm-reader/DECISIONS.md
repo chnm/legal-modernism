@@ -137,11 +137,29 @@ cannot create stubs: `llm_links.stub_cite` is a foreign key onto
 `legalhist.stub_cases`, which `make db-stubs` derives from the pipeline's
 misses). A case the reader identified (name, volume, reporter, corrected
 page) in a reporter with no source and no stub at that page is recorded as
-`no_match` with the reading kept: Lutwyche pages with no stub, Root,
+`no_match` with the reading kept (until issues #464 and #459, below): Lutwyche pages with no stub, Root,
 Weekly Notes of Cases, the Kentucky Law Reporter, Law Reports of the 1890s,
 and others. `SELECT ... FROM moml_citations.llm_links WHERE status =
 'no_match' AND volume IS NOT NULL` lists them; they could seed stubs or a
 review list.
+
+Done 2026-12-18 in two migrations. Issue #464
+(`20261218163834_stubs-identified-in-stephen.sql`) added the 40 named cases
+in reporters held only as stubs. Issue #459
+(`20261218185113_gaps-in-the-english-reports.sql`) added the rest of finding
+3: Willes, Marshall's Common Pleas and Willmore, Wollaston & Davison got
+reporter rows; the cases missing from a reporter the English Reports hold
+(Colthirst v. Bejushin and Wimbish v. Tailbois in Plowden, Denison v.
+Richardson, Lord Evers v. Buckton, Lewis v. Reilly, Colson v. Selby and four
+more) got stubs with their names; and the year books got a reporter row for
+each reign and a stub for each folio cited, keyed `10 Y.B. Hen. VI 7`.
+1,895 readings were linked to 89 stubs, and five Plowden cites were aligned
+to the Dyer records the other editions use. 207 readings stay `no_match`:
+cites with no case named, year books cited by plea number or by the page of
+Maynard's edition, cases found inside another case's record, and American
+cases, which neither issue covered. As with #464, the per-page JSON still
+says `no_match`: a reload of `llm_links` from it must be followed by the
+last statements of both migrations.
 
 ### 8. Pages missing from MOML scans
 
