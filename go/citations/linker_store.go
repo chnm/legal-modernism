@@ -92,6 +92,12 @@ type LinkerStore interface {
 	// comparing with the case name printed before a citation (issue #323).
 	LoadCAPCaseNames(ctx context.Context) (map[int64]string, error)
 
+	// LoadCAPCasePages loads, for each CAP case of more than one page, the
+	// number of pages after its first (last_page - first_page), keyed by case
+	// id. The linker uses it to find the case a pin cite falls in (issue
+	// #522). A case of one page, or with no page numbers, is left out.
+	LoadCAPCasePages(ctx context.Context) (map[int64]int32, error)
+
 	// LoadERCaseNames loads the two names of each English Reports case keyed
 	// by id, for the same comparison.
 	LoadERCaseNames(ctx context.Context) (map[string]ERNames, error)

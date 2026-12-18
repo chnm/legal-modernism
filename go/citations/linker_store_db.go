@@ -78,6 +78,55 @@ func (s *LinkerDBStore) GetReporterWhitelist(ctx context.Context) (map[string]*W
 	if err := rows.Err(); err != nil {
 		return nil, fmt.Errorf("iterating reporter whitelist: %w", err)
 	}
+	rows.Close()
+
+	// What a spelling means in the opinions of one state (issue #522). A
+	// reading of a spelling the whitelist does not list, or lists as junk or
+	// as a statute, has nothing to attach to and is left out.
+	stateRows, err := s.DB.Query(ctx, `
+	SELECT
+		s.reporter_found,
+		s.jurisdiction,
+		s.reporter_standard,
+		r.reporter_cap,
+		COALESCE(r.jurisdiction LIKE 'uk%', false) AS uk,
+		EXISTS (
+			SELECT 1 FROM legalhist.reporters_diffvols d
+			WHERE d.reporter_standard = s.reporter_standard
+		) AS cap_different,
+		COALESCE(r.single_vol, false) AS single_vol,
+		COALESCE(r.cited_by_year_from, 0) AS cited_by_year_from,
+		COALESCE(r.jurisdiction, '') AS reporter_jurisdiction,
+		COALESCE(r.paged_volumes, 0) AS paged_volumes,
+		COALESCE(r.year_start, 0) AS year_start
+	FROM legalhist.whitelist_state_readings s
+	JOIN legalhist.reporters r ON r.reporter_standard = s.reporter_standard
+	WHERE COALESCE(r.type, '') <> 'statute'
+	`)
+	if err != nil {
+		return nil, fmt.Errorf("querying whitelist state readings: %w", err)
+	}
+	defer stateRows.Close()
+	for stateRows.Next() {
+		var found, state string
+		var e WhitelistEntry
+		err := stateRows.Scan(&found, &state, &e.ReporterStandard, &e.ReporterCAP, &e.UK, &e.CAPDifferent,
+			&e.SingleVol, &e.CitedByYearFrom, &e.Jurisdiction, &e.PagedVolumes, &e.YearStart)
+		if err != nil {
+			return nil, fmt.Errorf("scanning whitelist state reading: %w", err)
+		}
+		own, ok := whitelist[found]
+		if !ok || own.Junk || own.Statute {
+			continue
+		}
+		if own.StateReadings == nil {
+			own.StateReadings = make(map[string]*WhitelistEntry)
+		}
+		own.StateReadings[state] = &e
+	}
+	if err := stateRows.Err(); err != nil {
+		return nil, fmt.Errorf("iterating whitelist state readings: %w", err)
+	}
 	return whitelist, nil
 }
 
@@ -502,6 +551,32 @@ func (s *LinkerDBStore) LoadCAPCaseNames(ctx context.Context) (map[int64]string,
 	}
 	if err := rows.Err(); err != nil {
 		return nil, fmt.Errorf("iterating CAP case names: %w", err)
+	}
+	return m, nil
+}
+
+// LoadCAPCasePages loads the number of pages after the first for each CAP
+// case of more than one page. It is taken from the case's own first and last
+// page, and added by the linker to the page of the case's cite, which for
+// some early volumes is not first_page (issue #462).
+func (s *LinkerDBStore) LoadCAPCasePages(ctx context.Context) (map[int64]int32, error) {
+	rows, err := s.DB.Query(ctx, `SELECT id, last_page - first_page FROM cap.cases WHERE last_page > first_page`)
+	if err != nil {
+		return nil, fmt.Errorf("loading CAP case pages: %w", err)
+	}
+	defer rows.Close()
+
+	m := make(map[int64]int32, 5_000_000)
+	for rows.Next() {
+		var id int64
+		var pages int32
+		if err := rows.Scan(&id, &pages); err != nil {
+			return nil, fmt.Errorf("scanning CAP case pages: %w", err)
+		}
+		m[id] = pages
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("iterating CAP case pages: %w", err)
 	}
 	return m, nil
 }

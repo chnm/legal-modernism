@@ -47,6 +47,19 @@ func linkCitation(c *citations.UnlinkedCitation, t *Tables) *citations.LinkResul
 	// chk_whitelist_nonjunk_has_standard constraint. A violation panics at the
 	// derefs below rather than silently producing no_match.
 
+	// A spelling that means another reporter in the citing state is read as
+	// that one first (issue #522). Only a case found counts: when the state's
+	// reporter has none at the cite, or one of another name or a later date,
+	// the citation takes the spelling's usual course below, so nothing that
+	// linked without the state reading is lost to it. "9 How. 342" in a New
+	// York opinion is Howard's Practice Reports when a case begins there, and
+	// Howard's United States Reports otherwise.
+	if sr := stateReading(c, entry); sr != nil {
+		if r := route(c, sr, t, &citations.LinkResult{CitationID: c.ID}); linkedToSource(r.Status) {
+			return r
+		}
+	}
+
 	// A spelling with two readings is read first as the one of the citing
 	// document's jurisdiction (issue #401).
 	first, second := readings(c, entry)
@@ -143,6 +156,20 @@ func readings(c *citations.UnlinkedCitation, entry *citations.WhitelistEntry) (f
 		return fb, entry
 	}
 	return entry, fb
+}
+
+// stateReading returns what a spelling means in the citing document's state,
+// when that is another reporter than its own, or nil. A reporter that began
+// after the document was published is not what it cites.
+func stateReading(c *citations.UnlinkedCitation, entry *citations.WhitelistEntry) *citations.WhitelistEntry {
+	if c.SourceJurisdiction == "" || entry.StateReadings == nil {
+		return nil
+	}
+	sr := entry.StateReadings[c.SourceJurisdiction]
+	if sr == nil || beganAfter(sr, c) {
+		return nil
+	}
+	return sr
 }
 
 // beganAfter reports whether a reporter began after the citing document was
@@ -447,6 +474,14 @@ func linkCAPThenCode(
 	// misprinted, misread or left out (issue #249).
 	if n, ok := t.capByNameAtPage(printed, c.Page, searched, gate); ok {
 		result.Status, result.MatchTier, result.NameCheck = citations.StatusLinkedCAP, citations.TierCAPNameVolume, n.match.String()
+		result.CAPCaseID, result.CiteLinked = &n.id, &n.cite
+		return result
+	}
+	// A pin cite into the case that holds the cited page, when the printed
+	// name agrees with that case's in any degree, or the citation says in
+	// words that its page is inside the case (issue #522).
+	if n, tier, ok := t.capPin(printed, pinMarked(c.ReporterAbbr), c.Page, searched, gate); ok {
+		result.Status, result.MatchTier, result.NameCheck = citations.StatusLinkedCAP, tier, n.match.String()
 		result.CAPCaseID, result.CiteLinked = &n.id, &n.cite
 		return result
 	}

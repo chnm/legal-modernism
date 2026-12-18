@@ -109,7 +109,7 @@ func TestWhitelistProbe(t *testing.T) {
 
 	baseline := readBaseline(t, os.Getenv("LAW_PROBE_BASELINE"))
 	hand := readHandReadings(t, os.Getenv("LAW_PROBE_HAND"), tables)
-	spellings := readProbeCites(t, citesPath)
+	spellings := readProbeCites(t, citesPath, false)
 
 	// Every listed spelling by canonical form, with the readings it has.
 	type listed struct {
@@ -279,51 +279,7 @@ func TestWhitelistProbe(t *testing.T) {
 			if entry == nil {
 				continue
 			}
-			tl := probeTally{std: std, how: how}
-			for i := range sp.cites {
-				// The chance control: the same cites with no name, at the
-				// page printed and seven pages on. A spelling that is the
-				// reporter lands on the first pages of cases; anything else
-				// with numbers round it (a treatise, a statute, a date) lands
-				// on them no more often seven pages on than where it points.
-				plain := sp.cites[i]
-				plain.CaseName, plain.CaseNameSource = "", ""
-				if probeHit(route(&plain, entry, tables, &citations.LinkResult{CitationID: plain.ID})) {
-					tl.hit++
-				}
-				moved := sp.cites[i]
-				moved.CaseName, moved.CaseNameSource = "", ""
-				moved.Page += 7
-				if probeHit(route(&moved, entry, tables, &citations.LinkResult{CitationID: moved.ID})) {
-					tl.chance++
-				}
-
-				c := sp.cites[i] // a copy: route must not see another reading's result
-				r := route(&c, entry, tables, &citations.LinkResult{CitationID: c.ID})
-				tl.n++
-				switch r.Status {
-				case citations.StatusLinkedCAP, citations.StatusLinkedEnglishReports, citations.StatusLinkedCodeReporter:
-					tl.src++
-					// Only a case found at the cite itself, under the printed
-					// name, is evidence of the reporter. A case found by its
-					// name elsewhere in the volume is not: a volume of the
-					// English Reports reprint holds hundreds of cases, and a
-					// common name is in most of them.
-					if exactTier(r.MatchTier) &&
-						(r.NameCheck == NameFull.String() || r.NameCheck == NameSingle.String() || r.NameCheck == NamePartial.String()) {
-						tl.verified++
-					}
-				case citations.StatusLinkedStub:
-					tl.stub++
-				default:
-					switch r.MatchTier {
-					case citations.TierUSNameMismatch, citations.TierUKNameMismatch:
-						tl.mismatch++
-					case citations.TierUSReporterAbsent, citations.TierUKReporterAbsent, citations.TierUSVolumeAbsent, citations.TierUKVolumeAbsent:
-						tl.absent++
-					}
-				}
-			}
+			tl := tallyReading(sp, entry, std, how, tables)
 			tallies = append(tallies, tl)
 		}
 		sort.Slice(tallies, func(i, j int) bool {
@@ -434,6 +390,57 @@ type probeTally struct {
 	hit, chance int
 }
 
+// tallyReading reads a spelling's sampled citations as one reporter and counts
+// what happens.
+func tallyReading(sp *probeSpelling, entry *citations.WhitelistEntry, std, how string, tables *Tables) probeTally {
+	tl := probeTally{std: std, how: how}
+	for i := range sp.cites {
+		// The chance control: the same cites with no name, at the
+		// page printed and seven pages on. A spelling that is the
+		// reporter lands on the first pages of cases; anything else
+		// with numbers round it (a treatise, a statute, a date) lands
+		// on them no more often seven pages on than where it points.
+		plain := sp.cites[i]
+		plain.CaseName, plain.CaseNameSource = "", ""
+		if probeHit(route(&plain, entry, tables, &citations.LinkResult{CitationID: plain.ID})) {
+			tl.hit++
+		}
+		moved := sp.cites[i]
+		moved.CaseName, moved.CaseNameSource = "", ""
+		moved.Page += 7
+		if probeHit(route(&moved, entry, tables, &citations.LinkResult{CitationID: moved.ID})) {
+			tl.chance++
+		}
+
+		c := sp.cites[i] // a copy: route must not see another reading's result
+		r := route(&c, entry, tables, &citations.LinkResult{CitationID: c.ID})
+		tl.n++
+		switch r.Status {
+		case citations.StatusLinkedCAP, citations.StatusLinkedEnglishReports, citations.StatusLinkedCodeReporter:
+			tl.src++
+			// Only a case found at the cite itself, under the printed
+			// name, is evidence of the reporter. A case found by its
+			// name elsewhere in the volume is not: a volume of the
+			// English Reports reprint holds hundreds of cases, and a
+			// common name is in most of them.
+			if exactTier(r.MatchTier) &&
+				(r.NameCheck == NameFull.String() || r.NameCheck == NameSingle.String() || r.NameCheck == NamePartial.String()) {
+				tl.verified++
+			}
+		case citations.StatusLinkedStub:
+			tl.stub++
+		default:
+			switch r.MatchTier {
+			case citations.TierUSNameMismatch, citations.TierUKNameMismatch:
+				tl.mismatch++
+			case citations.TierUSReporterAbsent, citations.TierUKReporterAbsent, citations.TierUSVolumeAbsent, citations.TierUKVolumeAbsent:
+				tl.absent++
+			}
+		}
+	}
+	return tl
+}
+
 // excess is how many more of the sample's cites are cases than chance would
 // make them.
 func (t probeTally) excess() int { return t.hit - t.chance }
@@ -525,9 +532,12 @@ type probeSpelling struct {
 	name   string
 	status string
 	n      int
-	cites  []citations.UnlinkedCitation
-	raws   []string
-	seen   map[[2]int]bool
+	// jurisdiction is the citing jurisdiction, when the sample was drawn by
+	// state (TestStateReadingProbe).
+	jurisdiction string
+	cites        []citations.UnlinkedCitation
+	raws         []string
+	seen         map[[2]int]bool
 }
 
 // shape counts what the sample looks like apart from any reporter: how many
@@ -602,8 +612,8 @@ func sortedSpellings(m map[string]*probeSpelling) []string {
 // readProbeCites reads the sample: one line for each sampled citation, tab
 // separated: reporter_abbr, status, n (the spelling's citations in all),
 // volume, page, year, case_name, case_name_source, the citing volume's year,
-// raw.
-func readProbeCites(t *testing.T, path string) map[string]*probeSpelling {
+// raw, and for the CAP ledger the citing case's jurisdiction.
+func readProbeCites(t *testing.T, path string, byState bool) map[string]*probeSpelling {
 	f, err := os.Open(path)
 	require.NoError(t, err)
 	defer f.Close()
@@ -620,11 +630,17 @@ func readProbeCites(t *testing.T, path string) map[string]*probeSpelling {
 			continue
 		}
 		name := unescapeCopy(p[0])
-		sp := out[name]
+		// By state, a spelling is sampled once for each citing jurisdiction.
+		spKey, state := name, ""
+		if byState && len(p) > 10 {
+			state = p[10]
+			spKey = name + "\t" + state
+		}
+		sp := out[spKey]
 		if sp == nil {
 			n, _ := strconv.Atoi(p[2])
-			sp = &probeSpelling{name: name, status: p[1], n: n}
-			out[name] = sp
+			sp = &probeSpelling{name: name, status: p[1], n: n, jurisdiction: state}
+			out[spKey] = sp
 		}
 		c := citations.UnlinkedCitation{ID: uuid.New(), ReporterAbbr: name, CaseName: unescapeCopy(p[6]), CaseNameSource: p[7]}
 		if v, err := strconv.Atoi(p[3]); err == nil {
@@ -636,6 +652,11 @@ func readProbeCites(t *testing.T, path string) map[string]*probeSpelling {
 		}
 		if y, err := strconv.Atoi(p[8]); err == nil {
 			c.SourceYear = &y
+		}
+		// The CAP ledger's sample has an eleventh field, the citing case's
+		// jurisdiction (db/queries/whitelist-probe-sample-cap.sql).
+		if len(p) > 10 {
+			c.SourceJurisdiction = p[10]
 		}
 		// The same cite counts once. Treatises come in several editions and
 		// copies, and a cite they all repeat ("1 Russell, c. 23") would

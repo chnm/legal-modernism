@@ -68,6 +68,7 @@ func (f *fakeStore) LoadERCaseYears(context.Context) (map[string]int, error) { r
 func (f *fakeStore) LoadCAPCaseNames(context.Context) (map[int64]string, error) {
 	return nil, f.step("names")
 }
+func (f *fakeStore) LoadCAPCasePages(context.Context) (map[int64]int32, error) { return nil, nil }
 func (f *fakeStore) LoadERCaseNames(context.Context) (map[string]citations.ERNames, error) {
 	return nil, nil
 }

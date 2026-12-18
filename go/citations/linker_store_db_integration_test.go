@@ -471,6 +471,16 @@ func TestGetReporterWhitelistFallbackIntegration(t *testing.T) {
 			('Dick.', 'Dick', false, 'Denio')`,
 		`INSERT INTO legalhist.whitelist (reporter_found, reporter_standard, junk, fallback_standard, fallback_any_miss) VALUES
 			('N. J.', 'N.J.L.', false, 'N.J. Eq.', true)`,
+		// What a spelling means in the opinions of one state (issue #522).
+		`INSERT INTO legalhist.whitelist (reporter_found, reporter_standard, junk) VALUES ('How.', 'How.', false), ('id.', NULL, true)`,
+		`CREATE TABLE legalhist.whitelist_state_readings (
+			reporter_found text NOT NULL REFERENCES legalhist.whitelist(reporter_found),
+			jurisdiction text NOT NULL,
+			reporter_standard text NOT NULL REFERENCES legalhist.reporters(reporter_standard),
+			PRIMARY KEY (reporter_found, jurisdiction)
+		)`,
+		`INSERT INTO legalhist.whitelist_state_readings VALUES
+			('How.', 'us:ms', 'Howard'), ('How.', 'us:ny', 'Denio'), ('id.', 'us:ny', 'Denio')`,
 	}
 	for _, stmt := range setup {
 		_, err := s.DB.Exec(ctx, stmt)
@@ -511,6 +521,21 @@ func TestGetReporterWhitelistFallbackIntegration(t *testing.T) {
 	assert.Equal(t, 1844, den.YearStart)
 	assert.Equal(t, 1845, den.Fallback.YearStart, "the fallback's year is its own")
 	assert.Equal(t, 0, howard.YearStart)
+
+	// A state reading describes the state's reporter, not the spelling's own
+	// (issue #522); a row without one has a nil map, and a reading of a junk
+	// spelling is left out.
+	how := got["How."]
+	require.NotNil(t, how)
+	assert.True(t, how.CAPDifferent)
+	require.Len(t, how.StateReadings, 2)
+	assert.Equal(t, "Howard", *how.StateReadings["us:ms"].ReporterStandard)
+	assert.Equal(t, "us:ms", how.StateReadings["us:ms"].Jurisdiction)
+	assert.False(t, how.StateReadings["us:ms"].CAPDifferent, "the state reading's diffvols are its own")
+	assert.Equal(t, 1845, how.StateReadings["us:ny"].YearStart)
+	assert.Nil(t, how.StateReadings["us:ny"].StateReadings)
+	assert.Nil(t, den.StateReadings)
+	assert.Nil(t, got["id."].StateReadings)
 }
 
 func TestLoadCAPCitationsIntegration(t *testing.T) {
@@ -818,8 +843,9 @@ func TestLoadCaseNamesIntegration(t *testing.T) {
 	setup := []string{
 		`DROP SCHEMA IF EXISTS cap CASCADE`,
 		`CREATE SCHEMA cap`,
-		`CREATE TABLE cap.cases (id bigint PRIMARY KEY, name_abbreviation text NOT NULL)`,
-		`INSERT INTO cap.cases VALUES (1, 'Smith v. Jones'), (2, 'In re Kahley'), (3, '')`,
+		`CREATE TABLE cap.cases (id bigint PRIMARY KEY, name_abbreviation text NOT NULL, first_page integer, last_page integer)`,
+		`INSERT INTO cap.cases VALUES (1, 'Smith v. Jones', 100, 112), (2, 'In re Kahley', 113, 113), (3, '', NULL, NULL),
+			(4, 'Doe v. Roe', 20, 10)`,
 		`DROP SCHEMA IF EXISTS english_reports CASCADE`,
 		`CREATE SCHEMA english_reports`,
 		`CREATE TABLE english_reports.cases (id text PRIMARY KEY, er_name text, murrell_title text)`,
@@ -838,7 +864,13 @@ func TestLoadCaseNamesIntegration(t *testing.T) {
 	capNames, err := s.LoadCAPCaseNames(ctx)
 	require.NoError(t, err)
 	// A case with an empty name is left out: there is nothing to compare.
-	assert.Equal(t, map[int64]string{1: "Smith v. Jones", 2: "In re Kahley"}, capNames)
+	assert.Equal(t, map[int64]string{1: "Smith v. Jones", 2: "In re Kahley", 4: "Doe v. Roe"}, capNames)
+
+	// The pages after a case's first (issue #522). A case of one page, with
+	// no page numbers, or whose last page is before its first is left out.
+	capPages, err := s.LoadCAPCasePages(ctx)
+	require.NoError(t, err)
+	assert.Equal(t, map[int64]int32{1: 12}, capPages)
 
 	erNames, err := s.LoadERCaseNames(ctx)
 	require.NoError(t, err)
