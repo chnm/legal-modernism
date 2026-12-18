@@ -17,6 +17,11 @@ in the compendium under `published/spine/compendium_zay132/`: `best_matches.csv`
 in `best-section-matches.csv.zip`, and the SVG at `article/` in
 `field-code-analysis.zip`.
 
+`pipeline-replica/` builds a local replica of what the citation pipeline
+reads, runs a checkout's detector and linker over the pages Claude has read,
+and scores the result against Claude's readings (issue #496); it is also where
+to try a migration before applying it. Its own `README.md` says how.
+
 `hathitrust-import/` loads volumes downloaded from HathiTrust into the `moml`
 tables as if they were Gale's (issue #402), as `sidecorpus-import/` did for the
 eight side-corpus textbooks, with a fuller catalogue record and a row of
