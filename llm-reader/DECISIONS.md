@@ -99,6 +99,20 @@ carry the right name only in `murrell_title` ("Chitty against Luxford" for
 Chitty v. Dendy; "Anonymous" for Calfe v. Nevil, 16820022; "Same v
 Fairclough" for London and Brighton Railway v. Wilson).
 
+Resolved 2026-12-18 (issue #460, Kellen Funk: move the title to the record
+that carries the name). A Murrell entry is the title, the year and the
+`word_count` together, and where several cases share a page of the reprint
+834 of them had been joined to a neighbouring record.
+`db/migrations/20261218180914_english-reports-slipped-titles.sql` moved them
+and recorded each in `english_reports.murrell_title_moves`. Three cases the
+readings had linked at the record with the entry moved with it, and their
+links were moved in the same migration: Colt v. Bishop of Coventry
+(17920644 to 17921247), Calfe v. Nevil (16820022 to 16820094) and Routh v.
+Weddell (17950650 to 17953010). The record ids given for those cases
+elsewhere in this file are the old ones. The per-page JSON records still
+hold the old ids, so a reload of `llm_links` from them must be followed by
+that migration's last `UPDATE`.
+
 ### 5. Whitelist readings that are wrong in an English treatise
 
 - `N. R.` is read as the New Reports of 1862–65; in a book of 1831 it is
@@ -123,11 +137,34 @@ cannot create stubs: `llm_links.stub_cite` is a foreign key onto
 `legalhist.stub_cases`, which `make db-stubs` derives from the pipeline's
 misses). A case the reader identified (name, volume, reporter, corrected
 page) in a reporter with no source and no stub at that page is recorded as
-`no_match` with the reading kept: Lutwyche pages with no stub, Root,
+`no_match` with the reading kept (until issues #464 and #459, below): Lutwyche pages with no stub, Root,
 Weekly Notes of Cases, the Kentucky Law Reporter, Law Reports of the 1890s,
 and others. `SELECT ... FROM moml_citations.llm_links WHERE status =
 'no_match' AND volume IS NOT NULL` lists them; they could seed stubs or a
 review list.
+
+Done 2026-12-18 in two migrations. Issue #464
+(`20261218163834_stubs-identified-in-stephen.sql`) added the 40 named cases
+in reporters held only as stubs. Issue #459
+(`20261218185113_gaps-in-the-english-reports.sql`) added the rest of finding
+3: Willes, Marshall's Common Pleas and Willmore, Wollaston & Davison got
+reporter rows; the cases missing from a reporter the English Reports hold
+(Colthirst v. Bejushin and Wimbish v. Tailbois in Plowden, Denison v.
+Richardson, Lewis v. Reilly, Colson v. Selby and three more) got stubs with
+their names; and the year books got a reporter row for each reign and a
+stub for each folio cited, keyed `10 Y.B. Hen. VI 7`. 1,873 readings were
+linked to 88 stubs, and five Plowden cites were aligned to the Dyer records
+the other editions use. Benloe's pages 44-88 turned out not to be missing:
+bare `Benl.` is Benloe & Dalison (`1 Ben & D`), not New Benloe (`Benl`), so
+the 22 readings of Lord Evers v. Buckton, Benl. 65, were linked to the
+record at `1 Ben & D 65`, and the 22 of Thorn v. Rolfe, Benl. 86, which the
+readers had linked to the report in Dyer, were moved to `1 Ben & D 86`.
+207 readings stay `no_match`:
+cites with no case named, year books cited by plea number or by the page of
+Maynard's edition, cases found inside another case's record, and American
+cases, which neither issue covered. As with #464, the per-page JSON still
+says `no_match`: a reload of `llm_links` from it must be followed by the
+last statements of both migrations.
 
 ### 8. Pages missing from MOML scans
 

@@ -37,6 +37,11 @@ type WhitelistEntry struct {
 	// too; a volume past the run is a real volume number and is not (issue
 	// #331).
 	PagedVolumes int
+	// YearStart is the first year of the reporter
+	// (legalhist.reporters.year_start), or 0 when the table gives none. A
+	// document published before it cannot cite the reporter, which decides
+	// between a spelling's two readings (issue #461).
+	YearStart int
 	// Jurisdiction is the reporter's legalhist.reporters.jurisdiction
 	// ("us:sc", "uk:kb"), or "" when it has none. The linker compares it with
 	// a citation's SourceJurisdiction to choose which of a spelling's two
@@ -85,6 +90,20 @@ type ERCase struct {
 	ID        string // the case; empty when Ambiguous
 	Ambiguous bool   // the cite string belongs to more than one case
 	Cases     int    // how many cases share the cite string; 1 when unambiguous
+	// IDs are the cases that share an ambiguous cite string, in order of id,
+	// and nil when the cite is unambiguous. The printed case name can pick
+	// one of them (issue #323); without a name the cite still links to none.
+	IDs []string
+}
+
+// ERNames are the two names the English Reports data record for a case:
+// er_name, the title as the reprint prints it ("Wetherell against Clerkson"),
+// and murrell_title, the short title of Murrell's index ("Wetherell v
+// Clerkson"). Either may be empty, and a few records carry the wrong case in
+// one of them (issue #460), so a printed name is compared with both.
+type ERNames struct {
+	Name  string
+	Title string
 }
 
 // SharedCase is one of the CAP cases that share a first-page cite string, with
@@ -122,13 +141,27 @@ type UnlinkedCitation struct {
 	// cascade knowing the corpus.
 	SourceYear *int
 	// SourceJurisdiction is the jurisdiction of the document the citation
-	// appears in, in legalhist.reporters.jurisdiction's codes ("us:ny"): the
-	// citing case's state for a CAP opinion, through
-	// legalhist.cap_jurisdiction_codes, and "" for a treatise page or a case
-	// with no code. A spelling whose fallback reporter is of this
-	// jurisdiction, and whose own reporter is not, is read as the fallback
-	// first (issue #401).
+	// appears in, in legalhist.reporters.jurisdiction's codes: the citing
+	// case's state for a CAP opinion ("us:ny"), through
+	// legalhist.cap_jurisdiction_codes; "uk" for a page of a British treatise
+	// (moml.treatises.jurisdiction, issue #461); and "" for a case with no
+	// code, an American treatise, or a volume that is not a treatise. A spelling
+	// whose fallback reporter is of this jurisdiction, and whose own reporter
+	// is not, is read as the fallback first (issue #401).
 	SourceJurisdiction string
+	// CaseName is the case name the detector read before the citation
+	// (citations_unlinked.case_name, issue #387), or "" when it found none.
+	// The linker compares it with the name of a case it is about to link, and
+	// looks for the case of that name in the cited volume when the cited page
+	// begins no case or begins another (issue #323).
+	CaseName string
+	// CaseNameSource is how the detector found the name
+	// (citations_unlinked.case_name_source): CaseNameDirect, CaseNameParallel
+	// or CaseNameTable, and "" when there is none. A name inherited from the
+	// citation before (CaseNameParallel) is a guess that the two cite one
+	// case; when they do not, it is another case's name, so it can support a
+	// link but is not held against one.
+	CaseNameSource string
 }
 
 // LinkResult records the outcome of attempting to link a single citation.
@@ -143,6 +176,12 @@ type LinkResult struct {
 	CiteCleaned    *string // reporter abbreviation standardized via whitelist; nil for skipped
 	CiteNormalized *string // after diffvols transformation (equals CiteCleaned if no transformation); nil for skipped
 	CiteLinked     *string // the cite string that matched, nil if no match
+	// NameCheck is how the printed case name compared with the linked case's
+	// recorded name: "full", "single", "partial" or "mismatch", and "" (SQL
+	// NULL) when the citation has no printed name, the case no recorded one,
+	// or the link is to a stub or the code reporter, which have no names
+	// (issue #323).
+	NameCheck string
 }
 
 // Status constants for link results.
@@ -197,6 +236,7 @@ const (
 	TierUSPageAbsent      = "us_page_absent"      // reporter and volume present, page is not a first-page cite
 	TierUSPageAmbiguous   = "us_page_ambiguous"   // the cite is one several CAP cases share, none of them longest (#359)
 	TierUSAnachronistic   = "us_anachronistic"    // every case found was decided after the citing document
+	TierUSNameMismatch    = "us_name_mismatch"    // the case at the cite has another name than the one printed, and no case of that name is in the volume (#323; refused and not kept, as decided on #498)
 
 	// no_match, UK route (English Reports).
 	TierUKReporterAbsent = "uk_reporter_absent"
@@ -209,6 +249,8 @@ const (
 	// TierUKAnachronistic: every case found was decided after the citing
 	// document, judged by murrell_year, or er_year where Murrell gives none.
 	TierUKAnachronistic = "uk_anachronistic"
+	// TierUKNameMismatch: as TierUSNameMismatch, in the English Reports.
+	TierUKNameMismatch = "uk_name_mismatch"
 
 	// linked_*: which probe produced the link.
 	TierCAPDirect             = "cap_direct"               // cap.citations, under the normalized cite
@@ -219,4 +261,22 @@ const (
 	TierCodeDirect            = "code_direct"              // legalhist.code_reporter, under the cleaned cite
 	TierERDirect              = "er_direct"                // english_reports.cases
 	TierStubDirect            = "stub_direct"              // legalhist.stub_cases, under the cleaned cite (#248)
+
+	// linked_*, by the printed case name (#323). The cite alone did not
+	// settle the case: several cases share it, or the page it names begins no
+	// case or a case of another name, and a case of the printed name is in
+	// the cited volume.
+	TierCAPSharedName = "cap_shared_name" // a cite several CAP cases share, linked to the one of the printed name
+	TierCAPNamePin    = "cap_name_pin"    // the case of the printed name that begins before the cited page of the volume: a pin cite
+	TierCAPNamePage   = "cap_name_page"   // the case of the printed name that begins after the cited page: a misprinted or misread page
+	TierCAPNameVolume = "cap_name_volume" // the case of the printed name that begins on the cited page of another volume of the reporter: a volume misprinted, misread or left out (#249)
+	TierERSharedName  = "er_shared_name"  // as cap_shared_name, in the English Reports
+	TierERNamePin     = "er_name_pin"     // as cap_name_pin
+	TierERNamePage    = "er_name_page"    // as cap_name_page
+	TierERNameVolume  = "er_name_volume"  // as cap_name_volume
+
+	// A spelling nothing reads, linked because under exactly one reporter it
+	// is near a case begins on the cited page under the printed name (#506).
+	TierCAPNameSpelling = "cap_name_spelling"
+	TierERNameSpelling  = "er_name_spelling"
 )

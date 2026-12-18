@@ -45,8 +45,14 @@ func newTestStore(t *testing.T) *LinkerDBStore {
 		// The corpus store dates each citation by its volume before it streams.
 		`DROP SCHEMA IF EXISTS moml CASCADE`,
 		`CREATE SCHEMA moml`,
-		`CREATE TABLE moml.volumes (psmid text PRIMARY KEY, year integer)`,
-		`INSERT INTO moml.volumes VALUES ('treatise', 1850), ('undated', NULL)`,
+		`CREATE TABLE moml.volumes (psmid text PRIMARY KEY, year integer, bibliographicid text)`,
+		`INSERT INTO moml.volumes VALUES ('treatise', 1850, 'b-us'), ('undated', NULL, 'b-none'), ('british', 1860, 'b-uk-copy')`,
+		// The corpus store marks the citations of British treatises (issue
+		// #461): a copy is British when the edition it is a copy of is.
+		`CREATE TABLE moml.editions (bibliographicid text PRIMARY KEY, copy_of text)`,
+		`INSERT INTO moml.editions VALUES ('b-us', NULL), ('b-none', NULL), ('b-uk', NULL), ('b-uk-copy', 'b-uk')`,
+		`CREATE TABLE moml.treatises (bibliographicid text PRIMARY KEY, jurisdiction text)`,
+		`INSERT INTO moml.treatises VALUES ('b-us', 'US'), ('b-uk', 'UK')`,
 		`CREATE TABLE moml_citations.citations_unlinked (
 			id uuid PRIMARY KEY,
 			moml_treatise text NOT NULL,
@@ -56,7 +62,9 @@ func newTestStore(t *testing.T) *LinkerDBStore {
 			reporter_abbr text NOT NULL,
 			page integer NOT NULL,
 			created_at timestamp without time zone NOT NULL DEFAULT now(),
-			year integer
+			year integer,
+			case_name text,
+			case_name_source text
 		)`,
 		`CREATE TABLE moml_citations.citation_links (
 			citation_id uuid PRIMARY KEY,
@@ -69,7 +77,8 @@ func newTestStore(t *testing.T) *LinkerDBStore {
 			cite_normalized text,
 			cite_linked text,
 			created_at timestamp with time zone DEFAULT now() NOT NULL,
-			stub_cite text
+			stub_cite text,
+			name_check text
 		)`,
 	}
 	for _, stmt := range setup {
@@ -113,6 +122,24 @@ func TestStreamUnprocessedCitationsIntegration(t *testing.T) {
 	require.NoError(t, err)
 	all = append(all, undated)
 
+	// And one from a British treatise, which the store marks "uk"; the
+	// others, from an American treatise and from a volume that is not a
+	// treatise, carry no jurisdiction (issue #461).
+	british := uuid.New()
+	_, err = s.DB.Exec(ctx,
+		`INSERT INTO moml_citations.citations_unlinked (id, moml_treatise, moml_page, raw, volume, reporter_abbr, page)
+		 VALUES ($1, 'british', 'p1', 'raw cite', 1, 'U.S.', 10)`, british)
+	require.NoError(t, err)
+	all = append(all, british)
+
+	// One of the citations carries the case name the detector read before it
+	// (issue #387), which the stream delivers for the linker's name check
+	// (issue #323); the rest have none.
+	named := all[1]
+	_, err = s.DB.Exec(ctx,
+		`UPDATE moml_citations.citations_unlinked SET case_name = 'Smith v. Jones', case_name_source = 'direct' WHERE id = $1`, named)
+	require.NoError(t, err)
+
 	// Stream with a small batch size and collect everything delivered.
 	var got []uuid.UUID
 	var batchSizes []int
@@ -120,33 +147,47 @@ func TestStreamUnprocessedCitationsIntegration(t *testing.T) {
 		batchSizes = append(batchSizes, len(batch))
 		for _, c := range batch {
 			got = append(got, c.ID)
+			if c.ID == named {
+				assert.Equal(t, "Smith v. Jones", c.CaseName)
+				assert.Equal(t, CaseNameDirect, c.CaseNameSource)
+			} else {
+				assert.Empty(t, c.CaseName, "a citation with no printed name streams an empty one")
+				assert.Empty(t, c.CaseNameSource)
+			}
 			// The store dates each citation by its volume (moml.volumes.year)
 			// before the cascade sees it; a volume with no year leaves it nil.
-			if c.ID == undated {
+			switch {
+			case c.ID == undated:
 				assert.Nil(t, c.SourceYear, "a volume with no year gives no SourceYear")
-			} else if assert.NotNil(t, c.SourceYear, "SourceYear from moml.volumes") {
-				assert.Equal(t, 1850, *c.SourceYear)
+				assert.Empty(t, c.SourceJurisdiction)
+			case c.ID == british:
+				assert.Equal(t, "uk", c.SourceJurisdiction, "a British treatise's citations are marked")
+			default:
+				if assert.NotNil(t, c.SourceYear, "SourceYear from moml.volumes") {
+					assert.Equal(t, 1850, *c.SourceYear)
+				}
+				assert.Empty(t, c.SourceJurisdiction, "an American treatise's citations carry no jurisdiction")
 			}
 		}
 		return nil
 	})
 	require.NoError(t, err)
 
-	// Should deliver exactly the 8 unprocessed citations, none of the processed.
-	want := make([]uuid.UUID, 0, 8)
+	// Should deliver exactly the 9 unprocessed citations, none of the processed.
+	want := make([]uuid.UUID, 0, 9)
 	for _, id := range all {
 		if !processed[id] {
 			want = append(want, id)
 		}
 	}
-	assert.Len(t, got, 8)
+	assert.Len(t, got, 9)
 	for _, id := range got {
 		assert.False(t, processed[id], "streamed an already-processed citation %s", id)
 	}
 	assert.ElementsMatch(t, want, got)
 
-	// Batching: 8 rows at batch size 3 => batches of 3, 3, 2.
-	assert.Equal(t, []int{3, 3, 2}, batchSizes)
+	// Batching: 9 rows at batch size 3 => batches of 3, 3, 3.
+	assert.Equal(t, []int{3, 3, 3}, batchSizes)
 }
 
 // errStopStream aborts a stream from inside the callback, standing in for a
@@ -226,7 +267,7 @@ func TestSaveLinkResultsIntegration(t *testing.T) {
 	results := []*LinkResult{
 		// A CAP link: cap_case_id set, the rest of the case IDs nil.
 		{CitationID: idCAP, Status: StatusLinkedCAP, MatchTier: TierCAPDirect, CAPCaseID: &capID,
-			CiteCleaned: &cleaned, CiteNormalized: &normalized, CiteLinked: &linked},
+			CiteCleaned: &cleaned, CiteNormalized: &normalized, CiteLinked: &linked, NameCheck: "full"},
 		// A code-reporter link.
 		{CitationID: idCode, Status: StatusLinkedCodeReporter, MatchTier: TierCodeDirect, CodeReporterID: &codeID,
 			CiteCleaned: &cleaned, CiteNormalized: &normalized, CiteLinked: &linked},
@@ -249,16 +290,24 @@ func TestSaveLinkResultsIntegration(t *testing.T) {
 		tier                            *string
 		capCaseID, codeReporterID       *int64
 		erCaseID, cleaned, norm, linked *string
+		nameCheck                       *string
 	}
 	read := func(id uuid.UUID) row {
 		var r row
 		err := s.DB.QueryRow(ctx,
-			`SELECT status, match_tier, cap_case_id, code_reporter_id, er_case_id, cite_cleaned, cite_normalized, cite_linked
+			`SELECT status, match_tier, cap_case_id, code_reporter_id, er_case_id, cite_cleaned, cite_normalized, cite_linked, name_check
 			 FROM moml_citations.citation_links WHERE citation_id = $1`, id).
-			Scan(&r.status, &r.tier, &r.capCaseID, &r.codeReporterID, &r.erCaseID, &r.cleaned, &r.norm, &r.linked)
+			Scan(&r.status, &r.tier, &r.capCaseID, &r.codeReporterID, &r.erCaseID, &r.cleaned, &r.norm, &r.linked, &r.nameCheck)
 		require.NoError(t, err)
 		return r
 	}
+
+	// name_check round-trips, and an empty one arrives as SQL NULL (issue #323).
+	if nc := read(idCAP).nameCheck; assert.NotNil(t, nc) {
+		assert.Equal(t, "full", *nc)
+	}
+	assert.Nil(t, read(idER).nameCheck)
+	assert.Nil(t, read(idSkipped).nameCheck)
 
 	cap := read(idCAP)
 	assert.Equal(t, StatusLinkedCAP, cap.status)
@@ -396,7 +445,8 @@ func TestGetReporterWhitelistFallbackIntegration(t *testing.T) {
 		`CREATE SCHEMA legalhist`,
 		`CREATE TABLE legalhist.reporters (
 			reporter_standard text PRIMARY KEY, jurisdiction text, single_vol boolean,
-			type text, reporter_cap text, cited_by_year_from integer, paged_volumes integer
+			type text, reporter_cap text, cited_by_year_from integer, paged_volumes integer,
+			year_start integer
 		)`,
 		`CREATE TABLE legalhist.reporters_diffvols (reporter_standard text NOT NULL, vol integer, cap_vol integer, cap_reporter text)`,
 		`CREATE TABLE legalhist.whitelist (
@@ -411,6 +461,8 @@ func TestGetReporterWhitelistFallbackIntegration(t *testing.T) {
 			('N.J.L.', 'us:nj', NULL), ('N.J. Eq.', 'us:nj', NULL)`,
 		`INSERT INTO legalhist.reporters (reporter_standard, jurisdiction, single_vol, paged_volumes) VALUES
 			('Dick', 'uk:ch', true, 2)`,
+		`UPDATE legalhist.reporters SET year_start = 1844 WHERE reporter_standard = 'Den'`,
+		`UPDATE legalhist.reporters SET year_start = 1845 WHERE reporter_standard = 'Denio'`,
 		`INSERT INTO legalhist.reporters_diffvols VALUES ('How.', 1, 42, 'U.S.')`,
 		`INSERT INTO legalhist.whitelist (reporter_found, reporter_standard, junk, fallback_standard) VALUES
 			('Den.', 'Den', false, 'Denio'),
@@ -453,6 +505,12 @@ func TestGetReporterWhitelistFallbackIntegration(t *testing.T) {
 	assert.Equal(t, 2, dick.PagedVolumes)
 	assert.Equal(t, 0, dick.Fallback.PagedVolumes, "the fallback's paged_volumes are its own")
 	assert.Equal(t, 0, den.PagedVolumes, "a NULL paged_volumes loads as 0")
+
+	// The first year of each reading's reporter (issue #461); a NULL loads
+	// as 0, which is no year.
+	assert.Equal(t, 1844, den.YearStart)
+	assert.Equal(t, 1845, den.Fallback.YearStart, "the fallback's year is its own")
+	assert.Equal(t, 0, howard.YearStart)
 }
 
 func TestLoadCAPCitationsIntegration(t *testing.T) {
@@ -591,24 +649,46 @@ func TestLoadEnglishReportsCitationsIntegration(t *testing.T) {
 
 	// Ambiguous cites are KEPT and flagged rather than dropped, which is where
 	// this diverges from LoadCAPCitations: the linker needs the key present to
-	// report uk_page_ambiguous instead of uk_page_absent (#256).
+	// report uk_page_ambiguous instead of uk_page_absent (#256). They carry the
+	// cases that share them, in order of id, so that a printed case name can
+	// choose one (#323).
 	assert.Equal(t, map[string]ERCase{
 		// Unambiguous under both the reprint cite and the nominate cite.
 		"24 E.R. 1053": {ID: "c1", Cases: 1},
 		"3 P Wms 258":  {ID: "c1", Cases: 1},
 		// One reprint page carrying two decisions: no case, flagged.
-		"84 E.R. 256": {Ambiguous: true, Cases: 2},
+		"84 E.R. 256": {Ambiguous: true, Cases: 2, IDs: []string{"c2", "c3"}},
 		// ...whose nominate cites are themselves distinct and still resolve.
 		"2 Keb 408": {ID: "c2", Cases: 1},
 		"2 Keb 409": {ID: "c3", Cases: 1},
 		// A nominate cite shared by three cases, each with its own reprint page.
-		"3 Sim 273":    {Ambiguous: true, Cases: 3},
+		"3 Sim 273":    {Ambiguous: true, Cases: 3, IDs: []string{"c4", "c5", "c6"}},
 		"57 E.R. 1001": {ID: "c4", Cases: 1},
 		"57 E.R. 1002": {ID: "c5", Cases: 1},
 		"57 E.R. 1003": {ID: "c6", Cases: 1},
 		// A NULL parallel cite contributes only its reprint cite.
 		"99 E.R. 944": {ID: "c7", Cases: 1},
 	}, got)
+}
+
+func TestLoadNamedStubCasesIntegration(t *testing.T) {
+	s := newTestStore(t)
+	ctx := context.Background()
+
+	// The loader reads only the key of the metadata table.
+	for _, stmt := range []string{
+		`CREATE SCHEMA IF NOT EXISTS legalhist`,
+		`DROP TABLE IF EXISTS legalhist.stub_case_metadata`,
+		`CREATE TABLE legalhist.stub_case_metadata (cite text PRIMARY KEY, party_names text)`,
+		`INSERT INTO legalhist.stub_case_metadata VALUES ('14 East 291', 'Denison v. Richardson')`,
+	} {
+		_, err := s.DB.Exec(ctx, stmt)
+		require.NoError(t, err, "setup: %s", stmt)
+	}
+
+	got, err := s.LoadNamedStubCases(ctx)
+	require.NoError(t, err)
+	assert.Equal(t, map[string]struct{}{"14 East 291": {}}, got)
 }
 
 func TestLoadStubCasesIntegration(t *testing.T) {
@@ -727,4 +807,74 @@ func TestSaveLinkResultsStubIntegration(t *testing.T) {
 	assert.Equal(t, TierUKReporterAbsent, tier)
 	assert.Nil(t, stubCite)
 	assert.Nil(t, linked)
+}
+
+// TestLoadCaseNamesIntegration covers the two loaders of the names the linker
+// compares with the case name printed before a citation (issue #323).
+func TestLoadCaseNamesIntegration(t *testing.T) {
+	s := newTestStore(t)
+	ctx := context.Background()
+
+	setup := []string{
+		`DROP SCHEMA IF EXISTS cap CASCADE`,
+		`CREATE SCHEMA cap`,
+		`CREATE TABLE cap.cases (id bigint PRIMARY KEY, name_abbreviation text NOT NULL)`,
+		`INSERT INTO cap.cases VALUES (1, 'Smith v. Jones'), (2, 'In re Kahley'), (3, '')`,
+		`DROP SCHEMA IF EXISTS english_reports CASCADE`,
+		`CREATE SCHEMA english_reports`,
+		`CREATE TABLE english_reports.cases (id text PRIMARY KEY, er_name text, murrell_title text)`,
+		`INSERT INTO english_reports.cases VALUES
+			('c1', 'Wetherell against Clerkson', 'Wetherell v Clerkson'),
+			('c2', 'Medina vers Stoughton', NULL),
+			('c3', NULL, 'Bailey v Harris'),
+			('c4', NULL, NULL),
+			('c5', '', '')`,
+	}
+	for _, stmt := range setup {
+		_, err := s.DB.Exec(ctx, stmt)
+		require.NoError(t, err, "setup: %s", stmt)
+	}
+
+	capNames, err := s.LoadCAPCaseNames(ctx)
+	require.NoError(t, err)
+	// A case with an empty name is left out: there is nothing to compare.
+	assert.Equal(t, map[int64]string{1: "Smith v. Jones", 2: "In re Kahley"}, capNames)
+
+	erNames, err := s.LoadERCaseNames(ctx)
+	require.NoError(t, err)
+	// Either name may be missing; a case with neither is left out.
+	assert.Equal(t, map[string]ERNames{
+		"c1": {Name: "Wetherell against Clerkson", Title: "Wetherell v Clerkson"},
+		"c2": {Name: "Medina vers Stoughton"},
+		"c3": {Title: "Bailey v Harris"},
+	}, erNames)
+}
+
+func TestLoadReporterTitlesIntegration(t *testing.T) {
+	s := newTestStore(t)
+	ctx := context.Background()
+
+	setup := []string{
+		`DROP SCHEMA IF EXISTS legalhist CASCADE`,
+		`CREATE SCHEMA legalhist`,
+		`CREATE TABLE legalhist.reporters (reporter_standard text PRIMARY KEY, reporter_title text, type text)`,
+		`INSERT INTO legalhist.reporters VALUES
+			('Car & P', 'Carrington & Payne''s Nisi Prius Reports', 'nominate'),
+			('Kan.', 'Kansas Reports', NULL),
+			('Untitled', NULL, 'nominate'),
+			('Stat. Vict.', 'Regnal-year statute citations, reign of Victoria', 'statute')`,
+	}
+	for _, stmt := range setup {
+		_, err := s.DB.Exec(ctx, stmt)
+		require.NoError(t, err, "setup: %s", stmt)
+	}
+
+	titles, err := s.LoadReporterTitles(ctx)
+	require.NoError(t, err)
+	// A reporter with no title has nothing to abbreviate, and a statute row
+	// is not a reporter of cases.
+	assert.Equal(t, map[string]string{
+		"Car & P": "Carrington & Payne's Nisi Prius Reports",
+		"Kan.":    "Kansas Reports",
+	}, titles)
 }

@@ -72,10 +72,18 @@ func (s *CorpusStore) Prepare(ctx context.Context) error {
 // SourceYear nil, which is what left the psmid out of the map before.
 func NewMOMLCorpusStore(db *pgxpool.Pool) *CorpusStore {
 	var years map[string]int
+	// The volumes of the British treatises, for choosing between a spelling's
+	// two readings (issue #461): their citations carry the jurisdiction "uk".
+	// Only they do. A British book seldom cites an American report, so in one
+	// a spelling that could be either is the British reporter; an American
+	// book cites the English reports constantly, so its country says nothing
+	// about which is meant, and its citations carry no jurisdiction.
+	var british map[string]bool
 	s := &CorpusStore{
 		DB: db,
 		stream: `
-		SELECT cu.id, cu.moml_treatise, cu.raw, cu.volume, cu.reporter_abbr, cu.page, cu.year
+		SELECT cu.id, cu.moml_treatise, cu.raw, cu.volume, cu.reporter_abbr, cu.page, cu.year,
+		       COALESCE(cu.case_name, ''), COALESCE(cu.case_name_source, '')
 		FROM moml_citations.citations_unlinked cu
 		WHERE NOT EXISTS (
 			SELECT 1 FROM moml_citations.citation_links cl WHERE cl.citation_id = cu.id
@@ -97,15 +105,41 @@ func NewMOMLCorpusStore(db *pgxpool.Pool) *CorpusStore {
 			slog.Warn("no treatise years loaded; no link will be refused as anachronistic (issue #319)")
 		}
 		slog.Info("loaded treatise years", "treatises", len(years))
+
+		british = make(map[string]bool, 12_000)
+		rows, err := db.Query(ctx, `
+			SELECT v.psmid
+			FROM moml.volumes v
+			JOIN moml.editions e ON e.bibliographicid = v.bibliographicid
+			JOIN moml.treatises t ON t.bibliographicid = COALESCE(e.copy_of, e.bibliographicid)
+			WHERE t.jurisdiction = 'UK'`)
+		if err != nil {
+			return fmt.Errorf("loading British treatise volumes: %w", err)
+		}
+		defer rows.Close()
+		for rows.Next() {
+			var psmid string
+			if err := rows.Scan(&psmid); err != nil {
+				return fmt.Errorf("scanning British treatise volume: %w", err)
+			}
+			british[psmid] = true
+		}
+		if err := rows.Err(); err != nil {
+			return fmt.Errorf("iterating British treatise volumes: %w", err)
+		}
+		slog.Info("loaded British treatise volumes", "volumes", len(british))
 		return nil
 	}
 	s.scan = func(rows pgx.Rows, c *UnlinkedCitation) error {
 		var psmid string
-		if err := rows.Scan(&c.ID, &psmid, &c.Raw, &c.Volume, &c.ReporterAbbr, &c.Page, &c.Year); err != nil {
+		if err := rows.Scan(&c.ID, &psmid, &c.Raw, &c.Volume, &c.ReporterAbbr, &c.Page, &c.Year, &c.CaseName, &c.CaseNameSource); err != nil {
 			return err
 		}
 		if y, ok := years[psmid]; ok {
 			c.SourceYear = &y
+		}
+		if british[psmid] {
+			c.SourceJurisdiction = "uk"
 		}
 		return nil
 	}
@@ -139,7 +173,7 @@ func NewOpinionCorpusStore(db *pgxpool.Pool) *CorpusStore {
 		},
 		stream: `
 		SELECT cu.id, cu.raw, cu.volume, cu.reporter_abbr, cu.page, cu.year, k.decision_year,
-		       COALESCE(jc.jurisdiction, '')
+		       COALESCE(jc.jurisdiction, ''), COALESCE(cu.case_name, ''), COALESCE(cu.case_name_source, '')
 		FROM opinion_citations.citations_unlinked cu
 		LEFT JOIN cap.cases k ON k.id = cu.cap_case
 		LEFT JOIN legalhist.cap_jurisdiction_codes jc ON jc.cap_jurisdiction = k.jurisdiction
@@ -149,7 +183,7 @@ func NewOpinionCorpusStore(db *pgxpool.Pool) *CorpusStore {
 		`,
 		insert: linksInsertSQL("opinion_citations.citation_links"),
 		scan: func(rows pgx.Rows, c *UnlinkedCitation) error {
-			return rows.Scan(&c.ID, &c.Raw, &c.Volume, &c.ReporterAbbr, &c.Page, &c.Year, &c.SourceYear, &c.SourceJurisdiction)
+			return rows.Scan(&c.ID, &c.Raw, &c.Volume, &c.ReporterAbbr, &c.Page, &c.Year, &c.SourceYear, &c.SourceJurisdiction, &c.CaseName, &c.CaseNameSource)
 		},
 	}
 }
@@ -160,10 +194,10 @@ func NewOpinionCorpusStore(db *pgxpool.Pool) *CorpusStore {
 func linksInsertSQL(table string) string {
 	return `
 	INSERT INTO ` + table + `
-		(citation_id, status, match_tier, cap_case_id, code_reporter_id, er_case_id, stub_cite, cite_cleaned, cite_normalized, cite_linked)
-	SELECT u.citation_id::uuid, u.status, u.match_tier, u.cap_case_id, u.code_reporter_id, u.er_case_id, u.stub_cite, u.cite_cleaned, u.cite_normalized, u.cite_linked
-	FROM unnest($1::text[], $2::text[], $3::text[], $4::bigint[], $5::bigint[], $6::text[], $7::text[], $8::text[], $9::text[], $10::text[])
-		AS u(citation_id, status, match_tier, cap_case_id, code_reporter_id, er_case_id, stub_cite, cite_cleaned, cite_normalized, cite_linked)
+		(citation_id, status, match_tier, cap_case_id, code_reporter_id, er_case_id, stub_cite, cite_cleaned, cite_normalized, cite_linked, name_check)
+	SELECT u.citation_id::uuid, u.status, u.match_tier, u.cap_case_id, u.code_reporter_id, u.er_case_id, u.stub_cite, u.cite_cleaned, u.cite_normalized, u.cite_linked, u.name_check
+	FROM unnest($1::text[], $2::text[], $3::text[], $4::bigint[], $5::bigint[], $6::text[], $7::text[], $8::text[], $9::text[], $10::text[], $11::text[])
+		AS u(citation_id, status, match_tier, cap_case_id, code_reporter_id, er_case_id, stub_cite, cite_cleaned, cite_normalized, cite_linked, name_check)
 	ON CONFLICT (citation_id) DO NOTHING`
 }
 
@@ -273,6 +307,7 @@ func (s *CorpusStore) SaveLinkResults(ctx context.Context, results []*LinkResult
 	cleaned := make([]*string, len(results))
 	normalized := make([]*string, len(results))
 	linked := make([]*string, len(results))
+	nameChecks := make([]*string, len(results))
 	for i, r := range results {
 		ids[i] = r.CitationID.String()
 		statuses[i] = r.Status
@@ -286,9 +321,12 @@ func (s *CorpusStore) SaveLinkResults(ctx context.Context, results []*LinkResult
 		cleaned[i] = r.CiteCleaned
 		normalized[i] = r.CiteNormalized
 		linked[i] = r.CiteLinked
+		if r.NameCheck != "" {
+			nameChecks[i] = &r.NameCheck
+		}
 	}
 
-	_, err := s.DB.Exec(ctx, s.insert, ids, statuses, tiers, capIDs, codeIDs, erIDs, stubs, cleaned, normalized, linked)
+	_, err := s.DB.Exec(ctx, s.insert, ids, statuses, tiers, capIDs, codeIDs, erIDs, stubs, cleaned, normalized, linked, nameChecks)
 	if err != nil {
 		return fmt.Errorf("batch saving %d link results: %w", len(results), err)
 	}

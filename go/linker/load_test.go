@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/lmullen/legal-modernism/go/citations"
+	"github.com/lmullen/legal-modernism/go/sources"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -54,6 +55,9 @@ func (f *fakeStore) LoadEnglishReportsCitations(context.Context) (map[string]cit
 func (f *fakeStore) LoadStubCases(context.Context) (map[string]struct{}, error) {
 	return nil, f.step("stubs")
 }
+func (f *fakeStore) LoadNamedStubCases(context.Context) (map[string]struct{}, error) {
+	return nil, f.step("named stubs")
+}
 func (f *fakeStore) LoadCAPCaseYears(context.Context) (map[int64]int, error) {
 	return nil, f.step("years")
 }
@@ -61,6 +65,18 @@ func (f *fakeStore) LoadCodeReporterYears(context.Context) (map[int64]int, error
 	return nil, nil
 }
 func (f *fakeStore) LoadERCaseYears(context.Context) (map[string]int, error) { return nil, nil }
+func (f *fakeStore) LoadCAPCaseNames(context.Context) (map[int64]string, error) {
+	return nil, f.step("names")
+}
+func (f *fakeStore) LoadERCaseNames(context.Context) (map[string]citations.ERNames, error) {
+	return nil, nil
+}
+func (f *fakeStore) LoadOCRCorrections(context.Context) ([]*sources.OCRSubstitution, error) {
+	return nil, f.step("ocr")
+}
+func (f *fakeStore) LoadReporterTitles(context.Context) (map[string]string, error) {
+	return nil, f.step("titles")
+}
 
 func TestLoad(t *testing.T) {
 	std := "Mass."
@@ -87,7 +103,7 @@ func TestLoad(t *testing.T) {
 // with the step, so the driver's startup message says what did not load.
 func TestLoadNamesTheFailedStep(t *testing.T) {
 	sentinel := errors.New("boom")
-	for _, step := range []string{"whitelist", "diffvols", "cap", "capshared", "freelaw", "alts", "code", "er", "stubs", "years"} {
+	for _, step := range []string{"whitelist", "diffvols", "cap", "capshared", "freelaw", "alts", "code", "er", "stubs", "named stubs", "years"} {
 		_, err := Load(context.Background(), &fakeStore{failAt: step, fail: sentinel})
 		require.Error(t, err, step)
 		assert.True(t, errors.Is(err, sentinel), step)

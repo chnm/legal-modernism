@@ -7,8 +7,10 @@
 # memory at 12GB, both above what that run needed: the linker waits on the
 # database rather than on cores, but peak RAM tracks the pre-loaded lookup
 # tables, which grow with CAP and FreeLaw, so one incremental run's 2.6GB is a
-# floor rather than a ceiling. Memory does not scale with how many citations are
-# pending — the streaming reader keeps only --workers batches in flight. The wall
+# floor rather than a ceiling. The case names the linker compares with the printed
+# ones (issue #323) add about 0.6GB: 3.2GB peak on a workstation in 2026-12.
+# Memory does not scale with how many citations are pending — the streaming
+# reader keeps only --workers batches in flight. The wall
 # time is sized for the routine run below, where hitting it is safe to resubmit,
 # so the limit is a short-queue optimization rather than a cliff.
 
