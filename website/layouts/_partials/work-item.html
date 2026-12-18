@@ -1,0 +1,28 @@
+{{/*
+One item of content/work, a publication or talk published elsewhere, as a row:
+its year and kind in the margin, then its thumbnail, linked to where the work
+is, and its citation, which is the item's content. The home page lists them
+all; a visualization lists the ones it names as related.
+*/}}
+<article class="row item item-work">
+	<div class="margin">
+		<p class="label">
+			<span class="label-strong">{{ .Date.Year }}</span>
+			{{ with .Params.kind }}<span>{{ . }}</span>{{ end }}
+		</p>
+	</div>
+	<div class="main work">
+		{{ with .Resources.GetMatch "thumbnail.*" }}
+		{{ $thumb1x := .Fill "210x140 TopLeft webp" }}
+		{{ $thumb2x := .Fill "420x280 TopLeft webp" }}
+		{{ $alt := $.Params.alt | default (printf "Thumbnail for %s" $.Title) }}
+		{{ $img := printf `<img src="%s" srcset="%s 1x, %s 2x" alt="%s" width="210" height="140" loading="lazy" decoding="async">` $thumb1x.RelPermalink $thumb1x.RelPermalink $thumb2x.RelPermalink ($alt | htmlEscape) | safeHTML }}
+		{{ with $.Params.external }}
+		<a class="work-thumb" href="{{ . }}">{{ $img }}</a>
+		{{ else }}
+		<span class="work-thumb">{{ $img }}</span>
+		{{ end }}
+		{{ end }}
+		<div class="work-cite">{{ .Content }}</div>
+	</div>
+</article>

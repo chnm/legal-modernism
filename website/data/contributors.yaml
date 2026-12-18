@@ -1,0 +1,28 @@
+# The people of the project, in alphabetical order by surname, as the home
+# page lists them. `lead: true` marks the two lead researchers, who are the
+# authors of the site and, unless a page says otherwise, of everything on it:
+# their `url` and `affiliation` make the side-note beside a lede, and their
+# `orcid` is linked from the list of contributors. `role` is the line under
+# the name in that list.
+- name: Kellen Funk
+  role: Lead researcher, Columbia Law School
+  lead: true
+  url: https://kellenfunk.org
+  affiliation: Columbia Law School
+  orcid: 0000-0002-4165-9202
+- name: Sean Kwon
+  role: Research assistant, Columbia Law School
+- name: Lincoln Mullen
+  role: Lead researcher, RRCHNM
+  lead: true
+  url: https://lincolnmullen.com
+  affiliation: Roy Rosenzweig Center for History and New Media
+  orcid: 0000-0001-5103-6917
+- name: Jay Zern Ng
+  role: Research assistant, The Data Science Institute at Columbia University
+- name: Alice Park
+  role: Research assistant, Columbia Law School
+- name: Conor Regan
+  role: Research assistant, Columbia Law School
+- name: Samier Saeed
+  role: Research assistant, Columbia Law School

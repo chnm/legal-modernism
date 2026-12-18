@@ -1,0 +1,10 @@
+{{/* A page's authors as side-notes for the margin: each a name, linked if the
+person has a site, with the affiliation on the next line. */}}
+<div class="authors">
+	{{ range partial "func/authors.html" . }}
+	<p>
+		{{ if .url }}<a href="{{ .url }}">{{ .name }}</a>{{ else }}<span class="author-name">{{ .name }}</span>{{ end }}
+		{{ .affiliation }}
+	</p>
+	{{ end }}
+</div>

@@ -1,0 +1,23 @@
+{{/* The footer of every page: the three logos, at the heights the design
+gives them, and the line about the collaboration. */}}
+{{ $logos := slice
+	(dict "file" "images/rrchnm-logo.png" "height" 34 "href" "https://rrchnm.org/" "alt" "Roy Rosenzweig Center for History and New Media logo")
+	(dict "file" "images/cls-logo.png" "height" 16 "href" "https://www.law.columbia.edu" "alt" "Columbia Law School logo")
+	(dict "file" "images/gmu-logo.png" "height" 38 "href" "https://www.gmu.edu" "alt" "George Mason University logo")
+}}
+<footer class="site-footer">
+	<div class="footer-logos">
+		{{ range $logos }}
+		{{ $img := resources.Get .file }}
+		{{ $width := math.Round (div (mul (float $img.Width) .height) $img.Height) }}
+		{{ $img = $img | fingerprint }}
+		<a href="{{ .href }}"><img src="{{ $img.RelPermalink }}" alt="{{ .alt }}" width="{{ $width }}" height="{{ .height }}" style="--logo-height: {{ .height }}px" loading="lazy"></a>
+		{{ end }}
+	</div>
+	<p class="footer-text">
+		The <strong>Legal Modernism</strong> project is a collaboration between the
+		<a href="https://rrchnm.org/">Roy Rosenzweig Center for History and New Media</a> and
+		<a href="https://www.law.columbia.edu">Columbia Law School</a>.
+		<a href="https://rrchnm.org/accessibility/">Accessibility statement</a>.
+	</p>
+</footer>

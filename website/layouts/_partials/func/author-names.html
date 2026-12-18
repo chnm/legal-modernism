@@ -1,0 +1,6 @@
+{{/* The names of a page's authors as a phrase: "A", "A and B", "A, B, and C". */}}
+{{ $names := slice }}
+{{ range partial "func/authors.html" . }}{{ $names = $names | append .name }}{{ end }}
+{{ $phrase := delimit $names ", " ", and " }}
+{{ if eq (len $names) 2 }}{{ $phrase = delimit $names " and " }}{{ end }}
+{{ return $phrase }}

@@ -1,0 +1,23 @@
+{{/*
+A table in running text, with its caption above it, numbered in the order the
+page's tables come. The table is Markdown, between the tags:
+
+  {{< table caption="..." total="true" >}}
+  | Decade | Files |
+  | ------ | ----: |
+  | 1840s  |    19 |
+  | Total  |   222 |
+  {{< /table >}}
+
+`caption` is Markdown. `total="true"` sets the last row as a total. A column
+of numbers is aligned right, as Markdown writes it (`----:`). A table too wide
+for a narrow screen scrolls sideways within its own box.
+*/}}
+{{ .Page.Store.Add "tables" 1 }}
+{{ $n := .Page.Store.Get "tables" }}
+<figure class="table{{ if eq (.Get "total") "true" }} table-total{{ end }}" id="table-{{ $n }}">
+	<figcaption class="caption" id="table-{{ $n }}-caption"><strong class="figure-number">Table {{ $n }}.</strong> {{ .Get "caption" | .Page.RenderString }}</figcaption>
+	<div class="table-scroll" tabindex="0" role="region" aria-labelledby="table-{{ $n }}-caption">
+		{{ .Inner | .Page.RenderString (dict "display" "block") }}
+	</div>
+</figure>
