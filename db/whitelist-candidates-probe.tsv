@@ -9,6 +9,9 @@
 # citations contradict; undecided, left as it is (only those with 200 citations or more are listed).
 # was: unlisted, or junk in the whitelist before this.
 # reading: the reporter or statute row, or the kind of junk.
+# The 75 spellings that were pending on 2026-12-01 are seeded by migration 20261218163124, the
+# reporters they waited for having been confirmed on issues #492, #494 and #501; they are marked
+# "by hand, row added for" the issue. The 11 spellings held for issue #502 are not in this file.
 # evidence: of the sample of the spelling's citations read as the reporter named.
 decision	count	was	reporter_found	reading	basis	evidence	named	example
 kind	272966	junk	and	noise	rule		7/34	24 and 25
@@ -23052,81 +23055,81 @@ junk	20	unlisted	writ of possession	noise	rule		0/18	654 writ of possession, 668
 junk	20	unlisted	yards long and	noise	rule		1/15	20 yards long and 14
 junk	20	unlisted	years and less than	noise	rule		3/9	5 years and less than 1
 junk	20	unlisted	years, at the rent of	noise	rule		0/12	11 years, at the rent of 121
-pending	404	unlisted	Abb. Adm.	Abb. Adm.	by hand		26/30	1 Abb. Adm. 317
-pending	937	unlisted	Addams	Add	by hand		26/31	1 Addams, 277
-pending	549	unlisted	Add. Ec.	Add	by hand		28/30	2 Add. Ec. 294
-pending	2185	unlisted	Am. & Eng. Corp. Cas.	Am. & Eng. Corp. Cas.	by hand		14/38	44 Am. & Eng. Corp. Cas. 686
-pending	13141	unlisted	Am. & Eng. R. Cas.	Am. & Eng. R. Cas.	by hand		12/40	18 Am. & Eng. R. Cas. 634
-pending	2157	unlisted	Am. & Eng. R. R. Cas.	Am. & Eng. R. Cas.	by hand		19/40	15 Am. & Eng. R. R. Cas. 253
-pending	783	unlisted	Am. R. R. & Corp. Rep.	Am. R.R. & Corp. Rep.	by hand		28/36	3 Am. R. R. & Corp. Rep. 309
-pending	20521	junk	Ann. Cas.	Ann. Cas.	by hand		25/39	9 Ann. Cas. 785
-pending	2031	unlisted	Am. & Eng. Ann. Cas.	Ann. Cas.	by hand		22/39	3 Am. & Eng. Ann. Cas. 950
-pending	1264	unlisted	A. & E. Ann. Cas.	Ann. Cas.	by hand		17/39	4 A. & E. Ann. Cas., 1171
-pending	481	unlisted	Ban. & A.	Ban. & A.	by hand		34/37	3 Ban. & A. 233
-pending	762	unlisted	Buck	Buck	by hand		23/32	1 Buck, 187
-pending	1562	unlisted	Cal. I. A. C. Dec.	Cal. I.A.C. Dec.	by hand		32/38	1 Cal. I. A. C. Dec. 527
-pending	417	unlisted	Cal. Ind. Ace. Corn.	Cal. I.A.C. Dec.	by hand		38/40	2 Cal. Ind. Ace. Corn. 530
-pending	506	unlisted	C. H. Rec.	City H. Rec.	by hand		21/37	1 C. H. Rec. 121
-pending	441	unlisted	City Hall Rec.	City H. Rec.	by hand		17/33	6 City Hall Rec. 25
-pending	770	unlisted	Coll. C. C.	Coll	by hand		30/35	1 Coll. C. C. 335
-pending	713	unlisted	Con. & L.	Con. & L.	by hand		16/36	2 Con. & L. 844
-pending	637	unlisted	Con. & Law.	Con. & L.	by hand		16/37	1 Con. & Law. 8
-pending	443	unlisted	Conn. & Laws.	Con. & L.	by hand		22/26	2 Conn. & Laws. 98
-pending	878	unlisted	Cox, Cr. Cas.	Cox C.C.	by hand		29/34	6 Cox, Cr. Cas. 219
-pending	813	unlisted	Cox Crim. Cas.	Cox C.C.	by hand		32/39	6 Cox Crim. Cas. 380
-pending	452	unlisted	Cox Cr. C.	Cox C.C.	by hand		35/37	3 Cox Cr. C. 229
-pending	451	unlisted	Cox Cr. Cas.	Cox C.C.	by hand		33/36	12 Cox Cr. Cas. 339
-pending	653	unlisted	Cr. & Dix, C. C.	Cr. & Dix C.C.	by hand		24/40	3 Cr. & Dix, C. C. 234
-pending	579	unlisted	Crawf. & Dix C. C.	Cr. & Dix C.C.	by hand		29/33	2 Crawf. & Dix C. C. 57
-pending	656	unlisted	Curt. Ec.	Curt	by hand		29/30	2 Curt. Ec. 251
-pending	523	unlisted	D. L. R.	D.L.R.	by hand		23/40	28 D. L. R. 197
-pending	502	unlisted	Deady	Deady	by hand		9/27	1 Deady, 322
-pending	531	unlisted	Dec. Corn.	Dec. Com. Pat.	by hand		38/38	3 Dec. Corn. 17
-pending	3273	unlisted	D.	Dunlop	by hand		33/39	6 D., 399
-pending	1283	unlisted	D. B. M.	Dunlop	by hand		32/38	14 D. B. M., 489
-pending	487	unlisted	Dunlop	Dunlop	by hand		19/28	10 Dunlop 1025
-pending	5400	junk	E. & Y.	E. & Y.	by hand		8/40	2 E. & Y. 435
-pending	544	unlisted	Grant Ch. (U. C.)	Grant Ch. (U.C.)	by hand		36/38	5 Grant Ch. (U. C.) 1
-pending	526	unlisted	Hall & T.	H & Tw	by hand		16/29	1 Hall & T. 405
-pending	1085	unlisted	Holmes	Holmes	by hand		18/32	1 Holmes, 185
-pending	644	unlisted	Ir. Corn. Law Rep.	Ir. C.L.R.	by hand		38/40	6 Ir. Corn. Law Rep. 576
-pending	830	unlisted	Ir. R. C. L.	Ir. R. C.L.	by hand		30/35	1 Ir. R. C. L. 675
-pending	825	unlisted	Ld. Ken.	Keny	by hand		14/28	1 Ld. Ken. 370
-pending	475	unlisted	Keny.	Keny	by hand		21/30	2 Keny. 281
-pending	454	unlisted	Kenyon	Keny	by hand		20/34	2 Kenyon, 439
-pending	681	unlisted	L. J. P. D. & A.	L.J.P.	by hand		9/39	45 L. J. P. D. & A. 105
-pending	523	unlisted	L. J., P. M. & A.	L.J.P.	by hand		24/32	32 L. J., P. M. & A. 97
-pending	423	unlisted	L. J. P. M. & A.	L.J.P.	by hand		24/37	34 L. J. P. M. & A. 125
-pending	787	unlisted	L. R. Sc. App.	L.R. Sc. & Div.	by hand		13/24	1 L. R. Sc. App. 145
-pending	2709	unlisted	L. R. C. C. R.	L.R.C.C.R.	by hand		29/34	2 L. R. C. C. R. 116
-pending	2222	unlisted	L. R. C. C.	L.R.C.C.R.	by hand		28/37	2 L. R. C. C., 119
-pending	485	unlisted	Luz. L. R.	Luz. L. Reg.	by hand		35/38	8 Luz. L. R. 231
-pending	327	unlisted	Luz. L. Reg.	Luz. L. Reg.	by hand		30/37	7 Luz. L. Reg., 178
-pending	740	unlisted	Montg.	Montg.	by hand		34/39	15 Montg. 19
-pending	790	unlisted	Moo. P. C. N. S.	Moo PC NS	by hand		16/36	5 Moo. P. C. N. S. 78
-pending	411	unlisted	Moo. P. C. C., N. S.	Moo PC NS	by hand		20/37	1 Moo. P. C. C., N. S., 315
-pending	575	unlisted	N. Y. Ann. Cas.	N.Y. Ann. Cas.	by hand		27/37	3 N. Y. Ann. Cas. 250
-pending	807	unlisted	Dep. Rep.	N.Y. St. Dep. Rep.	by hand		35/39	2 Dep. Rep. 1530
-pending	557	unlisted	N. Y. St. Dep. Rep.	N.Y. St. Dep. Rep.	by hand		37/39	7 N. Y. St. Dep. Rep. 454
-pending	430	unlisted	N. Eng. Rep.	New Eng. Rep.	by hand		5/35	5 N. Eng. Rep. 718
-pending	404	unlisted	New Eng. Rep.	New Eng. Rep.	by hand		26/39	6 New Eng. Rep. 257
-pending	518	unlisted	Newb. Adm.	Newb. Adm.	by hand		32/32	1 Newb. Adm. 274
-pending	489	unlisted	Ohio S. & C. P. Dec.	Ohio S. & C.P. Dec.	by hand		31/36	2 Ohio S. & C. P. Dec. 475
-pending	525	unlisted	Ont. L. Rep.	Ont. L.R.	by hand		30/39	14 Ont. L. Rep. 10
-pending	486	unlisted	Ont. L. R.	Ont. L.R.	by hand		32/38	4 Ont. L. R. 606
-pending	459	unlisted	Plow.	Plowden	by hand		23/33	1 Plow. 79
-pending	524	unlisted	Rep. in Ch.	Rep Ch	by hand		25/33	2 Rep. in Ch. 36
-pending	890	unlisted	Ry. & Can. Tr. Cas.	Ry. & Can. Tr. Cas.	by hand		23/36	2 Ry. & Can. Tr. Cas. 185
-pending	1293	unlisted	Ry. & Corp. L. J.	Ry. & Corp. L.J.	by hand		20/37	4 Ry. & Corp. L. J. 362
-pending	676	unlisted	Rail. & Corp. L. J.	Ry. & Corp. L.J.	by hand		3/37	4 Rail. & Corp. L. J. 564
-pending	486	unlisted	Sh.Ct.Rep.	Sh. Ct. Rep.	by hand		38/40	31 Sh.Ct.Rep. 316
-pending	479	unlisted	Sh. Ct. Rep.	Sh. Ct. Rep.	by hand		38/39	18 Sh. Ct. Rep. 164
-pending	3704	junk	Sim. N. S.	Sim NS	by hand		26/31	2 Sim. N. S. 133
-pending	678	unlisted	Sim. (N. S.)	Sim NS	by hand		22/28	1 Sim. (N. S.) 550
-pending	1344	unlisted	Spinks	Sp Ecc & Ad	by hand		24/30	Spinks, 343
-pending	595	unlisted	Tyr. & G.	Tyr. & G.	by hand		3/28	1 Tyr. & G. 1135
-pending	405	unlisted	Vict. L. R.	Vict. L.R.	by hand		32/38	9 Vict. L. R. 98
-pending	795	unlisted	Woolw.	Woolw.	by hand		19/21	1 Woolw. 372
+reporter	404	unlisted	Abb. Adm.	Abb. Adm.	by hand, row added for #501		26/30	1 Abb. Adm. 317
+reporter	937	unlisted	Addams	Add	by hand, row added for #492		26/31	1 Addams, 277
+reporter	549	unlisted	Add. Ec.	Add	by hand, row added for #492		28/30	2 Add. Ec. 294
+reporter	2185	unlisted	Am. & Eng. Corp. Cas.	Am. & Eng. Corp. Cas.	by hand, row added for #501		14/38	44 Am. & Eng. Corp. Cas. 686
+reporter	13141	unlisted	Am. & Eng. R. Cas.	Am. & Eng. R. Cas.	by hand, row added for #501		12/40	18 Am. & Eng. R. Cas. 634
+reporter	2157	unlisted	Am. & Eng. R. R. Cas.	Am. & Eng. R. Cas.	by hand, row added for #501		19/40	15 Am. & Eng. R. R. Cas. 253
+reporter	783	unlisted	Am. R. R. & Corp. Rep.	Am. R.R. & Corp. Rep.	by hand, row added for #501		28/36	3 Am. R. R. & Corp. Rep. 309
+reporter	20521	junk	Ann. Cas.	Ann. Cas.	by hand, row added for #501		25/39	9 Ann. Cas. 785
+reporter	2031	unlisted	Am. & Eng. Ann. Cas.	Ann. Cas.	by hand, row added for #501		22/39	3 Am. & Eng. Ann. Cas. 950
+reporter	1264	unlisted	A. & E. Ann. Cas.	Ann. Cas.	by hand, row added for #501		17/39	4 A. & E. Ann. Cas., 1171
+reporter	481	unlisted	Ban. & A.	Ban. & A.	by hand, row added for #501		34/37	3 Ban. & A. 233
+reporter	762	unlisted	Buck	Buck	by hand, row added for #501		23/32	1 Buck, 187
+reporter	1562	unlisted	Cal. I. A. C. Dec.	Cal. I.A.C. Dec.	by hand, row added for #501		32/38	1 Cal. I. A. C. Dec. 527
+reporter	417	unlisted	Cal. Ind. Ace. Corn.	Cal. I.A.C. Dec.	by hand, row added for #501		38/40	2 Cal. Ind. Ace. Corn. 530
+reporter	506	unlisted	C. H. Rec.	City H. Rec.	by hand, row added for #501		21/37	1 C. H. Rec. 121
+reporter	441	unlisted	City Hall Rec.	City H. Rec.	by hand, row added for #501		17/33	6 City Hall Rec. 25
+reporter	770	unlisted	Coll. C. C.	Coll	by hand, row added for #492		30/35	1 Coll. C. C. 335
+reporter	713	unlisted	Con. & L.	Con. & L.	by hand, row added for #501		16/36	2 Con. & L. 844
+reporter	637	unlisted	Con. & Law.	Con. & L.	by hand, row added for #501		16/37	1 Con. & Law. 8
+reporter	443	unlisted	Conn. & Laws.	Con. & L.	by hand, row added for #501		22/26	2 Conn. & Laws. 98
+reporter	878	unlisted	Cox, Cr. Cas.	Cox C.C.	by hand, row added for #494		29/34	6 Cox, Cr. Cas. 219
+reporter	813	unlisted	Cox Crim. Cas.	Cox C.C.	by hand, row added for #494		32/39	6 Cox Crim. Cas. 380
+reporter	452	unlisted	Cox Cr. C.	Cox C.C.	by hand, row added for #494		35/37	3 Cox Cr. C. 229
+reporter	451	unlisted	Cox Cr. Cas.	Cox C.C.	by hand, row added for #494		33/36	12 Cox Cr. Cas. 339
+reporter	653	unlisted	Cr. & Dix, C. C.	Cr. & Dix C.C.	by hand, row added for #501		24/40	3 Cr. & Dix, C. C. 234
+reporter	579	unlisted	Crawf. & Dix C. C.	Cr. & Dix C.C.	by hand, row added for #501		29/33	2 Crawf. & Dix C. C. 57
+reporter	656	unlisted	Curt. Ec.	Curt	by hand, row added for #492		29/30	2 Curt. Ec. 251
+reporter	523	unlisted	D. L. R.	D.L.R.	by hand, row added for #501		23/40	28 D. L. R. 197
+reporter	502	unlisted	Deady	Deady	by hand, row added for #501		9/27	1 Deady, 322
+reporter	531	unlisted	Dec. Corn.	Dec. Com. Pat.	by hand, row added for #501		38/38	3 Dec. Corn. 17
+reporter	3273	unlisted	D.	Dunlop	by hand, row added for #501		33/39	6 D., 399
+reporter	1283	unlisted	D. B. M.	Dunlop	by hand, row added for #501		32/38	14 D. B. M., 489
+reporter	487	unlisted	Dunlop	Dunlop	by hand, row added for #501		19/28	10 Dunlop 1025
+reporter	5400	junk	E. & Y.	E. & Y.	by hand, row added for #501		8/40	2 E. & Y. 435
+reporter	544	unlisted	Grant Ch. (U. C.)	Grant Ch. (U.C.)	by hand, row added for #501		36/38	5 Grant Ch. (U. C.) 1
+reporter	526	unlisted	Hall & T.	H & Tw	by hand, row added for #492		16/29	1 Hall & T. 405
+reporter	1085	unlisted	Holmes	Holmes	by hand, row added for #501		18/32	1 Holmes, 185
+reporter	644	unlisted	Ir. Corn. Law Rep.	Ir. C.L.R.	by hand, row added for #494		38/40	6 Ir. Corn. Law Rep. 576
+reporter	830	unlisted	Ir. R. C. L.	Ir. R. C.L.	by hand, row added for #501		30/35	1 Ir. R. C. L. 675
+reporter	825	unlisted	Ld. Ken.	Keny	by hand, row added for #492		14/28	1 Ld. Ken. 370
+reporter	475	unlisted	Keny.	Keny	by hand, row added for #492		21/30	2 Keny. 281
+reporter	454	unlisted	Kenyon	Keny	by hand, row added for #492		20/34	2 Kenyon, 439
+reporter	681	unlisted	L. J. P. D. & A.	L.J.P.	by hand, row added for #501		9/39	45 L. J. P. D. & A. 105
+reporter	523	unlisted	L. J., P. M. & A.	L.J.P.	by hand, row added for #501		24/32	32 L. J., P. M. & A. 97
+reporter	423	unlisted	L. J. P. M. & A.	L.J.P.	by hand, row added for #501		24/37	34 L. J. P. M. & A. 125
+reporter	787	unlisted	L. R. Sc. App.	L.R. Sc. & Div.	by hand, row added for #501		13/24	1 L. R. Sc. App. 145
+reporter	2709	unlisted	L. R. C. C. R.	L.R.C.C.R.	by hand, row added for #494		29/34	2 L. R. C. C. R. 116
+reporter	2222	unlisted	L. R. C. C.	L.R.C.C.R.	by hand, row added for #494		28/37	2 L. R. C. C., 119
+reporter	485	unlisted	Luz. L. R.	Luz. L. Reg.	by hand, row added for #501		35/38	8 Luz. L. R. 231
+reporter	327	unlisted	Luz. L. Reg.	Luz. L. Reg.	by hand, row added for #501		30/37	7 Luz. L. Reg., 178
+reporter	740	unlisted	Montg.	Montg.	by hand, row added for #501		34/39	15 Montg. 19
+reporter	790	unlisted	Moo. P. C. N. S.	Moo PC NS	by hand, row added for #492		16/36	5 Moo. P. C. N. S. 78
+reporter	411	unlisted	Moo. P. C. C., N. S.	Moo PC NS	by hand, row added for #492		20/37	1 Moo. P. C. C., N. S., 315
+reporter	575	unlisted	N. Y. Ann. Cas.	N.Y. Ann. Cas.	by hand, row added for #501		27/37	3 N. Y. Ann. Cas. 250
+reporter	807	unlisted	Dep. Rep.	N.Y. St. Dep. Rep.	by hand, row added for #501		35/39	2 Dep. Rep. 1530
+reporter	557	unlisted	N. Y. St. Dep. Rep.	N.Y. St. Dep. Rep.	by hand, row added for #501		37/39	7 N. Y. St. Dep. Rep. 454
+reporter	430	unlisted	N. Eng. Rep.	New Eng. Rep.	by hand, row added for #501		5/35	5 N. Eng. Rep. 718
+reporter	404	unlisted	New Eng. Rep.	New Eng. Rep.	by hand, row added for #501		26/39	6 New Eng. Rep. 257
+reporter	518	unlisted	Newb. Adm.	Newb. Adm.	by hand, row added for #501		32/32	1 Newb. Adm. 274
+reporter	489	unlisted	Ohio S. & C. P. Dec.	Ohio S. & C.P. Dec.	by hand, row added for #501		31/36	2 Ohio S. & C. P. Dec. 475
+reporter	525	unlisted	Ont. L. Rep.	Ont. L.R.	by hand, row added for #501		30/39	14 Ont. L. Rep. 10
+reporter	486	unlisted	Ont. L. R.	Ont. L.R.	by hand, row added for #501		32/38	4 Ont. L. R. 606
+reporter	459	unlisted	Plow.	Plowden	by hand, row added for #492		23/33	1 Plow. 79
+reporter	524	unlisted	Rep. in Ch.	Rep Ch	by hand, row added for #492		25/33	2 Rep. in Ch. 36
+reporter	890	unlisted	Ry. & Can. Tr. Cas.	Ry. & Can. Tr. Cas.	by hand, row added for #501		23/36	2 Ry. & Can. Tr. Cas. 185
+reporter	1293	unlisted	Ry. & Corp. L. J.	Ry. & Corp. L.J.	by hand, row added for #501		20/37	4 Ry. & Corp. L. J. 362
+reporter	676	unlisted	Rail. & Corp. L. J.	Ry. & Corp. L.J.	by hand, row added for #501		3/37	4 Rail. & Corp. L. J. 564
+reporter	486	unlisted	Sh.Ct.Rep.	Sh. Ct. Rep.	by hand, row added for #501		38/40	31 Sh.Ct.Rep. 316
+reporter	479	unlisted	Sh. Ct. Rep.	Sh. Ct. Rep.	by hand, row added for #501		38/39	18 Sh. Ct. Rep. 164
+reporter	3704	junk	Sim. N. S.	Sim NS	by hand, row added for #492		26/31	2 Sim. N. S. 133
+reporter	678	unlisted	Sim. (N. S.)	Sim NS	by hand, row added for #492		22/28	1 Sim. (N. S.) 550
+reporter	1344	unlisted	Spinks	Sp Ecc & Ad	by hand, row added for #492		24/30	Spinks, 343
+reporter	595	unlisted	Tyr. & G.	Tyr. & G.	by hand, row added for #501		3/28	1 Tyr. & G. 1135
+reporter	405	unlisted	Vict. L. R.	Vict. L.R.	by hand, row added for #501		32/38	9 Vict. L. R. 98
+reporter	795	unlisted	Woolw.	Woolw.	by hand, row added for #501		19/21	1 Woolw. 372
 doubted	2971	junk	WV.	Stat. Will.	under 70% of its cites have a regnal ordinal for a page (17 of 28)	5/28 linked, name agrees 0, differs 1, first pages 6 against 3 by chance	6/28	5 WV. 4
 doubted	2933	junk	Wi.	Stat. Will.	under 70% of its cites have a regnal ordinal for a page (11 of 32)	0/32 linked, name agrees 0, differs 0, first pages 22 against 16 by chance, stubs 22	19/32	4 Wi. 4
 doubted	992	junk	Cha.	Stat. Car.	under 70% of its cites have a regnal ordinal for a page (17 of 25)	4/25 linked, name agrees 1, differs 0, first pages 2 against 2 by chance	8/25	29 Cha. 2
