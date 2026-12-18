@@ -23,6 +23,16 @@
 --      never have a dataset for, so that a pin cite into a case we do hold
 --      (a page_absent miss since #393) is never minted as a new case.
 --
+--      A reporter cited by year is judged twice, once for its citations by
+--      year and once for the rest (issue #486). One row of legalhist.reporters
+--      can hold a series cited by volume and its continuation cited by year
+--      (issue #314): QB is the Queen's Bench reports of 1841-1852, which the
+--      English Reports cover, and the Law Reports' Queen's Bench of 1891 on,
+--      which nothing covers. Judged as one reporter it has real links, so
+--      none of the 194,347 citations to the second series could get a stub.
+--      The linker already treats the two as different reporters: the year is
+--      part of the cite string it probes with.
+--
 --   2. It carries a volume and a page. A volume-less citation to a
 --      multi-volume reporter identifies nothing; for a single-volume reporter
 --      the detected volume-less form and the volume-1 form are the same cite,
@@ -90,21 +100,26 @@ BEGIN;
 --    treatises show.
 CREATE TEMP TABLE stub_eligible_reporters ON COMMIT DROP AS
 WITH processed AS (
-    SELECT cu.reporter_abbr, cl.status, cl.match_tier
+    SELECT cu.reporter_abbr, cu.year, cl.status, cl.match_tier
     FROM moml_citations.citation_links cl
     JOIN moml_citations.citations_unlinked cu ON cu.id = cl.citation_id
     UNION ALL
-    SELECT cu.reporter_abbr, cl.status, cl.match_tier
+    SELECT cu.reporter_abbr, cu.year, cl.status, cl.match_tier
     FROM opinion_citations.citation_links cl
     JOIN opinion_citations.citations_unlinked cu ON cu.id = cl.citation_id
 )
-SELECT wl.reporter_standard
+-- by_year is true for the citations that carry a year from the reporter's
+-- cited_by_year_from on, the same test that puts the year in the key below,
+-- and false for every other citation and every other reporter.
+SELECT wl.reporter_standard,
+       coalesce(p.year >= r.cited_by_year_from, false) AS by_year
 FROM processed p
 JOIN legalhist.whitelist wl ON wl.reporter_found = p.reporter_abbr
+JOIN legalhist.reporters r ON r.reporter_standard = wl.reporter_standard
 WHERE wl.junk = false
   AND p.status IN ('linked_cap', 'linked_code_reporter', 'linked_english_reports',
                    'linked_stub', 'no_match')
-GROUP BY wl.reporter_standard
+GROUP BY wl.reporter_standard, coalesce(p.year >= r.cited_by_year_from, false)
 HAVING bool_and(
     p.status = 'linked_stub'
     OR (p.status = 'no_match'
@@ -148,7 +163,6 @@ SELECT concat_ws(' ',
 FROM misses cu
 JOIN legalhist.whitelist wl ON wl.reporter_found = cu.reporter_abbr AND wl.junk = false
 JOIN legalhist.reporters r ON r.reporter_standard = wl.reporter_standard
-JOIN stub_eligible_reporters e ON e.reporter_standard = wl.reporter_standard
 CROSS JOIN LATERAL (
     SELECT CASE WHEN coalesce(r.single_vol, false)
                 THEN coalesce(cu.volume, 1)
@@ -156,6 +170,8 @@ CROSS JOIN LATERAL (
            CASE WHEN cu.year >= r.cited_by_year_from
                 THEN cu.year END AS vol_year
 ) v
+JOIN stub_eligible_reporters e ON e.reporter_standard = wl.reporter_standard
+                              AND e.by_year = (v.vol_year IS NOT NULL)
 WHERE coalesce(r.type, '') <> 'statute'
   AND cu.page > 0
   AND (v.volume > 0 OR (v.volume IS NULL AND v.vol_year IS NOT NULL))
