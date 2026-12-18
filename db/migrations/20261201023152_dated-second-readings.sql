@@ -8,9 +8,8 @@ SET ROLE = law_admin;
 -- Every row here is a statement about a reporter: which reporter a spelling
 -- means in a book too old to cite the one the whitelist names, or in a British
 -- book, and when a reporter began. They were proposed from the pattern of
--- citations, not from the books, and each is set out for review as a numbered
--- row on issue #489. A row answered no there is to be removed before this is
--- applied.
+-- citations, not from the books, and each was set out for review as a numbered
+-- row on issue #489, where every row was confirmed on 2026-12-18.
 --
 -- 1. Second readings. legalhist.whitelist.fallback_standard is the reporter a
 --    spelling means when it does not mean its own (issue #358). The linker

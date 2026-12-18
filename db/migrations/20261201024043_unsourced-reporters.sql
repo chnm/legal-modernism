@@ -18,8 +18,11 @@ SET ROLE = law_admin;
 -- treatise; spellings of both are read as reports and linked to stubs.
 --
 -- Every row is a statement about a reporter, set out for review as a numbered
--- row on issue #494. A row answered no there is to be removed before this
--- is applied.
+-- row on issue #494, where every row was confirmed on 2026-12-18. Row 9 of
+-- that issue proposed no change to "Chit.", abbreviated, and none is made:
+-- across the treatises 78% of its citations follow a case name, as those of a
+-- reporter do (87% for "B. & Ald.") and those of a treatise do not (13% for
+-- "Chit. Pl.").
 
 -- 1. The reporters.
 INSERT INTO legalhist.reporters (reporter_standard, reporter_title, level, jurisdiction, year_start, year_end, single_vol, type, reporter_cap)

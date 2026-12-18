@@ -16,7 +16,7 @@ SET ROLE = law_admin;
 -- Every row is a statement about a reporter -- its name, its years, how the
 -- treatises spell it -- proposed from the English Reports' data and the
 -- spellings found in the corpus, and set out for review as a numbered row on
--- issue #492. A row answered no there is to be removed before this is applied.
+-- issue #492, where every row was confirmed on 2026-12-18.
 --
 -- The citation counts in the notes are moml_citations on 2026-12-01.
 
