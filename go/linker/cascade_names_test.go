@@ -1,0 +1,244 @@
+package linker
+
+import (
+	"testing"
+
+	"github.com/google/uuid"
+	"github.com/lmullen/legal-modernism/go/citations"
+	"github.com/stretchr/testify/assert"
+)
+
+// namedTables builds tables over a small Massachusetts volume and a small
+// volume of the Term Reports, with the names of their cases (issue #323).
+//
+//	12 Mass. 100  Smith v. Jones         (id 100)
+//	12 Mass. 150  Brown v. Clark         (id 150)
+//	12 Mass. 200  Ward v. Hill, and Dole v. Stone, a memorandum (ids 200, 201)
+//	12 Mass. 300  Smith v. Jones, again  (id 300)
+//	12 Mass. 400  In re Kahley           (id 400)
+//
+//	3 TR 374  Duffield against Scott     (er-374)
+//	3 TR 377  Hyde against Hill          (er-377)
+//	3 TR 400  Rex v Cooke and Doe v Roe  (er-400a, er-400b)
+func namedTables() *Tables {
+	mass, tr := "Mass.", "TR"
+	whitelist := map[string]*citations.WhitelistEntry{
+		"Mass.": {ReporterStandard: &mass},
+		"T. R.": {ReporterStandard: &tr, UK: true},
+	}
+	capCites := map[string]int64{"12 Mass. 100": 100, "12 Mass. 150": 150, "12 Mass. 300": 300, "12 Mass. 400": 400}
+	capShared := map[string][]citations.SharedCase{"12 Mass. 200": {{ID: 200, Pages: 9}, {ID: 201, Pages: 1}}}
+	erCites := map[string]citations.ERCase{
+		"3 TR 374": {ID: "er-374", Cases: 1},
+		"3 TR 377": {ID: "er-377", Cases: 1},
+		"3 TR 400": {Ambiguous: true, Cases: 2, IDs: []string{"er-400a", "er-400b"}},
+	}
+	t := NewTables(whitelist, nil, capCites, capShared, nil, nil, nil, erCites, nil, Years{
+		CAP: map[int64]int{100: 1815, 150: 1815, 200: 1815, 201: 1815, 300: 1815, 400: 1815},
+		ER:  map[string]int{"er-374": 1789, "er-377": 1789, "er-400a": 1789, "er-400b": 1789},
+	})
+	t.SetNames(Names{
+		CAP: map[int64]string{100: "Smith v. Jones", 150: "Brown v. Clark", 200: "Ward v. Hill", 201: "Dole v. Stone", 300: "Smith v. Jones", 400: "In re Kahley"},
+		ER: map[string]citations.ERNames{
+			"er-374":  {Name: "Duffield against Scott", Title: "Duffield v Scott"},
+			"er-377":  {Name: "Hyde against Hill", Title: "Hyde v Hill"},
+			"er-400a": {Name: "The King against Cooke", Title: "Rex v Cooke"},
+			"er-400b": {Name: "Doe on the demise of Smith against Roe", Title: "Doe d Smith v Roe"},
+		},
+	})
+	return t
+}
+
+func TestLinkCitation_PrintedName(t *testing.T) {
+	tables := namedTables()
+	mass := func(page int, name string) citations.UnlinkedCitation {
+		return citations.UnlinkedCitation{ID: uuid.New(), Volume: ptr(12), ReporterAbbr: "Mass.", Page: page,
+			CaseName: name, CaseNameSource: citations.CaseNameDirect}
+	}
+	tr := func(page int, name string) citations.UnlinkedCitation {
+		return citations.UnlinkedCitation{ID: uuid.New(), Volume: ptr(3), ReporterAbbr: "T. R.", Page: page,
+			CaseName: name, CaseNameSource: citations.CaseNameDirect}
+	}
+
+	tests := []struct {
+		name       string
+		cite       citations.UnlinkedCitation
+		wantStatus string
+		wantTier   string
+		wantCAP    int64
+		wantER     string
+		wantLinked string
+		wantCheck  string
+	}{
+		{"the name agrees with the case at the cite",
+			mass(150, "Brown v. Clark"), citations.StatusLinkedCAP, citations.TierCAPDirect, 150, "", "12 Mass. 150", "full"},
+		{"no printed name links as before",
+			mass(150, ""), citations.StatusLinkedCAP, citations.TierCAPDirect, 150, "", "12 Mass. 150", ""},
+		{"one party of two is agreement enough at the cite",
+			mass(150, "added v. Clark"), citations.StatusLinkedCAP, citations.TierCAPDirect, 150, "", "12 Mass. 150", "partial"},
+
+		{"a pin cite into the case of the printed name",
+			mass(160, "Brown v. Clark"), citations.StatusLinkedCAP, citations.TierCAPNamePin, 150, "", "12 Mass. 150", "full"},
+		{"a pin cite that lands on another case's first page",
+			mass(150, "Smith v. Jones"), citations.StatusLinkedCAP, citations.TierCAPNamePin, 100, "", "12 Mass. 100", "full"},
+		{"a misread page: the named case begins later",
+			mass(120, "Brown v. Clark"), citations.StatusLinkedCAP, citations.TierCAPNamePage, 150, "", "12 Mass. 150", "full"},
+		{"two cases of the name: the last that begins before the page",
+			mass(310, "Smith v. Jones"), citations.StatusLinkedCAP, citations.TierCAPNamePin, 300, "", "12 Mass. 300", "full"},
+		{"two cases of the name and neither begins before the page",
+			mass(50, "Smith v. Jones"), citations.StatusNoMatch, citations.TierUSPageAbsent, 0, "", "", ""},
+		{"a one-party name finds a one-party case",
+			mass(410, "In re Kahley"), citations.StatusLinkedCAP, citations.TierCAPNamePin, 400, "", "12 Mass. 400", "single"},
+		{"a one-party name does not find a two-party case by a surname",
+			mass(160, "Ex parte Clark"), citations.StatusNoMatch, citations.TierUSPageAbsent, 0, "", "", ""},
+		{"one party of two finds nothing elsewhere in the volume",
+			mass(160, "Brown v. Robinson"), citations.StatusNoMatch, citations.TierUSPageAbsent, 0, "", "", ""},
+
+		{"another case's name at the cite, and no case of that name: refused",
+			mass(150, "Parker v. Lowell"), citations.StatusNoMatch, citations.TierUSNameMismatch, 0, "", "", "mismatch"},
+		{"a name inherited from the cite before is not held against the link",
+			func() citations.UnlinkedCitation {
+				c := mass(150, "Parker v. Lowell")
+				c.CaseNameSource = citations.CaseNameParallel
+				return c
+			}(), citations.StatusLinkedCAP, citations.TierCAPDirect, 150, "", "12 Mass. 150", ""},
+		{"a bare word is not held against the link",
+			mass(150, "Coventry"), citations.StatusLinkedCAP, citations.TierCAPDirect, 150, "", "12 Mass. 150", ""},
+
+		{"a shared cite: the name picks the memorandum over the longest",
+			mass(200, "Dole v. Stone"), citations.StatusLinkedCAP, citations.TierCAPSharedName, 201, "", "12 Mass. 200", "full"},
+		{"a shared cite with no name: the longest, as before",
+			mass(200, ""), citations.StatusLinkedCAP, citations.TierCAPSharedLongest, 200, "", "12 Mass. 200", ""},
+		{"a shared cite, a name that is neither's, found elsewhere",
+			mass(200, "Brown v. Clark"), citations.StatusLinkedCAP, citations.TierCAPNamePin, 150, "", "12 Mass. 150", "full"},
+
+		{"English Reports: the name agrees",
+			tr(377, "Hyde v. Hill"), citations.StatusLinkedEnglishReports, citations.TierERDirect, 0, "er-377", "3 TR 377", "full"},
+		{"English Reports: a pin cite that lands on another case's first page",
+			tr(377, "Duffield v. Scott"), citations.StatusLinkedEnglishReports, citations.TierERNamePin, 0, "er-374", "3 TR 374", "full"},
+		{"English Reports: a misread page",
+			tr(370, "Hyde v. Hill"), citations.StatusLinkedEnglishReports, citations.TierERNamePage, 0, "er-377", "3 TR 377", "full"},
+		{"English Reports: the name picks among cases sharing a page",
+			tr(400, "R. v. Cooke"), citations.StatusLinkedEnglishReports, citations.TierERSharedName, 0, "er-400a", "3 TR 400", "full"},
+		{"English Reports: a shared page with no name stays ambiguous",
+			tr(400, ""), citations.StatusNoMatch, citations.TierUKPageAmbiguous, 0, "", "", ""},
+		{"English Reports: a shared page and a name that is neither's stays ambiguous",
+			tr(400, "Parker v. Lowell"), citations.StatusNoMatch, citations.TierUKPageAmbiguous, 0, "", "", ""},
+		{"English Reports: another case's name, refused",
+			tr(377, "Parker v. Lowell"), citations.StatusNoMatch, citations.TierUKNameMismatch, 0, "", "", "mismatch"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got := tables.Link(&tt.cite)
+			assert.Equal(t, tt.wantStatus, got.Status)
+			assert.Equal(t, tt.wantTier, got.MatchTier)
+			assert.Equal(t, tt.wantCheck, got.NameCheck)
+			if tt.wantCAP != 0 {
+				if assert.NotNil(t, got.CAPCaseID) {
+					assert.Equal(t, tt.wantCAP, *got.CAPCaseID)
+				}
+			} else {
+				assert.Nil(t, got.CAPCaseID)
+			}
+			if tt.wantER != "" {
+				if assert.NotNil(t, got.ERCaseID) {
+					assert.Equal(t, tt.wantER, *got.ERCaseID)
+				}
+			} else {
+				assert.Nil(t, got.ERCaseID)
+			}
+			if tt.wantLinked != "" {
+				if assert.NotNil(t, got.CiteLinked) {
+					assert.Equal(t, tt.wantLinked, *got.CiteLinked)
+				}
+			} else {
+				assert.Nil(t, got.CiteLinked)
+			}
+		})
+	}
+}
+
+// Without names loaded the cascade is exactly what it was: a printed name on
+// the citation changes nothing.
+func TestLinkCitation_PrintedNameWithoutNamesLoaded(t *testing.T) {
+	mass := "Mass."
+	tables := NewTables(map[string]*citations.WhitelistEntry{"Mass.": {ReporterStandard: &mass}},
+		nil, map[string]int64{"12 Mass. 150": 150}, nil, nil, nil, nil, nil, nil, Years{})
+	c := citations.UnlinkedCitation{ID: uuid.New(), Volume: ptr(12), ReporterAbbr: "Mass.", Page: 150,
+		CaseName: "Parker v. Lowell", CaseNameSource: citations.CaseNameDirect}
+	got := tables.Link(&c)
+	assert.Equal(t, citations.StatusLinkedCAP, got.Status)
+	assert.Equal(t, citations.TierCAPDirect, got.MatchTier)
+	assert.Empty(t, got.NameCheck)
+}
+
+// A case of the printed name that was decided after the citing document is
+// not linked by its name, and is not reported as an anachronism either: only
+// its name pointed to it.
+func TestLinkCitation_PrintedNameRespectsTheYearGate(t *testing.T) {
+	tables := namedTables()
+	c := citations.UnlinkedCitation{ID: uuid.New(), Volume: ptr(12), ReporterAbbr: "Mass.", Page: 160,
+		CaseName: "Brown v. Clark", CaseNameSource: citations.CaseNameDirect, SourceYear: ptr(1800)}
+	got := tables.Link(&c)
+	assert.Equal(t, citations.StatusNoMatch, got.Status)
+	assert.Equal(t, citations.TierUSPageAbsent, got.MatchTier)
+}
+
+// The printed name is evidence of the reporter too: when the spelling's own
+// reading finds no case of the name and its other reading does, the other
+// reading is what was meant. Bare "Ves." is Vesey Junior, but "1 Ves. 320"
+// beside Debenham v. Ox is Vesey Senior.
+func TestLinkCitation_PrintedNameChoosesTheReading(t *testing.T) {
+	jun, sen := "Ves Jun", "Ves Sen"
+	whitelist := map[string]*citations.WhitelistEntry{
+		"Ves.": {ReporterStandard: &jun, UK: true, Fallback: &citations.WhitelistEntry{ReporterStandard: &sen, UK: true}},
+	}
+	erCites := map[string]citations.ERCase{
+		"1 Ves Jun 320": {ID: "jun-320", Cases: 1},
+		"1 Ves Sen 320": {ID: "sen-320", Cases: 1},
+		"1 Ves Sen 127": {ID: "sen-127", Cases: 1},
+	}
+	tables := NewTables(whitelist, nil, nil, nil, nil, nil, nil, erCites, nil, Years{})
+	tables.SetNames(Names{ER: map[string]citations.ERNames{
+		"jun-320": {Title: "Scott v Fenhoulhet"},
+		"sen-320": {Title: "Debenham v Ox"},
+		"sen-127": {Title: "Peacock v Monk"},
+	}})
+	ves := func(page int, name string) citations.UnlinkedCitation {
+		return citations.UnlinkedCitation{ID: uuid.New(), Volume: ptr(1), ReporterAbbr: "Ves.", Page: page,
+			CaseName: name, CaseNameSource: citations.CaseNameDirect}
+	}
+
+	c := ves(320, "Debenham v. Ox")
+	got := tables.Link(&c)
+	assert.Equal(t, citations.StatusLinkedEnglishReports, got.Status)
+	if assert.NotNil(t, got.ERCaseID) {
+		assert.Equal(t, "sen-320", *got.ERCaseID, "the other reading holds the case of the printed name")
+	}
+
+	c = ves(320, "Scott v. Fenhoulhet")
+	got = tables.Link(&c)
+	if assert.NotNil(t, got.ERCaseID) {
+		assert.Equal(t, "jun-320", *got.ERCaseID, "the spelling's own reading stands when its case has the name")
+	}
+
+	c = ves(320, "")
+	got = tables.Link(&c)
+	if assert.NotNil(t, got.ERCaseID) {
+		assert.Equal(t, "jun-320", *got.ERCaseID, "with no name the spelling's own reading stands")
+	}
+
+	// A pin cite into the other reading's volume, found by the name.
+	c = ves(130, "Peacock v. Monk")
+	got = tables.Link(&c)
+	assert.Equal(t, citations.TierERNamePin, got.MatchTier)
+	if assert.NotNil(t, got.ERCaseID) {
+		assert.Equal(t, "sen-127", *got.ERCaseID)
+	}
+
+	// A name neither reading has: the first reading's refusal stands.
+	c = ves(320, "Parker v. Lowell")
+	got = tables.Link(&c)
+	assert.Equal(t, citations.StatusNoMatch, got.Status)
+	assert.Equal(t, citations.TierUKNameMismatch, got.MatchTier)
+}

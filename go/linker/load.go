@@ -6,6 +6,7 @@ import (
 	"log/slog"
 
 	"github.com/lmullen/legal-modernism/go/citations"
+	"github.com/lmullen/legal-modernism/go/sources"
 )
 
 // Load reads every lookup table the cascade needs from store and assembles the
@@ -120,10 +121,33 @@ func Load(ctx context.Context, store citations.LinkerStore) (*Tables, error) {
 	slog.Info("loaded case years",
 		"cap_cases", len(years.CAP), "code_cases", len(years.Code), "er_cases", len(years.ER))
 
+	// The recorded names of the cases, compared with the case name printed
+	// before a citation (issue #323).
+	slog.Info("loading case names")
+	var names Names
+	if names.CAP, err = store.LoadCAPCaseNames(ctx); err != nil {
+		return nil, fmt.Errorf("could not load CAP case names: %w", err)
+	}
+	if names.ER, err = store.LoadERCaseNames(ctx); err != nil {
+		return nil, fmt.Errorf("could not load English Reports case names: %w", err)
+	}
+	// The recorded names go through the detectors' OCR corrections before
+	// they are compared, as the printed ones did (see Names.Rewrite).
+	ocr, err := store.LoadOCRCorrections(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("could not load OCR corrections: %w", err)
+	}
+	names.Rewrite = sources.NewOCRReplacer(ocr).Replace
+	if len(names.CAP) == 0 && len(names.ER) == 0 {
+		slog.Warn("no case names loaded; no link will be checked against the printed case name (issue #323)")
+	}
+	slog.Info("loaded case names", "cap_cases", len(names.CAP), "er_cases", len(names.ER), "ocr_corrections", len(ocr))
+
 	// Assemble the lookup tables, which also walks every loaded cite string once
 	// to build the reporter/volume indexes a no_match is attributed with.
 	slog.Info("indexing cite strings by reporter and volume")
 	t := NewTables(whitelist, diffvols, capCites, capShared, freelawCites, altAbbrs, codeCites, erCites, stubs, years)
+	t.SetNames(names)
 	stats := t.Stats()
 	slog.Info("indexed cite strings",
 		"us_reporters", stats.USReporters, "us_volumes", stats.USVolumes,

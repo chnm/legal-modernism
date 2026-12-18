@@ -26,16 +26,24 @@ type TierInfo struct {
 // source, the failure tiers by route in cascade order, then the statuses that
 // carry no tier. Each status family shares a hue, and within a family the
 // colour darkens with the directness of the match, or how early in the cascade
-// the failure came. The anachronistic tiers stand outside the failure ladder --
-// a case was found and refused on its date (#319) -- so each takes an off-ramp
-// shade of its route's hue.
+// the failure came. The anachronistic and name-mismatch tiers stand outside the
+// failure ladder -- a case was found and refused, on its date (#319) or its
+// name (#323) -- so each takes an off-ramp shade of its route's hue. The tiers
+// that link by the printed case name (#323) take a bluer green for CAP and a
+// lighter blue for the English Reports.
 var tierVocabulary = []TierInfo{
 	{citations.TierCAPDirect, citations.StatusLinkedCAP, "#0f5132", "matched a first-page cite in cap.citations"},
 	{citations.TierCAPSharedLongest, citations.StatusLinkedCAP, "#146c43", "matched a first-page cite several CAP cases share, to the longest of them (#359)"},
+	{citations.TierCAPSharedName, citations.StatusLinkedCAP, "#0b6b5c", "matched a first-page cite several CAP cases share, to the one of the printed case name (#323)"},
+	{citations.TierCAPNamePin, citations.StatusLinkedCAP, "#12897a", "a pin cite: the case of the printed name that begins before the cited page of the volume (#323)"},
+	{citations.TierCAPNamePage, citations.StatusLinkedCAP, "#4fb3a5", "a misprinted or misread page: the case of the printed name that begins after the cited page of the volume (#323)"},
 	{citations.TierCAPFreelaw, citations.StatusLinkedCAP, "#198754", "matched through the FreeLaw crosswalk"},
 	{citations.TierCAPAltSpelling, citations.StatusLinkedCAP, "#3fa76f", "matched cap.citations under an alternate spelling"},
 	{citations.TierCAPFreelawAltSpelling, citations.StatusLinkedCAP, "#75c79a", "matched the FreeLaw crosswalk under an alternate spelling"},
 	{citations.TierERDirect, citations.StatusLinkedEnglishReports, "#0a58ca", "matched an English Reports case"},
+	{citations.TierERSharedName, citations.StatusLinkedEnglishReports, "#3d7bd9", "matched a cite several English Reports cases share, to the one of the printed case name (#323)"},
+	{citations.TierERNamePin, citations.StatusLinkedEnglishReports, "#6c9ee6", "a pin cite: the case of the printed name that begins before the cited page of the volume (#323)"},
+	{citations.TierERNamePage, citations.StatusLinkedEnglishReports, "#9dbff0", "a misprinted or misread page: the case of the printed name that begins after the cited page of the volume (#323)"},
 	{citations.TierCodeDirect, citations.StatusLinkedCodeReporter, "#0dcaf0", "matched a code reporter entry"},
 	{citations.TierStubDirect, citations.StatusLinkedStub, "#ba02e8", "matched a stub case: a cite string no source holds, cited often enough to treat as a case (#248)"},
 	{citations.TierUSReporterAbsent, citations.StatusNoMatch, "#5c0a14", "no probed spelling of the reporter appears in any US source"},
@@ -45,12 +53,14 @@ var tierVocabulary = []TierInfo{
 	{citations.TierUSPageAbsent, citations.StatusNoMatch, "#e5626f", "reporter and volume present, no case begins on this page (a pin cite, or a case CAP lacks)"},
 	{citations.TierUSPageAmbiguous, citations.StatusNoMatch, "#ee929b", "several CAP cases begin on this page and none is longest (#359)"},
 	{citations.TierUSAnachronistic, citations.StatusNoMatch, "#c2185b", "a case was found, but decided after the citing treatise or opinion (#319)"},
+	{citations.TierUSNameMismatch, citations.StatusNoMatch, "#ad1457", "a case begins at the cite, but under another name than the one printed, and no case of the printed name is in the volume (#323)"},
 	{citations.TierUKReporterAbsent, citations.StatusNoMatch, "#7a2e0e", "the reporter does not appear in the English Reports index"},
 	{citations.TierUKVolumeAbsent, citations.StatusNoMatch, "#a0420f", "reporter present, this volume never appears"},
 	{citations.TierUKVolumeMissing, citations.StatusNoMatch, "#c45a12", "reporter present, but the citation carries no volume to look up"},
 	{citations.TierUKPageAbsent, citations.StatusNoMatch, "#e2761a", "reporter and volume present, no case begins on this page (a pin cite, or a case the corpus lacks)"},
 	{citations.TierUKPageAmbiguous, citations.StatusNoMatch, "#f09a4f", "the cite belongs to more than one English Reports case (#256)"},
 	{citations.TierUKAnachronistic, citations.StatusNoMatch, "#8d5524", "a case was found, but decided after the citing treatise or opinion (#319)"},
+	{citations.TierUKNameMismatch, citations.StatusNoMatch, "#6d4c41", "a case begins at the cite, but under another name than the one printed, and no case of the printed name is in the volume (#323)"},
 	{citations.StatusSkippedStatute, citations.StatusSkippedStatute, "#8fa4bd", "no tier: a regnal-year statute citation, never probed"},
 	{citations.StatusSkippedJunk, citations.StatusSkippedJunk, "#c9ced3", "no tier: the spelling is junk in the whitelist, never probed"},
 	{citations.StatusSkippedNotWhitelisted, citations.StatusSkippedNotWhitelisted, "#e0c36a", "no tier: the spelling is not in the whitelist, never probed"},

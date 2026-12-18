@@ -2,6 +2,8 @@ package citations
 
 import (
 	"context"
+
+	"github.com/lmullen/legal-modernism/go/sources"
 )
 
 // LinkerStore is the lookup tables every linker loads before it links anything:
@@ -79,4 +81,18 @@ type LinkerStore interface {
 	// for the same test: murrell_year, falling back to er_year where Murrell
 	// gives none.
 	LoadERCaseYears(ctx context.Context) (map[string]int, error)
+
+	// LoadCAPCaseNames loads cap.cases.name_abbreviation keyed by case id, for
+	// comparing with the case name printed before a citation (issue #323).
+	LoadCAPCaseNames(ctx context.Context) (map[int64]string, error)
+
+	// LoadERCaseNames loads the two names of each English Reports case keyed
+	// by id, for the same comparison.
+	LoadERCaseNames(ctx context.Context) (map[string]ERNames, error)
+
+	// LoadOCRCorrections loads legalhist.ocr_corrections, the substitutions
+	// the detectors apply to a document before detecting. The linker applies
+	// them to a recorded case name before comparing it with a printed one,
+	// which was read from the corrected text (issue #323).
+	LoadOCRCorrections(ctx context.Context) ([]*sources.OCRSubstitution, error)
 }

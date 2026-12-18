@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/lmullen/legal-modernism/go/citations"
+	"github.com/lmullen/legal-modernism/go/sources"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -61,6 +62,15 @@ func (f *fakeStore) LoadCodeReporterYears(context.Context) (map[int64]int, error
 	return nil, nil
 }
 func (f *fakeStore) LoadERCaseYears(context.Context) (map[string]int, error) { return nil, nil }
+func (f *fakeStore) LoadCAPCaseNames(context.Context) (map[int64]string, error) {
+	return nil, f.step("names")
+}
+func (f *fakeStore) LoadERCaseNames(context.Context) (map[string]citations.ERNames, error) {
+	return nil, nil
+}
+func (f *fakeStore) LoadOCRCorrections(context.Context) ([]*sources.OCRSubstitution, error) {
+	return nil, f.step("ocr")
+}
 
 func TestLoad(t *testing.T) {
 	std := "Mass."

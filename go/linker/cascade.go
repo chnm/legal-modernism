@@ -47,10 +47,26 @@ func linkCitation(c *citations.UnlinkedCitation, t *Tables) *citations.LinkResul
 	// only after a miss that says this was the wrong reporter (issue #358), or
 	// after any miss for a spelling whose two readings share their volume
 	// numbers (issue #331).
-	if second != nil && result.Status == citations.StatusNoMatch &&
+	if second == nil {
+		return result
+	}
+	if result.Status == citations.StatusNoMatch &&
 		(entry.FallbackAnyMiss || fallsBack(result.MatchTier)) {
 		fb := route(c, second, t, &citations.LinkResult{CitationID: c.ID})
 		if linkedToSource(fb.Status) {
+			return fb
+		}
+		return result
+	}
+	// The printed name is evidence of the reporter too (issue #323). When the
+	// spelling's own reading found no case, or found one of another name, and
+	// the other reading finds the case of the printed name, the other reading
+	// is what was meant: "1 Ves. 320" beside "Debenham v. Ox" is Vesey
+	// Senior, whatever case begins at that page of Vesey Junior. Only a name
+	// that agrees in full is evidence enough to change reporters.
+	if c.CaseName != "" && result.Status == citations.StatusNoMatch {
+		fb := route(c, second, t, &citations.LinkResult{CitationID: c.ID})
+		if linkedToSource(fb.Status) && (fb.NameCheck == NameFull.String() || fb.NameCheck == NameSingle.String()) {
 			return fb
 		}
 	}
@@ -174,6 +190,31 @@ func linkCAPThenCode(
 	// ambiguity rather than as a page no case begins on (issue #359).
 	ambiguous := false
 
+	// The case name printed before the citation, and what to do with a hit
+	// whose recorded name plainly differs from it (issue #323). Such a hit is
+	// a case that begins on the cited page, but not the case cited: the
+	// citation is a pin cite into a case that began earlier, or its page was
+	// misprinted or misread, and the page happens to begin another case. It
+	// is passed over rather than returned, so that the rest of the cascade can
+	// reach a case of the right name; doubted remembers it, and decides the
+	// tier if nothing else links. Every other grade links at once, as before:
+	// no name, or a name that agrees in whole or in part.
+	printed := t.printedName(c)
+	doubted := false
+	capHit := func(tier string, caseID int64, cite string) bool {
+		m := t.checkCAP(printed, caseID)
+		if m == NameMismatch {
+			doubted = true
+			return false
+		}
+		result.Status, result.MatchTier, result.NameCheck = citations.StatusLinkedCAP, tier, m.String()
+		result.CAPCaseID, result.CiteLinked = &caseID, &cite
+		return true
+	}
+	// The cite strings whose volumes are searched for the case of the printed
+	// name: the standard forms and the alternates.
+	var searched []string
+
 	// Run the whole cascade for the form we detected before trying the volume
 	// variant, so an existing link can never be rewired: the variant only ever
 	// turns a no_match into a link.
@@ -196,11 +237,9 @@ func linkCAPThenCode(
 
 		// Try CAP with the normalized cite
 		if caseID, ok := t.capCites[normalized]; ok && !untranslated && admits(gate, t.years.CAP, caseID) {
-			result.Status = citations.StatusLinkedCAP
-			result.MatchTier = citations.TierCAPDirect
-			result.CAPCaseID = &caseID
-			result.CiteLinked = &normalized
-			return result
+			if capHit(citations.TierCAPDirect, caseID, normalized) {
+				return result
+			}
 		}
 
 		// A cite several CAP cases share, which capCites leaves out (issue #359).
@@ -216,14 +255,28 @@ func linkCAPThenCode(
 		// in case another form or source resolves it. Skipped for an untranslated
 		// diffvols volume, for the same reason the direct probe is: the cite
 		// belongs to some other volume.
+		//
+		// The printed name, when there is one, is better evidence than the
+		// length: the case of that name among those sharing the page is the
+		// one cited (issue #323). Only when the name picks none is the longest
+		// taken, and then its name is checked like any other hit's.
 		if shared, ok := t.capShared[normalized]; ok && !untranslated {
 			left := admitted(gate, t.years.CAP, shared)
+			if !printed.empty() {
+				ids := make([]int64, len(left))
+				for i, sc := range left {
+					ids[i] = sc.ID
+				}
+				if caseID, m, ok := pickShared(ids, func(id int64) NameMatch { return t.checkCAP(printed, id) }); ok {
+					result.Status, result.MatchTier, result.NameCheck = citations.StatusLinkedCAP, citations.TierCAPSharedName, m.String()
+					result.CAPCaseID, result.CiteLinked = &caseID, &normalized
+					return result
+				}
+			}
 			if caseID, ok := longest(left); ok {
-				result.Status = citations.StatusLinkedCAP
-				result.MatchTier = citations.TierCAPSharedLongest
-				result.CAPCaseID = &caseID
-				result.CiteLinked = &normalized
-				return result
+				if capHit(citations.TierCAPSharedLongest, caseID, normalized) {
+					return result
+				}
 			} else if len(left) > 1 {
 				ambiguous = true
 			}
@@ -234,11 +287,9 @@ func linkCAPThenCode(
 		// The result is still a CAP link (status linked_cap), distinguished from a
 		// direct hit only by the tier.
 		if caseID, ok := t.freelawCites[normalized]; ok && !untranslated && admits(gate, t.years.CAP, caseID) {
-			result.Status = citations.StatusLinkedCAP
-			result.MatchTier = citations.TierCAPFreelaw
-			result.CAPCaseID = &caseID
-			result.CiteLinked = &normalized
-			return result
+			if capHit(citations.TierCAPFreelaw, caseID, normalized) {
+				return result
+			}
 		}
 
 		// The standard spelling itself, when the probes above were built
@@ -257,18 +308,14 @@ func linkCAPThenCode(
 		// #357; once it is gone, this is the probe that stands in its place.
 		if cleaned != normalized {
 			if caseID, ok := t.capCites[cleaned]; ok && admits(gate, t.years.CAP, caseID) {
-				result.Status = citations.StatusLinkedCAP
-				result.MatchTier = citations.TierCAPDirect
-				result.CAPCaseID = &caseID
-				result.CiteLinked = &cleaned
-				return result
+				if capHit(citations.TierCAPDirect, caseID, cleaned) {
+					return result
+				}
 			}
 			if caseID, ok := t.freelawCites[cleaned]; ok && admits(gate, t.years.CAP, caseID) {
-				result.Status = citations.StatusLinkedCAP
-				result.MatchTier = citations.TierCAPFreelaw
-				result.CAPCaseID = &caseID
-				result.CiteLinked = &cleaned
-				return result
+				if capHit(citations.TierCAPFreelaw, caseID, cleaned) {
+					return result
+				}
 			}
 		}
 
@@ -279,22 +326,22 @@ func linkCAPThenCode(
 		// against CAP first, then all of them against FreeLaw. A hit links to the
 		// CAP case (status linked_cap).
 		altCites := buildAltCites(f, entry, t.altAbbrs[*entry.ReporterStandard])
+		if !untranslated {
+			searched = append(searched, normalized)
+		}
+		searched = append(append(searched, cleaned), altCites...)
 		for i := range altCites {
 			if caseID, ok := t.capCites[altCites[i]]; ok && admits(gate, t.years.CAP, caseID) {
-				result.Status = citations.StatusLinkedCAP
-				result.MatchTier = citations.TierCAPAltSpelling
-				result.CAPCaseID = &caseID
-				result.CiteLinked = &altCites[i]
-				return result
+				if capHit(citations.TierCAPAltSpelling, caseID, altCites[i]) {
+					return result
+				}
 			}
 		}
 		for i := range altCites {
 			if caseID, ok := t.freelawCites[altCites[i]]; ok && admits(gate, t.years.CAP, caseID) {
-				result.Status = citations.StatusLinkedCAP
-				result.MatchTier = citations.TierCAPFreelawAltSpelling
-				result.CAPCaseID = &caseID
-				result.CiteLinked = &altCites[i]
-				return result
+				if capHit(citations.TierCAPFreelawAltSpelling, caseID, altCites[i]) {
+					return result
+				}
 			}
 		}
 
@@ -312,10 +359,33 @@ func linkCAPThenCode(
 		}
 	}
 
-	// Every exact form missed. A citation to an interior page of a case -- a pin
-	// cite -- is left a miss on purpose: page-range matching once linked those
-	// (issues #242 and #243), and most of the links were to the wrong case, so
-	// it was removed (issue #393).
+	// Every exact form missed, or hit a case of another name. A citation to an
+	// interior page of a case -- a pin cite -- cannot be linked by its page:
+	// page-range matching once linked those (issues #242 and #243), and most of
+	// the links were to the wrong case, so it was removed (issue #393). The
+	// printed name can link it: the case of that name in the cited volume is
+	// the case cited, whether it begins before the cited page (a pin cite) or
+	// after it (a page misprinted or misread) (issue #323).
+	if n, ok := t.capByName(printed, c.Page, searched, gate); ok {
+		result.Status, result.NameCheck = citations.StatusLinkedCAP, n.match.String()
+		result.MatchTier = citations.TierCAPNamePin
+		if n.page > c.Page {
+			result.MatchTier = citations.TierCAPNamePage
+		}
+		result.CAPCaseID, result.CiteLinked = &n.id, &n.cite
+		return result
+	}
+	// Nothing of the printed name was found, and the only case the cite
+	// reached has another name. That case is refused: measured against the
+	// pages read by Claude (issue #479), about three in four such links were
+	// to the wrong case, the citation being a pin cite or a misread number
+	// that lands on another case's first page.
+	if doubted {
+		result.Status = citations.StatusNoMatch
+		result.MatchTier = citations.TierUSNameMismatch
+		result.NameCheck = NameMismatch.String()
+		return result
+	}
 
 	// A case was found but refused as anachronistic. That outranks every tier
 	// below, each of which says no case was there to be found, and it rules
@@ -384,6 +454,12 @@ func linkEnglishReports(
 	// decides the tier only if nothing else links.
 	gate := newYearGate(c)
 
+	// The printed case name, as on the US route (issue #323): a hit on a case
+	// of another name is set aside while the case of the printed name is
+	// looked for.
+	printed := t.printedName(c)
+	doubted := false
+
 	// The English Reports are inconsistent about the redundant volume on
 	// single-volume nominate reporters: most are stored bare ("Cro Eliz 1") but
 	// some carry it ("1 Vern 1"), so try both forms.
@@ -395,16 +471,57 @@ func linkEnglishReports(
 			continue
 		}
 		if er.Ambiguous {
+			// Several cases begin on the page. The printed name picks the one
+			// cited, if it names exactly one of those the year gate admits
+			// (issue #323); otherwise the cite is as ambiguous as it was.
+			if !printed.empty() {
+				g := *gate
+				var ids []string
+				for _, id := range er.IDs {
+					if admits(&g, t.years.ER, id) {
+						ids = append(ids, id)
+					}
+				}
+				if id, m, ok := pickShared(ids, func(id string) NameMatch { return t.checkER(printed, id) }); ok {
+					result.Status, result.MatchTier, result.NameCheck = citations.StatusLinkedEnglishReports, citations.TierERSharedName, m.String()
+					result.ERCaseID, result.CiteLinked = &id, &cite
+					return result
+				}
+			}
 			ambiguous = true
 			continue
 		}
 		if !admits(gate, t.years.ER, er.ID) {
 			continue
 		}
-		result.Status = citations.StatusLinkedEnglishReports
-		result.MatchTier = citations.TierERDirect
+		m := t.checkER(printed, er.ID)
+		if m == NameMismatch {
+			doubted = true
+			continue
+		}
+		result.Status, result.MatchTier, result.NameCheck = citations.StatusLinkedEnglishReports, citations.TierERDirect, m.String()
 		result.ERCaseID = &er.ID
 		result.CiteLinked = &cite
+		return result
+	}
+
+	// The case of the printed name in the cited volume, as on the US route:
+	// a pin cite, or a page misprinted or misread.
+	if n, ok := t.erByName(printed, c.Page, probes, gate); ok {
+		result.Status, result.NameCheck = citations.StatusLinkedEnglishReports, n.match.String()
+		result.MatchTier = citations.TierERNamePin
+		if n.page > c.Page {
+			result.MatchTier = citations.TierERNamePage
+		}
+		result.ERCaseID, result.CiteLinked = &n.id, &n.cite
+		return result
+	}
+	// As on the US route, a case of another name is refused when nothing of
+	// the printed name was found.
+	if doubted {
+		result.Status = citations.StatusNoMatch
+		result.MatchTier = citations.TierUKNameMismatch
+		result.NameCheck = NameMismatch.String()
 		return result
 	}
 
