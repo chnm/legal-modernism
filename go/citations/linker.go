@@ -236,7 +236,7 @@ const (
 	TierUSPageAbsent      = "us_page_absent"      // reporter and volume present, page is not a first-page cite
 	TierUSPageAmbiguous   = "us_page_ambiguous"   // the cite is one several CAP cases share, none of them longest (#359)
 	TierUSAnachronistic   = "us_anachronistic"    // every case found was decided after the citing document
-	TierUSNameMismatch    = "us_name_mismatch"    // the case at the cite has another name than the one printed, and no case of that name is in the volume (#323)
+	TierUSNameMismatch    = "us_name_mismatch"    // the case at the cite has another name than the one printed, and no case of that name is in the volume (#323; refused and not kept, as decided on #498)
 
 	// no_match, UK route (English Reports).
 	TierUKReporterAbsent = "uk_reporter_absent"

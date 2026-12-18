@@ -87,6 +87,10 @@ const idemMaxGap = 300
 // shadows are removed. An idem form with nothing before it within idemMaxGap,
 // or with only another unresolved idem form before it, is left as it was
 // detected, for the whitelist to junk.
+//
+// Resolving them at all was decided on issue #498: it is wrong when the
+// citation before was not detected and an earlier one is taken, and on the
+// test pages Claude's readers agreed with 92% of the links it added.
 func ResolveIdem(cites []*Citation) {
 	ordered := make([]*Citation, len(cites))
 	copy(ordered, cites)
