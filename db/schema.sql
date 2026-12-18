@@ -944,6 +944,44 @@ CREATE TABLE english_reports.cases (
 
 
 --
+-- Name: murrell_title_moves; Type: TABLE; Schema: english_reports; Owner: -
+--
+
+CREATE TABLE english_reports.murrell_title_moves (
+    id text NOT NULL,
+    was_uid text,
+    was_year integer,
+    was_title text,
+    was_word_count integer,
+    entry_from text,
+    outcome text NOT NULL,
+    CONSTRAINT murrell_title_moves_check CHECK (((entry_from IS NULL) = (outcome = 'vacated'::text))),
+    CONSTRAINT murrell_title_moves_outcome_check CHECK ((outcome = ANY (ARRAY['filled'::text, 'replaced'::text, 'replaced_unplaced'::text, 'vacated'::text])))
+);
+
+
+--
+-- Name: TABLE murrell_title_moves; Type: COMMENT; Schema: english_reports; Owner: -
+--
+
+COMMENT ON TABLE english_reports.murrell_title_moves IS 'The records of english_reports.cases whose Murrell entry (murrell_uid, murrell_year, murrell_title, word_count) was moved because it named a neighbouring record on the same page of the reprint (issue #460), with the entry each had before.';
+
+
+--
+-- Name: COLUMN murrell_title_moves.entry_from; Type: COMMENT; Schema: english_reports; Owner: -
+--
+
+COMMENT ON COLUMN english_reports.murrell_title_moves.entry_from IS 'The record whose Murrell entry this record now carries; NULL when its entry was taken and none came.';
+
+
+--
+-- Name: COLUMN murrell_title_moves.outcome; Type: COMMENT; Schema: english_reports; Owner: -
+--
+
+COMMENT ON COLUMN english_reports.murrell_title_moves.outcome IS 'filled: had no entry and received one. replaced: received one, and its own went to another record. replaced_unplaced: received one, and its own had nowhere to go, so the was_ columns are its only copy. vacated: its entry went to another record and none came; it keeps murrell_year.';
+
+
+--
 -- Name: citations; Type: TABLE; Schema: freelaw; Owner: -
 --
 
@@ -1322,8 +1360,10 @@ CREATE TABLE legalhist.whitelist (
     junk boolean NOT NULL,
     fallback_standard text,
     fallback_any_miss boolean DEFAULT false NOT NULL,
+    junk_kind text,
     CONSTRAINT chk_whitelist_fallback CHECK (((fallback_standard IS NULL) OR ((reporter_standard IS NOT NULL) AND (fallback_standard <> reporter_standard)))),
     CONSTRAINT chk_whitelist_fallback_any_miss CHECK (((NOT fallback_any_miss) OR (fallback_standard IS NOT NULL))),
+    CONSTRAINT chk_whitelist_junk_kind CHECK (((junk_kind IS NULL) OR (junk AND (junk_kind = ANY (ARRAY['treatise'::text, 'periodical'::text, 'crossref'::text, 'date'::text, 'noise'::text, 'fragment'::text]))))),
     CONSTRAINT chk_whitelist_junk_no_standard CHECK ((NOT (junk AND (reporter_standard IS NOT NULL)))),
     CONSTRAINT chk_whitelist_nonjunk_has_standard CHECK ((junk OR (reporter_standard IS NOT NULL)))
 );
@@ -1334,6 +1374,39 @@ CREATE TABLE legalhist.whitelist (
 --
 
 COMMENT ON COLUMN legalhist.whitelist.fallback_any_miss IS 'Try fallback_standard after any miss of the spelling''s own reading, a page miss included, not only after a volume or anachronism miss (issue #331).';
+
+
+--
+-- Name: COLUMN whitelist.junk_kind; Type: COMMENT; Schema: legalhist; Owner: -
+--
+
+COMMENT ON COLUMN legalhist.whitelist.junk_kind IS 'What a junk spelling is, where that is known: treatise, periodical, crossref, date, noise or fragment. NULL on a spelling that is not junk, and on a junk spelling nobody has classified.';
+
+
+--
+-- Name: whitelist_state_readings; Type: TABLE; Schema: legalhist; Owner: -
+--
+
+CREATE TABLE legalhist.whitelist_state_readings (
+    reporter_found text NOT NULL,
+    jurisdiction text NOT NULL,
+    reporter_standard text NOT NULL,
+    CONSTRAINT chk_whitelist_state_readings_jurisdiction CHECK ((jurisdiction ~ '^[a-z]+:[a-z]+$'::text))
+);
+
+
+--
+-- Name: TABLE whitelist_state_readings; Type: COMMENT; Schema: legalhist; Owner: -
+--
+
+COMMENT ON TABLE legalhist.whitelist_state_readings IS 'What a reporter spelling means in the opinions of one jurisdiction, where that is another reporter than legalhist.whitelist gives it: "How." is How. Pr. in us:ny and Howard in us:ms (issue #522). The linker tries this reading first for a citation whose citing document is of the jurisdiction, and the whitelist''s when it finds no case.';
+
+
+--
+-- Name: COLUMN whitelist_state_readings.jurisdiction; Type: COMMENT; Schema: legalhist; Owner: -
+--
+
+COMMENT ON COLUMN legalhist.whitelist_state_readings.jurisdiction IS 'The citing document''s jurisdiction, a code of legalhist.cap_jurisdiction_codes.jurisdiction (us:ny).';
 
 
 --
@@ -2157,8 +2230,17 @@ CREATE TABLE moml_citations.citation_links (
     created_at timestamp with time zone DEFAULT now() NOT NULL,
     match_tier text,
     stub_cite text,
-    CONSTRAINT chk_citation_links_match_tier CHECK (((match_tier IS NULL) OR (match_tier = ANY (ARRAY['us_reporter_absent'::text, 'us_diffvols_missing'::text, 'us_volume_absent'::text, 'us_volume_missing'::text, 'us_page_absent'::text, 'us_page_ambiguous'::text, 'us_anachronistic'::text, 'uk_reporter_absent'::text, 'uk_volume_absent'::text, 'uk_volume_missing'::text, 'uk_page_absent'::text, 'uk_page_ambiguous'::text, 'uk_anachronistic'::text, 'cap_direct'::text, 'cap_shared_longest'::text, 'cap_freelaw'::text, 'cap_alt_spelling'::text, 'cap_freelaw_alt_spelling'::text, 'code_direct'::text, 'er_direct'::text, 'stub_direct'::text]))))
+    name_check text,
+    CONSTRAINT chk_citation_links_match_tier CHECK (((match_tier IS NULL) OR (match_tier = ANY (ARRAY['us_reporter_absent'::text, 'us_diffvols_missing'::text, 'us_volume_absent'::text, 'us_volume_missing'::text, 'us_page_absent'::text, 'us_page_ambiguous'::text, 'us_anachronistic'::text, 'us_name_mismatch'::text, 'uk_reporter_absent'::text, 'uk_volume_absent'::text, 'uk_volume_missing'::text, 'uk_page_absent'::text, 'uk_page_ambiguous'::text, 'uk_anachronistic'::text, 'uk_name_mismatch'::text, 'cap_direct'::text, 'cap_shared_longest'::text, 'cap_shared_name'::text, 'cap_name_pin'::text, 'cap_name_page'::text, 'cap_name_volume'::text, 'cap_pin_marked'::text, 'cap_name_spelling'::text, 'cap_freelaw'::text, 'cap_alt_spelling'::text, 'cap_freelaw_alt_spelling'::text, 'code_direct'::text, 'er_direct'::text, 'er_shared_name'::text, 'er_name_pin'::text, 'er_name_page'::text, 'er_name_volume'::text, 'er_name_spelling'::text, 'stub_direct'::text])))),
+    CONSTRAINT chk_citation_links_name_check CHECK (((name_check IS NULL) OR (name_check = ANY (ARRAY['full'::text, 'single'::text, 'partial'::text, 'mismatch'::text]))))
 );
+
+
+--
+-- Name: COLUMN citation_links.name_check; Type: COMMENT; Schema: moml_citations; Owner: -
+--
+
+COMMENT ON COLUMN moml_citations.citation_links.name_check IS 'How the case name printed before the citation (citations_unlinked.case_name) compared with the recorded name of the case linked or refused: full, single, partial or mismatch; NULL when there was nothing to compare (issue #323)';
 
 
 --
@@ -2736,7 +2818,9 @@ CREATE TABLE opinion_citations.citation_links (
     cite_normalized text,
     cite_linked text,
     created_at timestamp with time zone DEFAULT now() NOT NULL,
-    CONSTRAINT chk_citation_links_match_tier CHECK (((match_tier IS NULL) OR (match_tier = ANY (ARRAY['us_reporter_absent'::text, 'us_diffvols_missing'::text, 'us_volume_absent'::text, 'us_volume_missing'::text, 'us_page_absent'::text, 'us_page_ambiguous'::text, 'us_anachronistic'::text, 'uk_reporter_absent'::text, 'uk_volume_absent'::text, 'uk_volume_missing'::text, 'uk_page_absent'::text, 'uk_page_ambiguous'::text, 'uk_anachronistic'::text, 'cap_direct'::text, 'cap_shared_longest'::text, 'cap_freelaw'::text, 'cap_alt_spelling'::text, 'cap_freelaw_alt_spelling'::text, 'code_direct'::text, 'er_direct'::text, 'stub_direct'::text]))))
+    name_check text,
+    CONSTRAINT chk_citation_links_match_tier CHECK (((match_tier IS NULL) OR (match_tier = ANY (ARRAY['us_reporter_absent'::text, 'us_diffvols_missing'::text, 'us_volume_absent'::text, 'us_volume_missing'::text, 'us_page_absent'::text, 'us_page_ambiguous'::text, 'us_anachronistic'::text, 'us_name_mismatch'::text, 'uk_reporter_absent'::text, 'uk_volume_absent'::text, 'uk_volume_missing'::text, 'uk_page_absent'::text, 'uk_page_ambiguous'::text, 'uk_anachronistic'::text, 'uk_name_mismatch'::text, 'cap_direct'::text, 'cap_shared_longest'::text, 'cap_shared_name'::text, 'cap_name_pin'::text, 'cap_name_page'::text, 'cap_name_volume'::text, 'cap_pin_marked'::text, 'cap_name_spelling'::text, 'cap_freelaw'::text, 'cap_alt_spelling'::text, 'cap_freelaw_alt_spelling'::text, 'code_direct'::text, 'er_direct'::text, 'er_shared_name'::text, 'er_name_pin'::text, 'er_name_page'::text, 'er_name_volume'::text, 'er_name_spelling'::text, 'stub_direct'::text])))),
+    CONSTRAINT chk_citation_links_name_check CHECK (((name_check IS NULL) OR (name_check = ANY (ARRAY['full'::text, 'single'::text, 'partial'::text, 'mismatch'::text]))))
 );
 
 
@@ -2745,6 +2829,13 @@ CREATE TABLE opinion_citations.citation_links (
 --
 
 COMMENT ON TABLE opinion_citations.citation_links IS 'What each citation in citations_unlinked linked to, written by cite-linker-cap: the twin of moml_citations.citation_links, with the same columns, statuses and tiers. A self-citation, cap_case_id = citations_unlinked.cap_case (an opinion citing its own case, as by a parallel cite), is kept and not refused: the anachronism gate admits the same year. Links to legalhist.stub_cases (linked_stub) point at a registry this corpus only reads and never feeds, so a MOML stubs rebuild can leave them stale until these links are rebuilt.';
+
+
+--
+-- Name: COLUMN citation_links.name_check; Type: COMMENT; Schema: opinion_citations; Owner: -
+--
+
+COMMENT ON COLUMN opinion_citations.citation_links.name_check IS 'How the case name printed before the citation (citations_unlinked.case_name) compared with the recorded name of the case linked or refused: full, single, partial or mismatch; NULL when there was nothing to compare (issue #323)';
 
 
 --
@@ -3353,6 +3444,14 @@ ALTER TABLE ONLY english_reports.cases
 
 
 --
+-- Name: murrell_title_moves murrell_title_moves_pkey; Type: CONSTRAINT; Schema: english_reports; Owner: -
+--
+
+ALTER TABLE ONLY english_reports.murrell_title_moves
+    ADD CONSTRAINT murrell_title_moves_pkey PRIMARY KEY (id);
+
+
+--
 -- Name: citations citations_pkey; Type: CONSTRAINT; Schema: freelaw; Owner: -
 --
 
@@ -3438,6 +3537,14 @@ ALTER TABLE ONLY legalhist.stub_cases
 
 ALTER TABLE ONLY legalhist.textbooks_works
     ADD CONSTRAINT textbooks_works_pkey PRIMARY KEY (workid);
+
+
+--
+-- Name: whitelist_state_readings whitelist_state_readings_pkey; Type: CONSTRAINT; Schema: legalhist; Owner: -
+--
+
+ALTER TABLE ONLY legalhist.whitelist_state_readings
+    ADD CONSTRAINT whitelist_state_readings_pkey PRIMARY KEY (reporter_found, jurisdiction);
 
 
 --
@@ -4671,6 +4778,22 @@ ALTER TABLE ONLY cap_citations.pagerank
 
 
 --
+-- Name: murrell_title_moves murrell_title_moves_entry_from_fkey; Type: FK CONSTRAINT; Schema: english_reports; Owner: -
+--
+
+ALTER TABLE ONLY english_reports.murrell_title_moves
+    ADD CONSTRAINT murrell_title_moves_entry_from_fkey FOREIGN KEY (entry_from) REFERENCES english_reports.cases(id);
+
+
+--
+-- Name: murrell_title_moves murrell_title_moves_id_fkey; Type: FK CONSTRAINT; Schema: english_reports; Owner: -
+--
+
+ALTER TABLE ONLY english_reports.murrell_title_moves
+    ADD CONSTRAINT murrell_title_moves_id_fkey FOREIGN KEY (id) REFERENCES english_reports.cases(id);
+
+
+--
 -- Name: clusters_to_cap clusters_to_cap_cap_case_id_fkey; Type: FK CONSTRAINT; Schema: freelaw; Owner: -
 --
 
@@ -4716,6 +4839,22 @@ ALTER TABLE ONLY legalhist.whitelist
 
 ALTER TABLE ONLY legalhist.whitelist
     ADD CONSTRAINT fk_whitelist_reporter_standard FOREIGN KEY (reporter_standard) REFERENCES legalhist.reporters(reporter_standard);
+
+
+--
+-- Name: whitelist_state_readings fk_whitelist_state_readings_found; Type: FK CONSTRAINT; Schema: legalhist; Owner: -
+--
+
+ALTER TABLE ONLY legalhist.whitelist_state_readings
+    ADD CONSTRAINT fk_whitelist_state_readings_found FOREIGN KEY (reporter_found) REFERENCES legalhist.whitelist(reporter_found) ON UPDATE CASCADE ON DELETE CASCADE;
+
+
+--
+-- Name: whitelist_state_readings fk_whitelist_state_readings_standard; Type: FK CONSTRAINT; Schema: legalhist; Owner: -
+--
+
+ALTER TABLE ONLY legalhist.whitelist_state_readings
+    ADD CONSTRAINT fk_whitelist_state_readings_standard FOREIGN KEY (reporter_standard) REFERENCES legalhist.reporters(reporter_standard) ON UPDATE CASCADE;
 
 
 --
@@ -5126,4 +5265,21 @@ INSERT INTO sys_admin.migrations_dbmate (version) VALUES
     ('20261120020229'),
     ('20261120163920'),
     ('20261120214024'),
-    ('20261122190321');
+    ('20261122190321'),
+    ('20261201014306'),
+    ('20261201020808'),
+    ('20261201023152'),
+    ('20261201023744'),
+    ('20261201024043'),
+    ('20261201045402'),
+    ('20261201045403'),
+    ('20261201045404'),
+    ('20261201110535'),
+    ('20261218163124'),
+    ('20261218163834'),
+    ('20261218164356'),
+    ('20261218180914'),
+    ('20261218182034'),
+    ('20261218185113'),
+    ('20261218191033'),
+    ('20261218191035');
