@@ -182,7 +182,6 @@ reporter	29	Ned.		unlisted	F.	proposed: of 27 sampled 26 linked, name agrees 21,
 reporter	29	O. O. A.		unlisted	C.C.A.	proposed_unnamed: of 28 sampled 16 linked, name agrees 4, differs 2, first pages 18 against 5 by chance, stubs 0	18 O. O. A. 044
 reporter	29	Prob. & Div.		unlisted	L.R.P.D.	stubonly: of 19 sampled 0 linked, name agrees 0, differs 0, first pages 16 against 5 by chance, stubs 16	2 Prob. & Div. 193
 reporter	29	Sanf. Ch.		unlisted	Sand. Ch.	proposed: of 24 sampled 18 linked, name agrees 15, differs 0, first pages 16 against 2 by chance, stubs 0	2 Sanf. Ch. 494
-reporter	29	Stew		unlisted	Stew.	proposed_unnamed: of 15 sampled 8 linked, name agrees 5, differs 2, first pages 10 against 2 by chance, stubs 0	1 Stew 70
 reporter	29	Sun		unlisted	Hun	proposed: of 29 sampled 27 linked, name agrees 22, differs 0, first pages 25 against 6 by chance, stubs 0	9 Sun, 637
 reporter	28	Ad. & Ell. N. S.		unlisted	QB	proposed: of 24 sampled 23 linked, name agrees 18, differs 0, first pages 18 against 4 by chance, stubs 0	1 Ad. & Ell. N. S. 29
 reporter	28	Dev. & Bat. Law		unlisted	Dev. & Bat.	proposed: of 17 sampled 16 linked, name agrees 11, differs 1, first pages 15 against 6 by chance, stubs 0	2 Dev. & Bat. Law, 365
@@ -285,6 +284,7 @@ reporter	0	N. Y. State Rep.		N.Y.S.	N.Y. St. Rep.	by hand: the New York State Re
 reporter	0	Ohio L.		Ohio	Stat. Acts	by hand: the Ohio Laws ("66 Ohio L. 119"), not the Ohio Reports; none of 1,096 linked	
 reporter	0	Red.		Redf.	Redf. (then F.)	by hand: "147 Red. 598" is the Federal Reporter misread; Redfield has five volumes, so a higher one falls back	
 reporter	0	St. Rep.		N.Y.	N.Y. St. Rep.	by hand: the New York State Reporter; it was read as the New York Reports, which linked 1,665 of 17,137 in New York opinions	
+reporter	0	Stew		unlisted	Stew. (then Stewart)	by hand: Stewart's Alabama Reports, then Stewart's New Jersey Equity, as `Stew.` reads since issue #328; the two spellings must read alike	
 reporter	0	Texas Crim. App.		unlisted	Tex. Ct. App. (then Tex. Crim.)	by hand: volumes 1-30 are the Court of Appeals Reports and 31 on the Criminal Reports: one numbered series	
 reporter	0	ch.		Ch.	Stat. Acts	by hand: a chapter of a statute ("Laws 1909, ch. 15"), not the Chancery Division; 3,434 CAP and 13,501 treatise citations linked to stubs	
 state	4757	How.	us:ny	How.	How. Pr.	of 40 sampled 39 linked, name agrees 26, differs 0, first pages 31 against 8 by chance; as How. name agrees 0, differs 0	9 How. 342
@@ -297,7 +297,6 @@ state	703	L. R.	us:la	L.R.	La.	of 40 sampled 28 linked, name agrees 6, differs 0
 state	671	McC.	us:sc	Nott & McC.	McCord	of 40 sampled 30 linked, name agrees 21, differs 0, first pages 25 against 13 by chance; as Nott & McC. name agrees 0, differs 0	4 McC. 96
 state	559	S. R.	us:ny	Am. St. Rep.	N.Y. St. Rep.	of 40 sampled 35 linked, name agrees 27, differs 0, first pages 32 against 12 by chance; as Am. St. Rep. name agrees 0, differs 0	72 S. R. 584
 state	533	Ire.	us:nc	L.R.Ir.	Ired.	of 40 sampled 38 linked, name agrees 32, differs 0, first pages 33 against 11 by chance; as L.R.Ir. name agrees 0, differs 0	2 Ire. 239
-state	343	Green	us:nj	Green.	Green	of 37 sampled 30 linked, name agrees 21, differs 2, first pages 25 against 5 by chance; as Green. name agrees 0, differs 0	2 Green 288
 state	338	Howard	us:ny	Howard	How. Pr.	of 39 sampled 31 linked, name agrees 21, differs 2, first pages 31 against 9 by chance; as Howard name agrees 0, differs 0	3 Howard, 426
 state	309	Pick.	us:tn	Pick.	Pickle	of 39 sampled 33 linked, name agrees 18, differs 0, first pages 18 against 3 by chance; as Pick. name agrees 0, differs 0	11 Pick., 314
 state	306	Col.	us:tn	Colo.	Cold.	of 38 sampled 28 linked, name agrees 17, differs 0, first pages 22 against 5 by chance; as Colo. name agrees 0, differs 0	5 Col., 642
@@ -332,6 +331,7 @@ skipped	542	Tex. Crim. App.	us:tx	Tex. Crim.	Tex. Ct. App.	every spelling of eit
 skipped	500	Abb. Pr. N. S.	us:ny	Abb. Pr. (n.s.)	Abb. Pr.	CAP cites the new series as Abb. Pr.: reporter_cap of Abb. Pr. (n.s.); of 40 sampled 38 linked, name agrees 29, differs 0, first pages 36 against 14 by chance; as Abb. Pr. (n.s.) name agrees 0, differs 0	11 Abb. Pr. N. S. 378
 skipped	469	Am.		junk	A.B.R.	the beginning of several reporters' names; stubonly: of 39 sampled 0 linked, name agrees 0, differs 0, first pages 12 against 4 by chance, stubs 12	8 Am. 159
 skipped	396	Red.	us:us	Redf.	F.	made the fallback of Red. instead; of 40 sampled 38 linked, name agrees 29, differs 1, first pages 37 against 10 by chance; as Redf. name agrees 0, differs 0	147 Red. 598
+skipped	343	Green	us:nj	Green.	Green	Green's New Jersey Law is the first reading everywhere since issue #328; of 37 sampled 30 linked, name agrees 21, differs 2, first pages 25 against 5 by chance; as Green. name agrees 0, differs 0	2 Green 288
 skipped	325	Abb. N. S.	us:ny	Abb. Pr. (n.s.)	Abb. Pr.	as Abb. Pr. N. S.; of 40 sampled 36 linked, name agrees 27, differs 0, first pages 33 against 16 by chance; as Abb. Pr. (n.s.) name agrees 0, differs 0	12 Abb. N. S. 301
 skipped	245	Abb. Prac. (N. S.)	us:ny	Abb. Pr. (n.s.)	Abb. Pr.	as Abb. Pr. N. S.; of 38 sampled 37 linked, name agrees 29, differs 0, first pages 33 against 12 by chance; as Abb. Pr. (n.s.) name agrees 0, differs 0	10 Abb. Prac. (N. S.) 338
 skipped	109	Abb. (N. S.)	us:ny	Abb. Pr. (n.s.)	Abb. Pr.	as Abb. Pr. N. S.; of 35 sampled 33 linked, name agrees 21, differs 0, first pages 32 against 12 by chance; as Abb. Pr. (n.s.) name agrees 0, differs 0	3 Abb. (N. S.) 267

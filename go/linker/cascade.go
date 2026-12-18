@@ -74,6 +74,21 @@ func linkCitation(c *citations.UnlinkedCitation, t *Tables) *citations.LinkResul
 	if second == nil {
 		return result
 	}
+	// A stub says only that the string is cited often, and no source holds
+	// the reporter to say whose case it is. When the spelling's other reading
+	// finds, in a source, the case of the printed name, that is the better
+	// evidence of the reporter meant (issue #328): "3 H. L. 100" is the Law
+	// Reports' appeals first, but beside the name of the case at that page of
+	// Clark's House of Lords Cases it is Clark's.
+	if result.Status == citations.StatusLinkedStub {
+		if c.CaseName != "" {
+			fb := route(c, second, t, &citations.LinkResult{CitationID: c.ID})
+			if linkedToSource(fb.Status) && (fb.NameCheck == NameFull.String() || fb.NameCheck == NameSingle.String()) {
+				return fb
+			}
+		}
+		return result
+	}
 	if result.Status == citations.StatusNoMatch &&
 		(entry.FallbackAnyMiss || fallsBack(result.MatchTier)) {
 		fb := route(c, second, t, &citations.LinkResult{CitationID: c.ID})

@@ -28,7 +28,7 @@ SET ROLE = law_admin;
 --    their own, legalhist.whitelist_state_readings: in the opinions of this
 --    jurisdiction the spelling is this reporter. TestStateReadingProbe read
 --    the misses of every listed spelling, in every state where most of its
---    citations miss, as each reporter of that state. 37 readings are seeded.
+--    citations miss, as each reporter of that state. 36 readings are seeded.
 --    The linker tries the state's reporter first and, when it finds no case,
 --    reads the citation as it did before. The treatises have no citing state
 --    and are read as before.
@@ -270,7 +270,7 @@ FROM (VALUES
   ('St. & Por.', 'Stew. & P.', ''),
   ('St. Bep.', 'N.Y. St. Rep.', ''),
   ('St. Eep.', 'N.Y. St. Rep.', ''),
-  ('Stew', 'Stew.', ''),
+  ('Stew', 'Stew.', 'Stewart'),
   ('Stew. Eg.', 'Stewart', ''),
   ('Stew. Fq.', 'Stewart', ''),
   ('Sun', 'Hun', ''),
@@ -395,7 +395,6 @@ FROM (VALUES
   ('Eng. R.', 'us:ar', 'Eng.'),
   ('Foster', 'us:nh', 'Fost.'),
   ('Gil.', 'us:il', 'Gilm.'),
-  ('Green', 'us:nj', 'Green'),
   ('H. & McH.', 'us:md', 'Md.'),
   ('Harr.', 'us:nj', 'Harrison'),
   ('How.', 'us:ms', 'Howard'),

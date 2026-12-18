@@ -99,6 +99,20 @@ carry the right name only in `murrell_title` ("Chitty against Luxford" for
 Chitty v. Dendy; "Anonymous" for Calfe v. Nevil, 16820022; "Same v
 Fairclough" for London and Brighton Railway v. Wilson).
 
+Resolved 2026-12-18 (issue #460, Kellen Funk: move the title to the record
+that carries the name). A Murrell entry is the title, the year and the
+`word_count` together, and where several cases share a page of the reprint
+834 of them had been joined to a neighbouring record.
+`db/migrations/20261218180914_english-reports-slipped-titles.sql` moved them
+and recorded each in `english_reports.murrell_title_moves`. Three cases the
+readings had linked at the record with the entry moved with it, and their
+links were moved in the same migration: Colt v. Bishop of Coventry
+(17920644 to 17921247), Calfe v. Nevil (16820022 to 16820094) and Routh v.
+Weddell (17950650 to 17953010). The record ids given for those cases
+elsewhere in this file are the old ones. The per-page JSON records still
+hold the old ids, so a reload of `llm_links` from them must be followed by
+that migration's last `UPDATE`.
+
 ### 5. Whitelist readings that are wrong in an English treatise
 
 - `N. R.` is read as the New Reports of 1862–65; in a book of 1831 it is
