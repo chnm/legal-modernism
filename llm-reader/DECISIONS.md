@@ -150,7 +150,7 @@ in reporters held only as stubs. Issue #459
 3: Willes, Marshall's Common Pleas and Willmore, Wollaston & Davison got
 reporter rows; the cases missing from a reporter the English Reports hold
 (Colthirst v. Bejushin and Wimbish v. Tailbois in Plowden, Denison v.
-Richardson, Lewis v. Reilly, Colson v. Selby and four more) got stubs with
+Richardson, Lewis v. Reilly, Colson v. Selby and three more) got stubs with
 their names; and the year books got a reporter row for each reign and a
 stub for each folio cited, keyed `10 Y.B. Hen. VI 7`. 1,873 readings were
 linked to 88 stubs, and five Plowden cites were aligned to the Dyer records
