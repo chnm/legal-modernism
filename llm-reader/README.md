@@ -200,9 +200,12 @@ printed or OCR'd (562, 563, 661) is a misprint of 561, not a pin cite;
 the choice holds with or without "S. C.". Bridgwater v.
 Bythway, 3 Lev. 113, is the record at 3 Lev 113 (17970039), a separate
 report of the suit, not a pin cite into 3 Lev 109. Colt v. Bishop of
-Coventry (Hob. 140–164) is 17920644, the record with text (titled "De
-Termino Sancti Mich", with the case's name in `murrell_title`), not the
-empty 17921247. "Anon., 2 Salk. 519" (three Anonymous cases begin there)
+Coventry (Hob. 140–164) is 17921247, the record that carries the name,
+not 17920644, which is headed "De Termino Sancti Mich". (Until issue
+#460 the Murrell title and the `word_count` sat on 17920644 and the
+readings linked that record; the migration that moved them moved the
+links too, as it did for Calfe v. Nevil, Pop 185, now 16820094, and
+Routh v. Weddell, 3 Salk 285, now 17953010.) "Anon., 2 Salk. 519" (three Anonymous cases begin there)
 is 17950161, at `low`. Buckley v. Rice Thomas (Plowd. 118–128, in Plowden's
 missing pages) is Dyer's report, "Bulkeley v Thomas", 2 Dy 113 (17941482),
 linked at `medium`: Plow. 118, the report's first page, is not a pin

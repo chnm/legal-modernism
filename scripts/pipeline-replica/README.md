@@ -82,3 +82,10 @@ On 2026-12-01 the real database scored 46.6% recall and 92.5% precision on
 citations of a few thousand pages, so the registry it builds is a small part
 of the real one. Copy `legalhist.stub_cases` aside first and put it back
 after, without `TRUNCATE ... CASCADE`, which would empty `llm_links` too.
+
+## Other queries kept here
+
+`english-reports-slipped-titles.sql` chose the Murrell entries that issue
+#460 moved between records of `english_reports.cases`. It writes its working
+tables to `eval`, so it belongs on the replica; its header says how to rerun
+it.

@@ -243,6 +243,57 @@ func TestLinkCitation_PrintedNameChoosesTheReading(t *testing.T) {
 	assert.Equal(t, citations.TierUKNameMismatch, got.MatchTier)
 }
 
+// A stub of the first reading gives way to the second reading's case of the
+// printed name (issue #328). Bare "H. L." is the Law Reports' appeals, which
+// no source holds, and then Clark's House of Lords Cases.
+func TestLinkCitation_PrintedNameOverAStub(t *testing.T) {
+	lr, hlc := "L. R. H. L.", "HLC"
+	whitelist := map[string]*citations.WhitelistEntry{
+		"H. L.": {ReporterStandard: &lr, UK: true, FallbackAnyMiss: true,
+			Fallback: &citations.WhitelistEntry{ReporterStandard: &hlc, UK: true}},
+	}
+	erCites := map[string]citations.ERCase{
+		"3 HLC 100": {ID: "hlc-100", Cases: 1},
+		"3 HLC 200": {ID: "hlc-200", Cases: 1},
+	}
+	stubs := map[string]struct{}{"3 L. R. H. L. 100": {}}
+	tables := NewTables(whitelist, nil, nil, nil, nil, nil, nil, erCites, stubs, Years{})
+	tables.SetNames(Names{ER: map[string]citations.ERNames{
+		"hlc-100": {Title: "Egerton v Brownlow"},
+		"hlc-200": {Title: "Jeffreys v Boosey"},
+	}})
+	hl := func(page int, name string) citations.UnlinkedCitation {
+		c := citations.UnlinkedCitation{ID: uuid.New(), Volume: ptr(3), ReporterAbbr: "H. L.", Page: page, CaseName: name}
+		if name != "" {
+			c.CaseNameSource = citations.CaseNameDirect
+		}
+		return c
+	}
+
+	c := hl(100, "Egerton v. Brownlow")
+	got := tables.Link(&c)
+	assert.Equal(t, citations.StatusLinkedEnglishReports, got.Status, "the second reading holds the case of the printed name")
+	if assert.NotNil(t, got.ERCaseID) {
+		assert.Equal(t, "hlc-100", *got.ERCaseID)
+	}
+
+	c = hl(100, "")
+	got = tables.Link(&c)
+	assert.Equal(t, citations.StatusLinkedStub, got.Status, "with no name the stub stands")
+
+	c = hl(100, "Rylands v. Fletcher")
+	got = tables.Link(&c)
+	assert.Equal(t, citations.StatusLinkedStub, got.Status, "a name the second reading does not have leaves the stub")
+
+	// No stub at the page: the second reading is tried after any miss.
+	c = hl(200, "")
+	got = tables.Link(&c)
+	assert.Equal(t, citations.StatusLinkedEnglishReports, got.Status)
+	if assert.NotNil(t, got.ERCaseID) {
+		assert.Equal(t, "hlc-200", *got.ERCaseID)
+	}
+}
+
 // TestLinkCitation_PrintedNameInAnotherVolume covers issue #249: a citation
 // whose volume was misprinted, misread or left out is linked to the case of
 // the printed name that begins on the cited page of another volume of the

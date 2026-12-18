@@ -2,22 +2,30 @@
 --
 -- english_reports.cases carries two names: er_name, the title as the reprint
 -- prints it, and murrell_title, the short title of Murrell's index. For most
--- records they are the same case. For some they are not: `3 Salk 285` is
--- "Brown versus Burlace" in er_name and "Ruth v Weddall" in murrell_title,
--- and the record beside it on the same page of the reprint is "Ruth versus
--- Weddall" with no Murrell title. Where several short cases share one page of
--- the English Reports, the Murrell titles have slipped by one record.
+-- records they are the same case. Where several short cases share one page of
+-- the English Reports, Murrell's entries had been joined to the wrong record:
+-- `3 Salk 285` was "Brown versus Burlace" in er_name and "Ruth v Weddall" in
+-- murrell_title, and the record beside it was "Ruth versus Weddall" with no
+-- Murrell title.
+--
+-- db/migrations/20261218180914_english-reports-slipped-titles.sql moved 834
+-- of those entries to the record that carries the name, and
+-- english_reports.murrell_title_moves records each. This query is how they
+-- were first counted (701, before that migration), and what it lists now is
+-- what the migration left: records headed "Same v. ...", whose Murrell title
+-- may be their own; an entry more than one record could take; and a title
+-- that names a neighbour which already carries the same title.
 --
 -- The linker's name check (issue #323) reads both names and accepts either,
 -- so a record of this kind still passes for the right case, and also for a
 -- neighbour's name. Anything that shows or searches one name alone is misled.
 --
 -- The test is rough: a record disagrees when neither party of murrell_title
--- (its longest word of five letters or more) occurs in er_name. A party
--- spelled differently in the two (Legh, Leigh) counts as a disagreement, so
--- the first count is an upper bound; `sibling_has_the_name`, where another
--- record on the same page of the reprint carries both parties, is the slip
--- itself.
+-- (its last word in alphabetical order of five letters or more) occurs in
+-- er_name. A party spelled differently in the two (Legh, Leigh) counts as a
+-- disagreement, so the first count is an upper bound; `sibling_has_the_name`,
+-- where another record on the same page of the reprint carries both parties,
+-- is the slip itself.
 --
 -- The first result counts them; the second lists the slipped records with the
 -- neighbour that has the name.
