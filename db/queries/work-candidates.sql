@@ -18,7 +18,22 @@
 -- names an author with a work of three or more editions, but which is not in
 -- that work; and a volume set whose volumes Gale catalogued as two editions in
 -- different works. A pair the review decided to keep apart appears here too;
--- the migration's comment names those decisions. Read-only; run with LAW_CLAUDE.
+-- the migration's comment names those decisions, and
+-- 20261219161311_join-doubtful-works.sql (issue #336) the ones a second review
+-- reversed. That review's rule is to be generous: the same author on the same
+-- subject is one work. Its exception is the gloss, a book that presents itself
+-- as a separate work on another author's text, which keeps a work of its own
+-- (moml.works.gloss, shown here as gloss_a and gloss_b): a pair of a gloss and
+-- the work it glosses belongs apart.
+--
+-- Every pair this listed on 2026-12-19, 1,285 of them, was read for issue #532,
+-- and 20261219163738_join-candidate-works.sql joined the works the rule
+-- settles. The 907 pairs it lists since are the ones left apart: different
+-- subjects, different occasions, different authors, and the doubtful joins put
+-- to the review (one author's separate pamphlets on one question; twin
+-- treatises on parallel subjects; two distinct books in one field). A pair
+-- that appears here for the first time after that date has not been read.
+-- Read-only; run with LAW_CLAUDE.
 
 WITH keys AS (
   SELECT e.bibliographicid, e.work_id, e.author,
@@ -80,7 +95,9 @@ WITH keys AS (
 )
 SELECT c.reason,
        c.work_a, sa.editions AS editions_a, sa.first_year AS year_a, wa.author AS author_a, wa.title AS title_a,
-       c.work_b, sb.editions AS editions_b, sb.first_year AS year_b, wb.author AS author_b, wb.title AS title_b
+       wa.gloss AS gloss_a,
+       c.work_b, sb.editions AS editions_b, sb.first_year AS year_b, wb.author AS author_b, wb.title AS title_b,
+       wb.gloss AS gloss_b
 FROM (SELECT * FROM similar_titles UNION SELECT * FROM name_refs UNION SELECT * FROM cross_sets) c
 JOIN moml.works wa ON wa.work_id = c.work_a
 JOIN moml.works wb ON wb.work_id = c.work_b

@@ -25,6 +25,7 @@ type WorkListItem struct {
 	Editions    int // treatise editions
 	AllEditions int // every edition of the work in MOML
 	Derivative  int
+	Gloss       bool // a separate work on another author's text (moml.works.gloss)
 	FirstYear   *int
 	LastYear    *int
 	US          bool
@@ -92,7 +93,7 @@ const worksPageSize = 100
 func (s *server) getWorks(ctx context.Context, q, jur, sort string, limit, offset int) ([]WorkListItem, int, error) {
 	slog.Debug("querying works", "q", q, "jurisdiction", jur, "sort", sort, "limit", limit, "offset", offset)
 	query := `
-	SELECT w.work_id, w.title, w.author,
+	SELECT w.work_id, w.title, w.author, w.gloss,
 	       c.editions, c.all_editions, c.derivative_editions, c.first_year, c.last_year, c.us, c.uk,
 	       c.cites, c.linked, c.cases,
 	       count(*) OVER() AS total
@@ -105,7 +106,7 @@ func (s *server) getWorks(ctx context.Context, q, jur, sort string, limit, offse
 	total := 0
 	items, err := collect(ctx, s.db, query, []any{q, limit, offset}, func(rows pgx.Rows) (WorkListItem, error) {
 		var w WorkListItem
-		err := rows.Scan(&w.WorkID, &w.Title, &w.Author, &w.Editions, &w.AllEditions, &w.Derivative,
+		err := rows.Scan(&w.WorkID, &w.Title, &w.Author, &w.Gloss, &w.Editions, &w.AllEditions, &w.Derivative,
 			&w.FirstYear, &w.LastYear, &w.US, &w.UK, &w.Cites, &w.Linked, &w.Cases, &total)
 		return w, err
 	})
@@ -276,6 +277,7 @@ type WorkDetail struct {
 	WorkID   int
 	Title    string
 	Author   *string
+	Gloss    bool // a separate work on another author's text (moml.works.gloss)
 	Counts   *WorkListItem
 	Editions []WorkEdition
 	Outside  int // editions outside the treatise view
@@ -334,7 +336,7 @@ func (s *server) handleWork(w http.ResponseWriter, r *http.Request) {
 	defer cancel()
 
 	d := WorkDetail{WorkID: id}
-	err = s.db.QueryRow(ctx, `SELECT title, author FROM moml.works WHERE work_id = $1`, id).Scan(&d.Title, &d.Author)
+	err = s.db.QueryRow(ctx, `SELECT title, author, gloss FROM moml.works WHERE work_id = $1`, id).Scan(&d.Title, &d.Author, &d.Gloss)
 	if isNoRows(err) {
 		s.notFound(w, r, "There is no work with that id.")
 		return
@@ -397,12 +399,12 @@ func (s *server) handleWork(w http.ResponseWriter, r *http.Request) {
 func (s *server) getWorkCounts(ctx context.Context, workID int) (*WorkListItem, error) {
 	var c WorkListItem
 	err := s.db.QueryRow(ctx, `
-		SELECT c.work_id, w.title, w.author, c.editions, c.all_editions, c.derivative_editions,
+		SELECT c.work_id, w.title, w.author, w.gloss, c.editions, c.all_editions, c.derivative_editions,
 		       c.first_year, c.last_year, c.us, c.uk, c.cites, c.linked, c.cases
 		FROM moml_citations.work_citation_counts c
 		JOIN moml.works w ON w.work_id = c.work_id
 		WHERE c.work_id = $1`, workID).Scan(
-		&c.WorkID, &c.Title, &c.Author, &c.Editions, &c.AllEditions, &c.Derivative,
+		&c.WorkID, &c.Title, &c.Author, &c.Gloss, &c.Editions, &c.AllEditions, &c.Derivative,
 		&c.FirstYear, &c.LastYear, &c.US, &c.UK, &c.Cites, &c.Linked, &c.Cases)
 	if isNoRows(err) {
 		return nil, nil

@@ -39,6 +39,7 @@ type EditionDetail struct {
 	Collation        *string
 	WorkID           int
 	WorkTitle        string
+	WorkGloss        bool // the work is a gloss on another author's text
 	Subjects         []string
 	LoCHeadings      []string
 	Links            SourceLinks
@@ -164,7 +165,7 @@ func (s *server) getEditionHeader(ctx context.Context, id string) (*EditionDetai
 	var productLink *string
 	err := s.db.QueryRow(ctx, `
 		SELECT e.author, e.author_role, e.publication_place, e.total_volumes, e.book_collation, e.derivative,
-		       e.work_id, w.title,
+		       e.work_id, w.title, w.gloss,
 		       v.title, v.edition_statement, v.imprint, v.year, v.product_link,
 		       (SELECT t.jurisdiction FROM moml.treatises t WHERE t.bibliographicid = e.bibliographicid),
 		       e.copy_of,
@@ -181,7 +182,7 @@ func (s *server) getEditionHeader(ctx context.Context, id string) (*EditionDetai
 		) v ON true
 		WHERE e.bibliographicid = $1`, id).Scan(
 		&d.Author, &d.AuthorRole, &d.Place, &d.TotalVolumes, &d.Collation, &d.Derivative,
-		&d.WorkID, &d.WorkTitle,
+		&d.WorkID, &d.WorkTitle, &d.WorkGloss,
 		&d.Title, &d.EditionStatement, &d.Imprint, &d.Year, &productLink, &d.Jurisdiction,
 		&d.CopyOf, &d.ScannedBy)
 	if isNoRows(err) {

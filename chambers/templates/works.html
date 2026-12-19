@@ -3,7 +3,9 @@
     <p class="small text-secondary mb-2">
         Every work with at least one edition in the treatise view, US and UK. A work is a treatise across
         all its editions, later editors' revisions, translations and derivatives included; only its
-        editions in the treatise view are counted here. Click a work for its editions and the cases they cite.
+        editions in the treatise view are counted here. A gloss, a book that presents itself as a separate
+        work on another author's text, is a work of its own and is flagged. Click a work for its editions
+        and the cases they cite.
     </p>
 
     <form method="get" class="row g-2 align-items-center mb-2">
@@ -52,7 +54,7 @@
         {{range $i, $w := .Items}}
             <tr>
                 <td class="num text-secondary small">{{add $from $i}}</td>
-                <td class="title-col"><a href="{{$w.URL}}">{{$w.Title}}</a></td>
+                <td class="title-col"><a href="{{$w.URL}}">{{$w.Title}}</a>{{if $w.Gloss}} <span class="badge text-bg-light" title="A separate work on another author's text: founded on it, a commentary on it, an analysis of it or selections from it">gloss</span>{{end}}</td>
                 <td class="small text-secondary">{{ptrOr $w.Author "&mdash;"}}</td>
                 <td class="num">{{$w.Editions}}{{if ne $w.Editions $w.AllEditions}} <span class="text-secondary small">of {{$w.AllEditions}}</span>{{end}}</td>
                 <td class="small">{{$w.Years}}</td>

@@ -1837,7 +1837,8 @@ COMMENT ON TABLE moml.volume_sets IS 'For each volume of a multi-volume set, its
 CREATE TABLE moml.works (
     work_id integer NOT NULL,
     author text,
-    title text NOT NULL
+    title text NOT NULL,
+    gloss boolean DEFAULT false NOT NULL
 );
 
 
@@ -1859,7 +1860,14 @@ COMMENT ON COLUMN moml.works.author IS 'First author of the work''s principal ed
 -- Name: COLUMN works.title; Type: COMMENT; Schema: moml; Owner: -
 --
 
-COMMENT ON COLUMN moml.works.title IS 'Main title of the work''s principal edition.';
+COMMENT ON COLUMN moml.works.title IS 'Main title of the work''s principal edition, or a title given by hand to a work that joins books with different titles.';
+
+
+--
+-- Name: COLUMN works.gloss; Type: COMMENT; Schema: moml; Owner: -
+--
+
+COMMENT ON COLUMN moml.works.gloss IS 'True when the work is a gloss: a book that presents itself as a separate work on another author''s text (founded on it, a commentary on it, an analysis of it or selections from it). A gloss is a work of its own, never an edition or a derivative of the work it glosses.';
 
 
 --
@@ -5282,4 +5290,6 @@ INSERT INTO sys_admin.migrations_dbmate (version) VALUES
     ('20261218182034'),
     ('20261218185113'),
     ('20261218191033'),
-    ('20261218191035');
+    ('20261218191035'),
+    ('20261219161311'),
+    ('20261219163738');
