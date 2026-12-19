@@ -94,21 +94,10 @@ func Load(ctx context.Context, store citations.LinkerStore) (*Tables, error) {
 		"unambiguous", erUnambiguous,
 		"ambiguous", len(erCites)-erUnambiguous)
 
-	// The stub registry is built from both linkers' misses (make db-stubs,
-	// issue #346), so on the first run after a re-detection it is empty or
-	// stale; that is expected, and the truncate-and-relink that follows
-	// db-stubs is what links the citations to it. Warn rather than fail so the
-	// pipeline order is visible in the log without blocking a run that does
-	// not need it.
-	slog.Info("loading stub cases")
-	stubs, err := store.LoadStubCases(ctx)
-	if err != nil {
-		return nil, fmt.Errorf("could not load stub cases: %w", err)
-	}
-	if len(stubs) == 0 {
-		slog.Warn("no stub cases loaded; citations to reporters no source covers stay no_match — the registry is built by make db-stubs from the linkers' misses, then a truncate and relink links citations to it")
-	}
-	slog.Info("loaded stub cases", "entries", len(stubs))
+	// The stubs someone identified, which stand in for cases a source lacks
+	// (issue #459). The rest of the registry is not read: the cascade makes
+	// a stub for a citation whose reporter no source holds (issue #533).
+	slog.Info("loading named stub cases")
 	namedStubs, err := store.LoadNamedStubCases(ctx)
 	if err != nil {
 		return nil, fmt.Errorf("could not load named stub cases: %w", err)
@@ -156,8 +145,7 @@ func Load(ctx context.Context, store citations.LinkerStore) (*Tables, error) {
 	// Assemble the lookup tables, which also walks every loaded cite string once
 	// to build the reporter/volume indexes a no_match is attributed with.
 	slog.Info("indexing cite strings by reporter and volume")
-	t := NewTables(whitelist, diffvols, capCites, capShared, freelawCites, altAbbrs, codeCites, erCites, stubs, years)
-	t.namedStubs = stubIndex(namedStubs)
+	t := NewTables(whitelist, diffvols, capCites, capShared, freelawCites, altAbbrs, codeCites, erCites, namedStubs, years)
 	t.SetNames(names)
 
 	// The reporters' titles, for reading a spelling nothing lists by the case

@@ -176,6 +176,19 @@ type UnlinkedCitation struct {
 	CaseNameSource string
 }
 
+// StubCase is the identity of a stub case, a row of legalhist.stub_cases: a
+// case no source holds, known only by its citation. Cite is the key, built
+// from the other fields as "[{vol_year}] {volume} {reporter_standard} {page}";
+// VolYear is the citation year that keys a reporter cited by year, and Volume
+// is nil only when there is one.
+type StubCase struct {
+	Cite             string
+	ReporterStandard string
+	VolYear          *int
+	Volume           *int
+	Page             int
+}
+
 // LinkResult records the outcome of attempting to link a single citation.
 type LinkResult struct {
 	CitationID     uuid.UUID
@@ -185,6 +198,12 @@ type LinkResult struct {
 	CodeReporterID *int64
 	ERCaseID       *string
 	StubCite       *string // legalhist.stub_cases key, set only for StatusLinkedStub
+	// Stub is the stub case the cascade made for this citation, when the link
+	// is to one it made (issue #533): the row of legalhist.stub_cases that
+	// StubCite names, which the ledger registers before it saves the link.
+	// Nil for every other result, a link to a stub someone identified
+	// included, since that row is already in the registry.
+	Stub           *StubCase
 	CiteCleaned    *string // reporter abbreviation standardized via whitelist; nil for skipped
 	CiteNormalized *string // after diffvols transformation (equals CiteCleaned if no transformation); nil for skipped
 	CiteLinked     *string // the cite string that matched, nil if no match
@@ -212,15 +231,17 @@ const (
 	StatusLinkedCAP            = "linked_cap"
 	StatusLinkedCodeReporter   = "linked_code_reporter"
 	StatusLinkedEnglishReports = "linked_english_reports"
-	// StatusLinkedStub: the citation names a case no source holds, but the
-	// cite string recurs across the corpus often enough that
-	// legalhist.stub_cases carries a record for it (issue #248). The link
-	// carries less than a link to a real case -- the record knows only the
-	// cite string and how often it is cited -- which is why it has its own
-	// status rather than borrowing one of the source-backed ones. It still
-	// matches the linked% pattern every dashboard consumer keys on, by
-	// design: a stub link is a citation found, and match_tier is what splits
-	// it out.
+	// StatusLinkedStub: the citation names a case no source holds, and the
+	// link is to its row of legalhist.stub_cases, the registry of such cases
+	// (issue #248). The linker makes the row itself, for every citation with
+	// a volume and a page whose reporter is in no source (issue #533), so a
+	// stub says only that the string was cited, once or a thousand times;
+	// whoever reads the registry counts a stub's links and takes the stubs
+	// cited often. The link carries less than a link to a real case -- the
+	// record knows only the cite string -- which is why it has its own status
+	// rather than borrowing one of the source-backed ones. It still matches
+	// the linked% pattern every dashboard consumer keys on, by design: a stub
+	// link is a citation found, and match_tier is what splits it out.
 	StatusLinkedStub            = "linked_stub"
 	StatusSkippedNotWhitelisted = "skipped_not_whitelisted"
 	StatusSkippedJunk           = "skipped_junk"
@@ -283,7 +304,7 @@ const (
 	TierCAPFreelawAltSpelling = "cap_freelaw_alt_spelling" // freelaw.cite_to_cap, under an alternate
 	TierCodeDirect            = "code_direct"              // legalhist.code_reporter, under the cleaned cite
 	TierERDirect              = "er_direct"                // english_reports.cases
-	TierStubDirect            = "stub_direct"              // legalhist.stub_cases, under the cleaned cite (#248)
+	TierStubDirect            = "stub_direct"              // legalhist.stub_cases: a stub made from the citation, or one someone identified (#248, #533)
 
 	// linked_*, by the printed case name (#323). The cite alone did not
 	// settle the case: several cases share it, or the page it names begins no

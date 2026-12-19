@@ -244,11 +244,15 @@ func TestLinkCitation_PrintedNameChoosesTheReading(t *testing.T) {
 }
 
 // A stub of the first reading gives way to the second reading's case of the
-// printed name (issue #328). Bare "H. L." is the Law Reports' appeals, which
-// no source holds, and then Clark's House of Lords Cases.
+// printed name (issue #328). Bare "H. Lds." is here the Law Reports' appeals,
+// which no source holds, and then Clark's House of Lords Cases.
 func TestLinkCitation_PrintedNameOverAStub(t *testing.T) {
 	lr, hlc := "L. R. H. L.", "HLC"
 	whitelist := map[string]*citations.WhitelistEntry{
+		"H. Lds.": {ReporterStandard: &lr, UK: true,
+			Fallback: &citations.WhitelistEntry{ReporterStandard: &hlc, UK: true}},
+		// The same two readings, for a spelling that falls back after any
+		// miss, as the whitelist has "H. L.".
 		"H. L.": {ReporterStandard: &lr, UK: true, FallbackAnyMiss: true,
 			Fallback: &citations.WhitelistEntry{ReporterStandard: &hlc, UK: true}},
 	}
@@ -256,48 +260,60 @@ func TestLinkCitation_PrintedNameOverAStub(t *testing.T) {
 		"3 HLC 100": {ID: "hlc-100", Cases: 1},
 		"3 HLC 200": {ID: "hlc-200", Cases: 1},
 	}
-	stubs := map[string]struct{}{"3 L. R. H. L. 100": {}}
-	tables := NewTables(whitelist, nil, nil, nil, nil, nil, nil, erCites, stubs, Years{})
+	tables := NewTables(whitelist, nil, nil, nil, nil, nil, nil, erCites, nil, Years{})
 	tables.SetNames(Names{ER: map[string]citations.ERNames{
 		"hlc-100": {Title: "Egerton v Brownlow"},
 		"hlc-200": {Title: "Jeffreys v Boosey"},
 	}})
-	hl := func(page int, name string) citations.UnlinkedCitation {
-		c := citations.UnlinkedCitation{ID: uuid.New(), Volume: ptr(3), ReporterAbbr: "H. L.", Page: page, CaseName: name}
+	hl := func(abbr string, page int, name string) citations.UnlinkedCitation {
+		c := citations.UnlinkedCitation{ID: uuid.New(), Volume: ptr(3), ReporterAbbr: abbr, Page: page, CaseName: name}
 		if name != "" {
 			c.CaseNameSource = citations.CaseNameDirect
 		}
 		return c
 	}
 
-	c := hl(100, "Egerton v. Brownlow")
+	c := hl("H. Lds.", 100, "Egerton v. Brownlow")
 	got := tables.Link(&c)
 	assert.Equal(t, citations.StatusLinkedEnglishReports, got.Status, "the second reading holds the case of the printed name")
 	if assert.NotNil(t, got.ERCaseID) {
 		assert.Equal(t, "hlc-100", *got.ERCaseID)
 	}
+	assert.Nil(t, got.Stub, "the first reading's stub is not carried onto the second reading's link")
 
-	c = hl(100, "")
+	c = hl("H. Lds.", 100, "")
 	got = tables.Link(&c)
 	assert.Equal(t, citations.StatusLinkedStub, got.Status, "with no name the stub stands")
+	if assert.NotNil(t, got.Stub) {
+		assert.Equal(t, "3 L. R. H. L. 100", got.Stub.Cite)
+	}
 
-	c = hl(100, "Rylands v. Fletcher")
+	c = hl("H. Lds.", 100, "Rylands v. Fletcher")
 	got = tables.Link(&c)
 	assert.Equal(t, citations.StatusLinkedStub, got.Status, "a name the second reading does not have leaves the stub")
 
-	// No stub at the page: the second reading is tried after any miss.
-	c = hl(200, "")
+	// A spelling that falls back after any miss: a stub is a miss in every
+	// source, so the second reading's case at the cite is taken with no name
+	// to support it (issue #533), and the stub stands where there is none.
+	c = hl("H. L.", 200, "")
 	got = tables.Link(&c)
 	assert.Equal(t, citations.StatusLinkedEnglishReports, got.Status)
 	if assert.NotNil(t, got.ERCaseID) {
 		assert.Equal(t, "hlc-200", *got.ERCaseID)
 	}
+	c = hl("H. L.", 150, "")
+	got = tables.Link(&c)
+	assert.Equal(t, citations.StatusLinkedStub, got.Status, "no case of the second reading at the page")
+	if assert.NotNil(t, got.StubCite) {
+		assert.Equal(t, "3 L. R. H. L. 150", *got.StubCite)
+	}
 }
 
 // A stub someone identified stands in for a case missing from a reporter a
 // source holds (issue #459): the English Reports hold 14 East and skip
-// Denison v. Richardson at page 291. A stub minted by count never does, since
-// in a held reporter it is as likely a pin cite into a case that is there.
+// Denison v. Richardson at page 291. The cascade makes no stub of its own
+// there, since a miss in a held reporter is as likely a pin cite into a case
+// that is there.
 func TestLinkCitation_NamedStubFillsAGap(t *testing.T) {
 	east, plowden := "East", "Plowden"
 	whitelist := map[string]*citations.WhitelistEntry{
@@ -311,10 +327,8 @@ func TestLinkCitation_NamedStubFillsAGap(t *testing.T) {
 		"1 Plowden 131": {ID: "browning", Cases: 1},
 		"2 Plowden 450": {ID: "part-two", Cases: 1},
 	}
-	// The registry holds both kinds; only the first two are named.
-	stubs := map[string]struct{}{"14 East 291": {}, "1 Plowden 21": {}, "14 East 295": {}, "14 East 310": {}}
-	tables := NewTables(whitelist, nil, nil, nil, nil, nil, nil, erCites, stubs, Years{})
-	tables.namedStubs = stubIndex{"14 East 291": {}, "1 Plowden 21": {}, "14 East 310": {}}
+	identified := map[string]struct{}{"14 East 291": {}, "1 Plowden 21": {}, "14 East 310": {}}
+	tables := NewTables(whitelist, nil, nil, nil, nil, nil, nil, erCites, identified, Years{})
 	cite := func(vol *int, abbr string, page int) *citations.LinkResult {
 		c := citations.UnlinkedCitation{ID: uuid.New(), Volume: vol, ReporterAbbr: abbr, Page: page}
 		return tables.Link(&c)
@@ -330,7 +344,7 @@ func TestLinkCitation_NamedStubFillsAGap(t *testing.T) {
 	assert.Equal(t, citations.StatusLinkedEnglishReports, got.Status, "the source's own case comes first")
 
 	got = cite(ptr(14), "East", 295)
-	assert.Equal(t, citations.StatusNoMatch, got.Status, "a stub with no name is not used in a held reporter")
+	assert.Equal(t, citations.StatusNoMatch, got.Status, "no stub is made in a held reporter")
 	assert.Equal(t, citations.TierUKPageAbsent, got.MatchTier)
 
 	got = cite(ptr(14), "East", 310)

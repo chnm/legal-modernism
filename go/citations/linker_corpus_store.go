@@ -21,7 +21,9 @@ var ErrNoCorpus = errors.New("citations: corpus store built without a corpus; us
 // columns apart from the citing key, so the two stores differ only in their
 // SQL. Everything a linker reads that is not about one corpus -- the whitelist,
 // the CAP, FreeLaw, code reporter and English Reports cite strings, the page
-// spans, the stubs and the years -- stays on LinkerDBStore.
+// spans, the identified stubs and the years -- stays on LinkerDBStore. The one
+// table a ledger writes that is not its own is legalhist.stub_cases, the
+// registry both corpora's stub links point at (SaveLinkResults).
 type CorpusStore struct {
 	DB     *pgxpool.Pool
 	stream string // the anti-join that delivers the unprocessed citations
@@ -201,6 +203,20 @@ func linksInsertSQL(table string) string {
 	ON CONFLICT (citation_id) DO NOTHING`
 }
 
+// stubsInsertSQL registers the stub cases a batch of results links to, in
+// legalhist.stub_cases, which both corpora share. A stub another batch or the
+// other corpus already registered is left as it is, with the created_at of
+// its first registration. The rows go in in the order of their key: two
+// batches that insert the same stubs in different orders could each wait on a
+// row the other holds.
+const stubsInsertSQL = `
+	INSERT INTO legalhist.stub_cases (cite, reporter_standard, vol_year, volume, page)
+	SELECT u.cite, u.reporter_standard, u.vol_year, u.volume, u.page
+	FROM unnest($1::text[], $2::text[], $3::integer[], $4::integer[], $5::integer[])
+		AS u(cite, reporter_standard, vol_year, volume, page)
+	ORDER BY u.cite
+	ON CONFLICT DO NOTHING`
+
 // streamPlanSQL is run before the stream query, in its transaction; see
 // StreamUnprocessedCitations.
 const streamPlanSQL = `SET LOCAL enable_nestloop = off`
@@ -289,12 +305,21 @@ func (s *CorpusStore) StreamUnprocessedCitations(ctx context.Context, batchSize 
 // An empty MatchTier is sent as SQL NULL: the skip statuses reach no tier, and a
 // NULL keeps them out of every tier aggregate instead of inventing a bucket for
 // them.
+//
+// The stub cases the linker made for the batch (LinkResult.Stub, issue #533)
+// are registered first, in a statement of their own, so that no link is ever
+// saved before the stub it points at. If the links then fail to save, the
+// stubs stay, pointed at by nothing until the batch is linked again; a stub
+// no link points at is what make db-stubs prunes.
 func (s *CorpusStore) SaveLinkResults(ctx context.Context, results []*LinkResult) error {
 	if s.insert == "" {
 		return ErrNoCorpus
 	}
 	if len(results) == 0 {
 		return nil
+	}
+	if err := s.registerStubs(ctx, results); err != nil {
+		return err
 	}
 
 	ids := make([]string, len(results))
@@ -331,6 +356,36 @@ func (s *CorpusStore) SaveLinkResults(ctx context.Context, results []*LinkResult
 	_, err := s.DB.Exec(ctx, s.insert, ids, statuses, tiers, capIDs, codeIDs, erIDs, stubs, cleaned, normalized, linked, nameChecks, reporters)
 	if err != nil {
 		return fmt.Errorf("batch saving %d link results: %w", len(results), err)
+	}
+	return nil
+}
+
+// registerStubs inserts the stub cases the results link to into the registry,
+// each once.
+func (s *CorpusStore) registerStubs(ctx context.Context, results []*LinkResult) error {
+	seen := make(map[string]struct{})
+	var cites, reporters []string
+	var volYears, volumes []*int
+	var pages []int
+	for _, r := range results {
+		if r.Stub == nil {
+			continue
+		}
+		if _, ok := seen[r.Stub.Cite]; ok {
+			continue
+		}
+		seen[r.Stub.Cite] = struct{}{}
+		cites = append(cites, r.Stub.Cite)
+		reporters = append(reporters, r.Stub.ReporterStandard)
+		volYears = append(volYears, r.Stub.VolYear)
+		volumes = append(volumes, r.Stub.Volume)
+		pages = append(pages, r.Stub.Page)
+	}
+	if len(cites) == 0 {
+		return nil
+	}
+	if _, err := s.DB.Exec(ctx, stubsInsertSQL, cites, reporters, volYears, volumes, pages); err != nil {
+		return fmt.Errorf("registering %d stub cases: %w", len(cites), err)
 	}
 	return nil
 }

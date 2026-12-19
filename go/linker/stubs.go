@@ -2,27 +2,43 @@ package linker
 
 import "github.com/lmullen/legal-modernism/go/citations"
 
-// stubIndex is the set of cite strings in legalhist.stub_cases: the cases no
-// source holds but that the corpus cites often enough to treat as real (issue
-// #248). Keys take the form buildStandardCite builds, "{volume}
-// {reporter_standard} {page}", which is what db/stub_cases.sql writes, so a
-// citation reaches its stub under exactly the string the registry was built
-// from.
+// A stub case is a case no source holds, known only by its citation: a row of
+// legalhist.stub_cases keyed "{volume} {reporter_standard} {page}" (issue
+// #248). The cascade makes one itself, last of all, for a citation whose
+// reporter is in no source (issue #533): the link and the stub it points at
+// are written by the same linker run, so there is no registry to build from a
+// first pass's misses and no second pass to link to it.
 //
-// The index is probed last, after every source and the page-range indexes have
-// missed, and only when the failure tier would have been reporter_absent. That
-// gate is what keeps the registry honest with respect to the sources: a stub
-// exists only for a reporter no source knows, so a stale registry -- one built
-// before a dataset covering the reporter was imported -- cannot capture
-// citations that now reach a real case or a real miss deeper in the cascade.
+// Three things must hold, and they are what the registry's SQL build used to
+// test over the whole ledger after the fact:
 //
-// The one exception is a stub someone identified, one with a row in
-// legalhist.stub_case_metadata (Tables.namedStubs): it stands in for a case
-// missing from a reporter a source does hold, and is taken after a miss that
-// says the source has no case at the page (fillsGap, issue #459).
+//   - No source knows the reporter. The failure tier is reporter_absent, which
+//     says none of the spellings probed -- the standard one, CAP's, a
+//     volume's translation -- is in a source; and on the US route none of the
+//     reporter's alternate spellings is either (heldUnderAlternate). A source
+//     that holds the reporter and misses the citation has a coverage gap or
+//     was handed a pin cite, and a stub there would mint a second record of a
+//     case the source may hold.
+//   - The volume is one the probes could be trusted with: not a volume of a
+//     reporter CAP renumbers that reporters_diffvols has no row for, which is
+//     a gap in that table and not a reporter no one holds.
+//   - The citation identifies a case: it has a page, and a volume or, for a
+//     reporter cited by year, the year (stubFor).
 //
-// A nil index is valid and never matches, so a run against a database whose
-// registry has not been built behaves exactly as before.
+// Nothing counts how often the string is cited. The registry once kept only
+// the strings cited five times or more, which needed the whole ledger linked
+// before it could be built; now every such citation has a stub, most of them
+// cited once or twice, and a reader who wants the cases that matter counts a
+// stub's links.
+
+// stubIndex is the set of cite strings of the stubs someone identified, those
+// with a row in legalhist.stub_case_metadata (Tables.namedStubs). They are
+// the one part of the registry the cascade reads, because one of them can
+// stand in for a case missing from a reporter a source does hold, where the
+// cascade would never make a stub (fillsGap, issue #459). Keys take the form
+// buildStandardCite builds.
+//
+// A nil index is valid and never matches.
 type stubIndex map[string]struct{}
 
 // lookup reports the first of the given standard-form cite strings that names a
@@ -52,13 +68,75 @@ func fillsGap(tier string) bool {
 	return false
 }
 
-// linkStub records a link to the stub keyed by cite. The key is recorded both
-// as StubCite, the column the stub is joined on, and as CiteLinked, the cite
-// string that matched, which is what every other successful probe records.
+// stubFor returns the stub case a citation names under a reading of its
+// spelling, and false when the citation does not identify a case.
+//
+// It needs a page, and a volume. For a single-volume reporter the volume-less
+// form and the volume-1 form are one cite, written as volume 1, the
+// equivalence volumeForms applies when it probes. A reporter cited by year is
+// keyed by the year too, when the citation carries one from the reporter's
+// cited_by_year_from on, "[1905] 2 K.B. 1", because the volume restarts every
+// year; such a citation may have no volume at all, "[1893] L.R.A.C. 22". A
+// volume-less citation of any other reporter names no case.
+//
+// The key is the string buildStandardCite builds for the same volume, so a
+// stub is reached under exactly the cite the cascade probes and records as
+// cite_cleaned.
+func stubFor(c *citations.UnlinkedCitation, entry *citations.WhitelistEntry) (*citations.StubCase, bool) {
+	if c.Page <= 0 {
+		return nil, false
+	}
+	keyed := *c
+	if keyed.Volume == nil && entry.SingleVol {
+		one := 1
+		keyed.Volume = &one
+	}
+	stub := &citations.StubCase{ReporterStandard: *entry.ReporterStandard, Page: c.Page}
+	if yearPrefix(c, entry) != "" {
+		year := *c.Year
+		stub.VolYear = &year
+	}
+	switch {
+	case keyed.Volume != nil && *keyed.Volume > 0:
+		vol := *keyed.Volume
+		stub.Volume = &vol
+	case keyed.Volume == nil && stub.VolYear != nil:
+		// A citation by year alone.
+	default:
+		return nil, false
+	}
+	stub.Cite = buildStandardCite(&keyed, entry)
+	return stub, true
+}
+
+// heldUnderAlternate reports whether a US source knows the reporter under one
+// of its alternate spellings (legalhist.reporters_abbreviations). The failure
+// tiers are read off the standard forms alone (issue #290), so a reporter the
+// sources hold only under an alternate -- Story's circuit court reports, in
+// the FreeLaw crosswalk as "Story" -- reports reporter_absent for every
+// citation the alternate probes missed. Those are misses in a reporter a
+// source holds, and get no stub.
+func heldUnderAlternate(alternates []string, ix *citeIndex) bool {
+	held, _ := ix.reached(alternates)
+	return held
+}
+
+// linkStub records a link to the stub keyed by cite, one already in the
+// registry. The key is recorded both as StubCite, the column the stub is
+// joined on, and as CiteLinked, the cite string that matched, which is what
+// every other successful probe records.
 func linkStub(result *citations.LinkResult, cite string) *citations.LinkResult {
 	result.Status = citations.StatusLinkedStub
 	result.MatchTier = citations.TierStubDirect
 	result.StubCite = &cite
 	result.CiteLinked = &cite
 	return result
+}
+
+// linkNewStub records a link to a stub the cascade made from the citation.
+// The stub goes on the result with the link, and the ledger registers it
+// before it saves the link.
+func linkNewStub(result *citations.LinkResult, stub *citations.StubCase) *citations.LinkResult {
+	result.Stub = stub
+	return linkStub(result, stub.Cite)
 }

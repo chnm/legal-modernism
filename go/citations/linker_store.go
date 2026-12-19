@@ -7,7 +7,7 @@ import (
 )
 
 // LinkerStore is the lookup tables every linker loads before it links anything:
-// the whitelist, the cite strings of every source, the stub registry and the
+// the whitelist, the cite strings of every source, the identified stubs and the
 // years. None of them belongs to a corpus, which is why
 // cite-linker and cite-linker-cap share one implementation. The corpus's own
 // tables, where the citations come from and the results go, are a CorpusStore.
@@ -60,18 +60,13 @@ type LinkerStore interface {
 	// the linker can distinguish a cite it cannot resolve from one it never saw.
 	LoadEnglishReportsCitations(ctx context.Context) (map[string]ERCase, error)
 
-	// LoadStubCases loads the keys of legalhist.stub_cases as a set: the cite
-	// strings of cases no source holds but that the corpus cites often enough
-	// to treat as real (issue #248). The keys take the "{volume}
-	// {reporter_standard} {page}" form of cite_cleaned, which is what the linker
-	// probes with. An empty set is not an error; it is the state before the
-	// registry has been built (make db-stubs).
-	LoadStubCases(ctx context.Context) (map[string]struct{}, error)
-
 	// LoadNamedStubCases loads the keys of the stubs that have a row in
-	// legalhist.stub_case_metadata: the cases someone identified, as against
-	// the cite strings make db-stubs counted up. The linker takes one of these
-	// for a case missing from a reporter a source does hold (issue #459).
+	// legalhist.stub_case_metadata, as a set: the cases someone identified,
+	// as against the stubs the linker makes for every citation of a reporter
+	// no source holds (issue #533). The linker takes one of these for a case
+	// missing from a reporter a source does hold (issue #459). The keys take
+	// the "{volume} {reporter_standard} {page}" form of cite_cleaned, which
+	// is what the linker probes with. An empty set is not an error.
 	LoadNamedStubCases(ctx context.Context) (map[string]struct{}, error)
 
 	// LoadCAPCaseYears loads cap.cases.decision_year keyed by case id. The

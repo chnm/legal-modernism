@@ -55,12 +55,11 @@
 # has a foreign key onto citation_links, so the truncate needs no cascade, and
 # the whole rebuild takes about ten minutes.
 #
-# Stub cases (issue #248): at startup the linker loads legalhist.stub_cases, the
-# registry of cite strings in reporters no source covers, and links a citation
-# to one under status linked_stub once every source has missed. The registry is
-# built from this program's own misses (`make db-stubs` after a run), so a full
-# rebuild goes: linker, db-stubs, TRUNCATE, linker again. A routine run needs no
-# second pass; it links new citations to the registry that already exists.
+# Stub cases (issues #248 and #533): a citation whose reporter no source holds
+# links to a stub of its own cite, status linked_stub, and this program writes
+# the stub to legalhist.stub_cases before it saves the link. So one pass is a
+# full rebuild; until 2026-12 it was linker, `make db-stubs`, TRUNCATE, linker
+# again. The role LAW_DBSTR connects as must be able to insert into that table.
 #
 # Sizing: a full rebuild of all ~62.2M citations on 2026-09-04 fit comfortably in
 # the 1 hour wall time above — 8m21s wall, of which 32s was loading the lookup

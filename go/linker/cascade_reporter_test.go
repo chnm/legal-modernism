@@ -10,7 +10,7 @@ import (
 
 // The result records the reporter the citation was read as, which is not
 // always the reporter the whitelist lists its spelling for (issues #530 and
-// #531). The stub registry and the dashboards count a citation under it, so a
+// #531). The stubs and the dashboards count a citation under it, so a
 // link made under a spelling's second reading must not be laid to its first.
 func TestLinkCitation_ReporterStandard(t *testing.T) {
 	// "H. L." is the Law Reports' appeals, which no source holds, and then
@@ -25,8 +25,7 @@ func TestLinkCitation_ReporterStandard(t *testing.T) {
 		"ibid.": {Junk: true},
 	}
 	erCites := map[string]citations.ERCase{"3 HLC 100": {ID: "hlc-100", Cases: 1}}
-	stubs := map[string]struct{}{"3 L. R. H. L. 100": {}, "5 L. R. H. L. 50": {}}
-	tables := NewTables(whitelist, nil, map[string]int64{"12 Mass. 100": 100}, nil, nil, nil, nil, erCites, stubs, Years{})
+	tables := NewTables(whitelist, nil, map[string]int64{"12 Mass. 100": 100}, nil, nil, nil, nil, erCites, nil, Years{})
 	tables.SetNames(Names{ER: map[string]citations.ERNames{"hlc-100": {Title: "Egerton v Brownlow"}}})
 
 	cite := func(vol int, abbr string, page int, name string) citations.UnlinkedCitation {
@@ -48,11 +47,11 @@ func TestLinkCitation_ReporterStandard(t *testing.T) {
 		{"a miss under it",
 			cite(12, "Mass.", 101, ""), citations.StatusNoMatch, &mass},
 		{"a stub of the first reading",
-			cite(3, "H. L.", 100, ""), citations.StatusLinkedStub, &lr},
+			cite(5, "H. L.", 50, ""), citations.StatusLinkedStub, &lr},
 		{"the second reading, taken for the printed name, is the reporter read",
 			cite(3, "H. L.", 100, "Egerton v. Brownlow"), citations.StatusLinkedEnglishReports, &hlc},
 		{"a miss the second reading does not mend stays with the first",
-			cite(7, "H. L.", 10, ""), citations.StatusNoMatch, &lr},
+			cite(7, "H. L.", 0, ""), citations.StatusNoMatch, &lr},
 		{"a statute is read as its statute row",
 			cite(3, "Vict.", 4, ""), citations.StatusSkippedStatute, &stat},
 		{"junk is read as nothing",

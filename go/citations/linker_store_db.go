@@ -462,33 +462,8 @@ func (s *LinkerDBStore) LoadEnglishReportsCitations(ctx context.Context) (map[st
 	return m, nil
 }
 
-// LoadStubCases loads the cite strings of legalhist.stub_cases. The table is
-// small -- about 225K rows at the default threshold of five -- and only its
-// key is needed: the counts that justify a stub are for people and later
-// passes, not for the probe.
-func (s *LinkerDBStore) LoadStubCases(ctx context.Context) (map[string]struct{}, error) {
-	rows, err := s.DB.Query(ctx, `SELECT cite FROM legalhist.stub_cases`)
-	if err != nil {
-		return nil, fmt.Errorf("loading stub cases: %w", err)
-	}
-	defer rows.Close()
-
-	m := make(map[string]struct{})
-	for rows.Next() {
-		var cite string
-		if err := rows.Scan(&cite); err != nil {
-			return nil, fmt.Errorf("scanning stub case: %w", err)
-		}
-		m[cite] = struct{}{}
-	}
-	if err := rows.Err(); err != nil {
-		return nil, fmt.Errorf("iterating stub cases: %w", err)
-	}
-	return m, nil
-}
-
 // LoadNamedStubCases loads the cite strings of the stubs that have metadata,
-// which are the cases identified by a reader and not minted by count.
+// which are the cases identified by a reader and not made by the linker.
 func (s *LinkerDBStore) LoadNamedStubCases(ctx context.Context) (map[string]struct{}, error) {
 	rows, err := s.DB.Query(ctx, `SELECT cite FROM legalhist.stub_case_metadata`)
 	if err != nil {

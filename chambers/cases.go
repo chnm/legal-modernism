@@ -377,10 +377,11 @@ func (s *server) getCaseMeta(ctx context.Context, d *CaseDetail) (bool, error) {
 			LEFT JOIN legalhist.stub_case_metadata sm ON sm.cite = st.cite
 			WHERE st.cite = $1`, d.ID).Scan(&d.Reporter, &d.VolYear, &d.Name, &d.Year, &d.Jurisdiction)
 		if isNoRows(err) {
-			// The stub was pruned by a later refresh; links to it remain until
-			// the linker is rerun. Show the page if any do, from the treatises
-			// or from the CAP opinions, whose links a MOML stub rebuild can
-			// leave pointing at a pruned stub (issue #346).
+			// The stub is gone from the registry, which a migration that
+			// removes or renames stubs can do; links to it remain until the
+			// linker is rerun. Show the page if any do, from the treatises or
+			// from the CAP opinions. make db-stubs never causes this: it
+			// prunes only stubs nothing links to (issue #533).
 			var n int
 			err = s.db.QueryRow(ctx, `
 				SELECT (SELECT count(*) FROM moml_citations.edition_case_citations WHERE stub_cite = $1)

@@ -129,10 +129,10 @@ func main() {
 	// Re-deriving existing rows means TRUNCATE opinion_citations.citation_links
 	// from psql and then running this program unchanged; the anti-join in
 	// StreamUnprocessedCitations then resumes from wherever a previous job
-	// stopped. The stub registry (legalhist.stub_cases) is read here as it is
-	// there, and make db-stubs builds it from both linkers' misses (issue
-	// #346): a citation in an opinion to a reporter no source covers links to
-	// a stub the treatises or the opinions minted, or stays no_match.
+	// stopped. The stub registry (legalhist.stub_cases) is shared with
+	// cite-linker (issue #346) and written here as it is there (issue #533):
+	// a citation in an opinion to a reporter no source holds links to the stub
+	// of its cite, which the ledger registers if neither corpus has yet.
 	slog.Info("processing settings", "batch_size", batchSize, "workers", workers)
 
 	tables, err := linker.Load(ctx, store)

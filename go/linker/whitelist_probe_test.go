@@ -75,6 +75,7 @@ func TestWhitelistProbe(t *testing.T) {
 	defer pool.Close()
 	tables, err := Load(ctx, citations.NewLinkerDBStore(pool))
 	require.NoError(t, err)
+	often := loadOftenCitedStubs(ctx, t, pool)
 
 	// The reporters' titles, for a spelling that is a reporter's name written
 	// out ("Carrington & Payne") or abbreviated some unlisted way ("B. &
@@ -279,7 +280,7 @@ func TestWhitelistProbe(t *testing.T) {
 			if entry == nil {
 				continue
 			}
-			tl := tallyReading(sp, entry, std, how, tables)
+			tl := tallyReading(sp, entry, std, how, tables, often)
 			tallies = append(tallies, tl)
 		}
 		sort.Slice(tallies, func(i, j int) bool {
@@ -383,16 +384,62 @@ type probeTally struct {
 	n   int    // citations sampled
 	// With the printed names: linked to a source, linked at the cite itself
 	// to a case of the printed name, refused for another name, linked to a
-	// stub, and missed for want of the reporter or the volume.
+	// stub cited often (oftenCited), and missed for want of the reporter or
+	// the volume.
 	src, verified, mismatch, stub, absent int
-	// Without them: cites that are a case's first page or a stub, and the
-	// same seven pages on.
+	// Without them: cites that are a case's first page or a stub cited
+	// often, and the same seven pages on.
 	hit, chance int
+}
+
+// probeStubCites is how many citations a stub must have, in the two ledgers
+// together, to count as evidence in a probe. The linker makes a stub for
+// every citation of a reporter no source holds (issue #533), so a stub alone
+// says nothing: any number read as such a reporter is one. A stub the corpus
+// cites five times or more is a string that recurs, which is what the stub
+// registry held when it was built by count (db/queries/stub-case-threshold.sql
+// is how five was sized).
+const probeStubCites = 5
+
+// oftenCited is the cite strings of the stubs cited probeStubCites times or
+// more.
+type oftenCited map[string]struct{}
+
+// has reports whether a result is a link to a stub cited often.
+func (o oftenCited) has(r *citations.LinkResult) bool {
+	if r.Status != citations.StatusLinkedStub || r.StubCite == nil {
+		return false
+	}
+	_, ok := o[*r.StubCite]
+	return ok
+}
+
+// loadOftenCitedStubs counts the stub links of both ledgers and returns the
+// stubs cited probeStubCites times or more.
+func loadOftenCitedStubs(ctx context.Context, t *testing.T, pool *pgxpool.Pool) oftenCited {
+	t.Helper()
+	rows, err := pool.Query(ctx, `
+		SELECT stub_cite
+		FROM (SELECT stub_cite FROM moml_citations.citation_links WHERE stub_cite IS NOT NULL
+		      UNION ALL
+		      SELECT stub_cite FROM opinion_citations.citation_links WHERE stub_cite IS NOT NULL) l
+		GROUP BY stub_cite
+		HAVING count(*) >= $1`, probeStubCites)
+	require.NoError(t, err)
+	defer rows.Close()
+	often := make(oftenCited)
+	for rows.Next() {
+		var cite string
+		require.NoError(t, rows.Scan(&cite))
+		often[cite] = struct{}{}
+	}
+	require.NoError(t, rows.Err())
+	return often
 }
 
 // tallyReading reads a spelling's sampled citations as one reporter and counts
 // what happens.
-func tallyReading(sp *probeSpelling, entry *citations.WhitelistEntry, std, how string, tables *Tables) probeTally {
+func tallyReading(sp *probeSpelling, entry *citations.WhitelistEntry, std, how string, tables *Tables, often oftenCited) probeTally {
 	tl := probeTally{std: std, how: how}
 	for i := range sp.cites {
 		// The chance control: the same cites with no name, at the
@@ -402,13 +449,13 @@ func tallyReading(sp *probeSpelling, entry *citations.WhitelistEntry, std, how s
 		// on them no more often seven pages on than where it points.
 		plain := sp.cites[i]
 		plain.CaseName, plain.CaseNameSource = "", ""
-		if probeHit(route(&plain, entry, tables, &citations.LinkResult{CitationID: plain.ID})) {
+		if probeHit(route(&plain, entry, tables, &citations.LinkResult{CitationID: plain.ID}), often) {
 			tl.hit++
 		}
 		moved := sp.cites[i]
 		moved.CaseName, moved.CaseNameSource = "", ""
 		moved.Page += 7
-		if probeHit(route(&moved, entry, tables, &citations.LinkResult{CitationID: moved.ID})) {
+		if probeHit(route(&moved, entry, tables, &citations.LinkResult{CitationID: moved.ID}), often) {
 			tl.chance++
 		}
 
@@ -428,7 +475,9 @@ func tallyReading(sp *probeSpelling, entry *citations.WhitelistEntry, std, how s
 				tl.verified++
 			}
 		case citations.StatusLinkedStub:
-			tl.stub++
+			if often.has(r) {
+				tl.stub++
+			}
 		default:
 			switch r.MatchTier {
 			case citations.TierUSNameMismatch, citations.TierUKNameMismatch:
@@ -466,13 +515,13 @@ func (t probeTally) aboveChance() bool {
 }
 
 // probeHit reports whether a result is a cite found where it points: a case
-// that begins on the page, or a stub.
-func probeHit(r *citations.LinkResult) bool {
+// that begins on the page, or a stub cited often.
+func probeHit(r *citations.LinkResult, often oftenCited) bool {
 	switch r.Status {
 	case citations.StatusLinkedCAP, citations.StatusLinkedEnglishReports, citations.StatusLinkedCodeReporter:
 		return exactTier(r.MatchTier)
 	case citations.StatusLinkedStub:
-		return true
+		return often.has(r)
 	}
 	return false
 }
@@ -692,7 +741,8 @@ func unescapeCopy(s string) string {
 }
 
 // readBaseline reads how each reporter's listed spellings fare now: lines of
-// reporter_standard, citations, linked to a source, linked to a stub.
+// reporter_standard, citations, linked to a source, linked to a stub cited
+// often.
 func readBaseline(t *testing.T, path string) map[string]probeBaseline {
 	out := make(map[string]probeBaseline)
 	if path == "" {

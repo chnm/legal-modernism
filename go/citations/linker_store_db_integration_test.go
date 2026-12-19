@@ -727,34 +727,6 @@ func TestLoadNamedStubCasesIntegration(t *testing.T) {
 	assert.Equal(t, map[string]struct{}{"14 East 291": {}}, got)
 }
 
-func TestLoadStubCasesIntegration(t *testing.T) {
-	s := newTestStore(t)
-	ctx := context.Background()
-
-	// The minimal slice of legalhist.stub_cases the loader reads: only the key.
-	for _, stmt := range []string{
-		`CREATE SCHEMA IF NOT EXISTS legalhist`,
-		`DROP TABLE IF EXISTS legalhist.stub_cases`,
-		`CREATE TABLE legalhist.stub_cases (cite text PRIMARY KEY)`,
-		`INSERT INTO legalhist.stub_cases VALUES ('14 L.R.A.C. 337'), ('4 A.B.R. 1')`,
-	} {
-		_, err := s.DB.Exec(ctx, stmt)
-		require.NoError(t, err, "setup: %s", stmt)
-	}
-
-	got, err := s.LoadStubCases(ctx)
-	require.NoError(t, err)
-	assert.Equal(t, map[string]struct{}{"14 L.R.A.C. 337": {}, "4 A.B.R. 1": {}}, got)
-
-	// An empty registry is the state before make db-stubs has run; it loads as
-	// an empty set, not an error.
-	_, err = s.DB.Exec(ctx, `DELETE FROM legalhist.stub_cases`)
-	require.NoError(t, err)
-	got, err = s.LoadStubCases(ctx)
-	require.NoError(t, err)
-	assert.Empty(t, got)
-}
-
 // TestLoadYearsIntegration covers the four year loaders behind the
 // anachronism test (issue #319): rows with no year are left out, so the linker
 // reads a missing key as an unknown year, and the English Reports fall back to
@@ -843,6 +815,108 @@ func TestSaveLinkResultsStubIntegration(t *testing.T) {
 	assert.Equal(t, TierUKReporterAbsent, tier)
 	assert.Nil(t, stubCite)
 	assert.Nil(t, linked)
+}
+
+// TestSaveLinkResultsRegistersStubsIntegration covers issue #533: the stubs
+// the linker made for a batch are in legalhist.stub_cases once the batch is
+// saved, each once, whichever corpus's ledger saved it, and a stub that is
+// there already is left as it was.
+func TestSaveLinkResultsRegistersStubsIntegration(t *testing.T) {
+	s := newTestStore(t)
+	ctx := context.Background()
+
+	// The registry as the migrations make it, without the foreign key onto
+	// legalhist.reporters.
+	for _, stmt := range []string{
+		`CREATE SCHEMA IF NOT EXISTS legalhist`,
+		`DROP TABLE IF EXISTS legalhist.stub_cases CASCADE`,
+		`CREATE TABLE legalhist.stub_cases (
+			cite text PRIMARY KEY,
+			reporter_standard text NOT NULL,
+			volume integer,
+			page integer NOT NULL CHECK (page > 0),
+			created_at timestamp with time zone DEFAULT now() NOT NULL,
+			vol_year integer,
+			CONSTRAINT stub_cases_volume_or_vol_year_check CHECK ((volume IS NOT NULL AND volume > 0) OR vol_year IS NOT NULL),
+			CONSTRAINT stub_cases_reporter_vol_year_volume_page_uq UNIQUE NULLS NOT DISTINCT (reporter_standard, vol_year, volume, page)
+		)`,
+		// One stub is registered already, long ago.
+		`INSERT INTO legalhist.stub_cases (cite, reporter_standard, volume, page, created_at)
+		 VALUES ('34 L.T. 100', 'L.T.', 34, 100, '2026-09-08')`,
+	} {
+		_, err := s.DB.Exec(ctx, stmt)
+		require.NoError(t, err, "setup: %s", stmt)
+	}
+
+	vol, year := 34, 1905
+	old := &StubCase{Cite: "34 L.T. 100", ReporterStandard: "L.T.", Volume: &vol, Page: 100}
+	fresh := &StubCase{Cite: "34 L.T. 200", ReporterStandard: "L.T.", Volume: &vol, Page: 200}
+	byYear := &StubCase{Cite: "[1905] K.B. 22", ReporterStandard: "K.B.", VolYear: &year, Page: 22}
+	named := "14 East 291" // a stub someone identified: linked to, with nothing to register
+
+	var results []*LinkResult
+	link := func(stub *StubCase, cite string) {
+		id := uuid.New()
+		seedUnlinked(t, s, id, nil)
+		results = append(results, &LinkResult{CitationID: id, Status: StatusLinkedStub, MatchTier: TierStubDirect,
+			StubCite: &cite, CiteLinked: &cite, Stub: stub})
+	}
+	link(old, old.Cite)
+	link(fresh, fresh.Cite)
+	link(fresh, fresh.Cite) // cited twice in the batch
+	link(byYear, byYear.Cite)
+	link(nil, named)
+	require.NoError(t, NewMOMLCorpusStore(s.DB).SaveLinkResults(ctx, results))
+
+	type row struct {
+		Cite, Reporter  string
+		VolYear, Volume *int
+		Page            int
+		Old             bool
+	}
+	read := func() []row {
+		rows, err := s.DB.Query(ctx, `
+			SELECT cite, reporter_standard, vol_year, volume, page, created_at < '2026-10-01'
+			FROM legalhist.stub_cases ORDER BY cite COLLATE "C"`)
+		require.NoError(t, err)
+		defer rows.Close()
+		var got []row
+		for rows.Next() {
+			var r row
+			require.NoError(t, rows.Scan(&r.Cite, &r.Reporter, &r.VolYear, &r.Volume, &r.Page, &r.Old))
+			got = append(got, r)
+		}
+		require.NoError(t, rows.Err())
+		return got
+	}
+	want := []row{
+		{Cite: "34 L.T. 100", Reporter: "L.T.", Volume: &vol, Page: 100, Old: true},
+		{Cite: "34 L.T. 200", Reporter: "L.T.", Volume: &vol, Page: 200},
+		{Cite: "[1905] K.B. 22", Reporter: "K.B.", VolYear: &year, Page: 22},
+	}
+	assert.Equal(t, want, read())
+
+	var links int
+	require.NoError(t, s.DB.QueryRow(ctx,
+		`SELECT count(*) FROM moml_citations.citation_links WHERE status = 'linked_stub'`).Scan(&links))
+	assert.Equal(t, 5, links, "every link is saved, to a stub made or to one already there")
+
+	// The other corpus's ledger registers in the same table, and a stub the
+	// first corpus made is not made again.
+	_, err := s.DB.Exec(ctx, `CREATE SCHEMA IF NOT EXISTS opinion_citations`)
+	require.NoError(t, err)
+	_, err = s.DB.Exec(ctx, `CREATE TABLE IF NOT EXISTS opinion_citations.citation_links (LIKE moml_citations.citation_links INCLUDING ALL)`)
+	require.NoError(t, err)
+	_, err = s.DB.Exec(ctx, `TRUNCATE opinion_citations.citation_links`)
+	require.NoError(t, err)
+	other := &StubCase{Cite: "35 L.T. 1", ReporterStandard: "L.T.", Volume: ptr(35), Page: 1}
+	capResults := []*LinkResult{
+		{CitationID: uuid.New(), Status: StatusLinkedStub, MatchTier: TierStubDirect, StubCite: &fresh.Cite, Stub: fresh},
+		{CitationID: uuid.New(), Status: StatusLinkedStub, MatchTier: TierStubDirect, StubCite: &other.Cite, Stub: other},
+	}
+	require.NoError(t, NewOpinionCorpusStore(s.DB).SaveLinkResults(ctx, capResults))
+	want = []row{want[0], want[1], {Cite: "35 L.T. 1", Reporter: "L.T.", Volume: ptr(35), Page: 1}, want[2]}
+	assert.Equal(t, want, read())
 }
 
 // TestLoadCaseNamesIntegration covers the two loaders of the names the linker
