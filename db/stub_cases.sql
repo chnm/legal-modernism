@@ -33,6 +33,19 @@
 --      The linker already treats the two as different reporters: the year is
 --      part of the cite string it probes with.
 --
+--      A citation's reporter is the one it was read as,
+--      citation_links.reporter_standard, and not the one the whitelist lists
+--      its spelling for (issue #530). A spelling can link under another
+--      reading: its fallback_standard, what it means in the citing state, a
+--      reporter found by the printed case name. "Ch. Rep." is the Law
+--      Reports' Chancery Division, which nothing holds, and beside the name
+--      of a case in the Reports in Chancery it is those, which the English
+--      Reports do hold. Such a link is to the other reporter and says nothing
+--      of this one's coverage. Counted against the spelling's own reporter,
+--      as it was until 2026-12-19, it took the stubs from fourteen reporters
+--      and left 895,000 citations at reporter_absent. A miss is laid to the
+--      reporter read in the same way.
+--
 --   2. It carries a volume and a page. A volume-less citation to a
 --      multi-volume reporter identifies nothing; for a single-volume reporter
 --      the detected volume-less form and the volume-1 form are the same cite,
@@ -100,28 +113,49 @@ BEGIN;
 --    Both ledgers are judged together (issue #346): a reporter some CAP
 --    opinion's citation links to a source is not stub-eligible, whatever the
 --    treatises show.
+--    The reporter is the one each citation was read as (issue #530; see the
+--    header). Every row a cascade wrote has one. A row without is a link made
+--    before the column existed and not filled in since, and the registry
+--    cannot be judged from it, so the script stops.
+DO $$
+DECLARE
+    unread bigint;
+BEGIN
+    SELECT (SELECT count(*) FROM moml_citations.citation_links
+             WHERE reporter_standard IS NULL
+               AND status IN ('linked_cap', 'linked_code_reporter', 'linked_english_reports',
+                              'linked_stub', 'no_match'))
+         + (SELECT count(*) FROM opinion_citations.citation_links
+             WHERE reporter_standard IS NULL
+               AND status IN ('linked_cap', 'linked_code_reporter', 'linked_english_reports',
+                              'linked_stub', 'no_match'))
+      INTO unread;
+    IF unread > 0 THEN
+        RAISE EXCEPTION '% rows of citation_links have no reporter_standard: relink both corpora before rebuilding the stubs', unread;
+    END IF;
+END
+$$;
+
 CREATE TEMP TABLE stub_eligible_reporters ON COMMIT DROP AS
 WITH processed AS (
-    SELECT cu.reporter_abbr, cu.year, cl.status, cl.match_tier
+    SELECT cl.reporter_standard, cu.year, cl.status, cl.match_tier
     FROM moml_citations.citation_links cl
     JOIN moml_citations.citations_unlinked cu ON cu.id = cl.citation_id
     UNION ALL
-    SELECT cu.reporter_abbr, cu.year, cl.status, cl.match_tier
+    SELECT cl.reporter_standard, cu.year, cl.status, cl.match_tier
     FROM opinion_citations.citation_links cl
     JOIN opinion_citations.citations_unlinked cu ON cu.id = cl.citation_id
 )
 -- by_year is true for the citations that carry a year from the reporter's
 -- cited_by_year_from on, the same test that puts the year in the key below,
 -- and false for every other citation and every other reporter.
-SELECT wl.reporter_standard,
+SELECT r.reporter_standard,
        coalesce(p.year >= r.cited_by_year_from, false) AS by_year
 FROM processed p
-JOIN legalhist.whitelist wl ON wl.reporter_found = p.reporter_abbr
-JOIN legalhist.reporters r ON r.reporter_standard = wl.reporter_standard
-WHERE wl.junk = false
-  AND p.status IN ('linked_cap', 'linked_code_reporter', 'linked_english_reports',
+JOIN legalhist.reporters r ON r.reporter_standard = p.reporter_standard
+WHERE p.status IN ('linked_cap', 'linked_code_reporter', 'linked_english_reports',
                    'linked_stub', 'no_match')
-GROUP BY wl.reporter_standard, coalesce(p.year >= r.cited_by_year_from, false)
+GROUP BY r.reporter_standard, coalesce(p.year >= r.cited_by_year_from, false)
 HAVING bool_and(
     p.status = 'linked_stub'
     OR (p.status = 'no_match'
@@ -136,7 +170,7 @@ HAVING bool_and(
 --    book cites is not a recurring string because the book was scanned twice.
 CREATE TEMP TABLE stub_candidates ON COMMIT DROP AS
 WITH misses AS (
-    SELECT cu.reporter_abbr, cu.volume, cu.page, cu.year
+    SELECT cl.reporter_standard, cu.volume, cu.page, cu.year
     FROM moml_citations.citation_links cl
     JOIN moml_citations.citations_unlinked cu ON cu.id = cl.citation_id
     WHERE (cl.status = 'linked_stub'
@@ -147,7 +181,7 @@ WITH misses AS (
                                    JOIN moml.editions e ON e.bibliographicid = v.bibliographicid
                                    WHERE e.copy_of IS NOT NULL)
     UNION ALL
-    SELECT cu.reporter_abbr, cu.volume, cu.page, cu.year
+    SELECT cl.reporter_standard, cu.volume, cu.page, cu.year
     FROM opinion_citations.citation_links cl
     JOIN opinion_citations.citations_unlinked cu ON cu.id = cl.citation_id
     WHERE cl.status = 'linked_stub'
@@ -156,15 +190,14 @@ WITH misses AS (
 )
 SELECT concat_ws(' ',
                  CASE WHEN v.vol_year IS NOT NULL THEN format('[%s]', v.vol_year) END,
-                 v.volume, wl.reporter_standard, cu.page) AS cite,
-       wl.reporter_standard,
+                 v.volume, r.reporter_standard, cu.page) AS cite,
+       r.reporter_standard,
        v.vol_year,
        v.volume,
        cu.page,
        count(*)::integer AS n_citations
 FROM misses cu
-JOIN legalhist.whitelist wl ON wl.reporter_found = cu.reporter_abbr AND wl.junk = false
-JOIN legalhist.reporters r ON r.reporter_standard = wl.reporter_standard
+JOIN legalhist.reporters r ON r.reporter_standard = cu.reporter_standard
 CROSS JOIN LATERAL (
     SELECT CASE WHEN coalesce(r.single_vol, false)
                 THEN coalesce(cu.volume, 1)
@@ -172,12 +205,12 @@ CROSS JOIN LATERAL (
            CASE WHEN cu.year >= r.cited_by_year_from
                 THEN cu.year END AS vol_year
 ) v
-JOIN stub_eligible_reporters e ON e.reporter_standard = wl.reporter_standard
+JOIN stub_eligible_reporters e ON e.reporter_standard = r.reporter_standard
                               AND e.by_year = (v.vol_year IS NOT NULL)
 WHERE coalesce(r.type, '') <> 'statute'
   AND cu.page > 0
   AND (v.volume > 0 OR (v.volume IS NULL AND v.vol_year IS NOT NULL))
-GROUP BY wl.reporter_standard, v.vol_year, v.volume, cu.page
+GROUP BY r.reporter_standard, v.vol_year, v.volume, cu.page
 HAVING count(*) >= :threshold;
 
 SELECT count(*)                          AS candidates,

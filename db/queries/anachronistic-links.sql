@@ -55,10 +55,8 @@ ORDER BY source NULLS LAST, match_tier NULLS FIRST;
 -- 2. The refusals the linker recorded, by reporter: the triage view for the
 --    whitelist conflations the rule exposes, where a spelling lands in a
 --    reporter of the wrong era.
-SELECT wl.reporter_standard, cl.match_tier, count(*) AS refused
+SELECT cl.reporter_standard, cl.match_tier, count(*) AS refused
 FROM moml_citations.citation_links cl
-JOIN moml_citations.citations_unlinked cu ON cu.id = cl.citation_id
-JOIN legalhist.whitelist wl ON wl.reporter_found = cu.reporter_abbr
 WHERE cl.match_tier IN ('us_anachronistic', 'uk_anachronistic')
 GROUP BY 1, 2
 ORDER BY 3 DESC

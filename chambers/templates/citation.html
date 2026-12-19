@@ -12,7 +12,7 @@
             <div class="detail-grid small">
                 <span class="label">Raw</span><span class="raw">{{.Raw}}</span>
                 <span class="label">Parsed</span><span>{{.Parsed}}</span>
-                <span class="label">Reporter</span><span>{{if .ReporterStd}}<a href="{{.ReporterURL}}">{{derefStr .ReporterStd}}</a> <span class="text-secondary">by the whitelist, from the spelling <code>{{.ReporterAbbr}}</code></span>{{else if .Junk}}<span class="text-secondary">the spelling <code>{{.ReporterAbbr}}</code> is junk in the whitelist</span>{{else}}<span class="text-secondary">the spelling <code>{{.ReporterAbbr}}</code> is not in the whitelist</span>{{end}}</span>
+                <span class="label">Reporter</span><span>{{if .ReporterStd}}<a href="{{.ReporterURL}}">{{derefStr .ReporterStd}}</a> <span class="text-secondary">read from the spelling <code>{{.ReporterAbbr}}</code></span>{{else if .Junk}}<span class="text-secondary">the spelling <code>{{.ReporterAbbr}}</code> is junk in the whitelist</span>{{else}}<span class="text-secondary">the spelling <code>{{.ReporterAbbr}}</code> is not in the whitelist</span>{{end}}</span>
                 <span class="label">Case name</span><span>{{if .Name}}{{template "name" .Name}} <span class="text-secondary">&middot; {{.Name.SourceGloss}}{{if .Name.Verdict}}; it <strong>{{.Name.Verdict}}</strong>{{if .Name.Disagrees}}, {{.Case.Display}}{{end}}{{end}}</span>{{else}}<span class="text-secondary">none read before the citation</span>{{end}}</span>
             </div>
 

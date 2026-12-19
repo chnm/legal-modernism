@@ -344,10 +344,11 @@ type TierStat struct {
 }
 
 // getTierSummary reads the corpus-wide status × match_tier breakdown. The view
-// aggregates the corpus's linking_dashboard_tiers, which joins the whitelist,
-// so it covers exactly the citations the linker probes — linked, no_match,
-// skipped_statute, and unprocessed — and omits skipped_junk and
-// skipped_not_whitelisted, which are turned away before any target is consulted.
+// aggregates the corpus's linking_dashboard_tiers, which counts every citation
+// under the reporter it was read as (citation_links.reporter_standard, issue
+// #531), and leaves out skipped_junk and skipped_not_whitelisted, which are
+// turned away before any target is consulted. So it covers the citations the
+// linker probes: linked, no_match, skipped_statute, and unprocessed.
 func (s *server) getTierSummary(ctx context.Context, c linkingCorpus) ([]TierStat, error) {
 	slog.Debug("querying linking tier summary view", "corpus", c.Key)
 	rows, err := s.db.Query(ctx, `
@@ -393,7 +394,7 @@ func (s *server) getReporterTiers(ctx context.Context, c linkingCorpus) ([]Repor
 	rows, err := s.db.Query(ctx, `
 		SELECT reporter_standard, match_tier, n
 		FROM `+c.rel("linking_dashboard_tiers")+`
-		WHERE status = 'no_match' AND match_tier IS NOT NULL
+		WHERE status = 'no_match' AND match_tier IS NOT NULL AND reporter_standard IS NOT NULL
 	`)
 	if err != nil {
 		return nil, fmt.Errorf("querying reporter tiers: %w", err)
@@ -454,7 +455,8 @@ type TiersData struct {
 // getReporterTierRows reads every reporter's citations grouped by status and
 // match tier. Unlike getReporterTiers, which keeps only the no_match pool for
 // the dashboard's failure table, this covers every status the view holds, so a
-// reporter's bar shows its links and its failures side by side. Rows come back
+// reporter's bar shows its links and its failures side by side. The view's
+// rows with no reporter, the citations nothing read, belong to no bar. Rows come back
 // with the heaviest reporter first and each reporter's cells together, largest
 // first, which is the order the page draws them in.
 func (s *server) getReporterTierRows(ctx context.Context, c linkingCorpus) ([]ReporterTierRow, error) {
@@ -462,6 +464,7 @@ func (s *server) getReporterTierRows(ctx context.Context, c linkingCorpus) ([]Re
 	rows, err := s.db.Query(ctx, `
 		SELECT reporter_standard, COALESCE(status, 'unprocessed'), COALESCE(match_tier, ''), n
 		FROM `+c.rel("linking_dashboard_tiers")+`
+		WHERE reporter_standard IS NOT NULL
 		ORDER BY sum(n) OVER (PARTITION BY reporter_standard) DESC, reporter_standard, n DESC
 	`)
 	if err != nil {

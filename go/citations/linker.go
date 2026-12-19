@@ -188,6 +188,17 @@ type LinkResult struct {
 	CiteCleaned    *string // reporter abbreviation standardized via whitelist; nil for skipped
 	CiteNormalized *string // after diffvols transformation (equals CiteCleaned if no transformation); nil for skipped
 	CiteLinked     *string // the cite string that matched, nil if no match
+	// ReporterStandard is the reporter the citation was read as
+	// (legalhist.reporters.reporter_standard): the one whose cascade produced
+	// this result, a link or a miss. It is not always the reporter the
+	// whitelist lists the spelling for. A spelling can be read as its
+	// fallback, as what it means in the citing state, or as a reporter found
+	// by the printed case name, and a spelling the whitelist does not list
+	// can be read loosely as one it does. Everything that counts citations by
+	// reporter reads this and not the whitelist row of the spelling (issues
+	// #530 and #531). Set for a statute too, whose reporter is its Stat. row;
+	// nil for a citation nothing read (skipped_junk, skipped_not_whitelisted).
+	ReporterStandard *string
 	// NameCheck is how the printed case name compared with the linked case's
 	// recorded name: "full", "single", "partial" or "mismatch", and "" (SQL
 	// NULL) when the citation has no printed name, the case no recorded one,

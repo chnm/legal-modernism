@@ -78,7 +78,8 @@ func newTestStore(t *testing.T) *LinkerDBStore {
 			cite_linked text,
 			created_at timestamp with time zone DEFAULT now() NOT NULL,
 			stub_cite text,
-			name_check text
+			name_check text,
+			reporter_standard text
 		)`,
 	}
 	for _, stmt := range setup {
@@ -257,6 +258,7 @@ func TestSaveLinkResultsIntegration(t *testing.T) {
 	cleaned := "5 U.S. 10"
 	normalized := "5 U.S. 10"
 	linked := "5 U.S. 10"
+	reporter := "U.S."
 
 	idCAP := uuid.New()
 	idCode := uuid.New()
@@ -267,7 +269,8 @@ func TestSaveLinkResultsIntegration(t *testing.T) {
 	results := []*LinkResult{
 		// A CAP link: cap_case_id set, the rest of the case IDs nil.
 		{CitationID: idCAP, Status: StatusLinkedCAP, MatchTier: TierCAPDirect, CAPCaseID: &capID,
-			CiteCleaned: &cleaned, CiteNormalized: &normalized, CiteLinked: &linked, NameCheck: "full"},
+			CiteCleaned: &cleaned, CiteNormalized: &normalized, CiteLinked: &linked, NameCheck: "full",
+			ReporterStandard: &reporter},
 		// A code-reporter link.
 		{CitationID: idCode, Status: StatusLinkedCodeReporter, MatchTier: TierCodeDirect, CodeReporterID: &codeID,
 			CiteCleaned: &cleaned, CiteNormalized: &normalized, CiteLinked: &linked},
@@ -291,13 +294,14 @@ func TestSaveLinkResultsIntegration(t *testing.T) {
 		capCaseID, codeReporterID       *int64
 		erCaseID, cleaned, norm, linked *string
 		nameCheck                       *string
+		reporter                        *string
 	}
 	read := func(id uuid.UUID) row {
 		var r row
 		err := s.DB.QueryRow(ctx,
-			`SELECT status, match_tier, cap_case_id, code_reporter_id, er_case_id, cite_cleaned, cite_normalized, cite_linked, name_check
+			`SELECT status, match_tier, cap_case_id, code_reporter_id, er_case_id, cite_cleaned, cite_normalized, cite_linked, name_check, reporter_standard
 			 FROM moml_citations.citation_links WHERE citation_id = $1`, id).
-			Scan(&r.status, &r.tier, &r.capCaseID, &r.codeReporterID, &r.erCaseID, &r.cleaned, &r.norm, &r.linked, &r.nameCheck)
+			Scan(&r.status, &r.tier, &r.capCaseID, &r.codeReporterID, &r.erCaseID, &r.cleaned, &r.norm, &r.linked, &r.nameCheck, &r.reporter)
 		require.NoError(t, err)
 		return r
 	}
@@ -308,6 +312,13 @@ func TestSaveLinkResultsIntegration(t *testing.T) {
 	}
 	assert.Nil(t, read(idER).nameCheck)
 	assert.Nil(t, read(idSkipped).nameCheck)
+
+	// So does the reporter the citation was read as, which a citation
+	// nothing read does not have (issue #530).
+	if rs := read(idCAP).reporter; assert.NotNil(t, rs) {
+		assert.Equal(t, "U.S.", *rs)
+	}
+	assert.Nil(t, read(idSkipped).reporter)
 
 	cap := read(idCAP)
 	assert.Equal(t, StatusLinkedCAP, cap.status)

@@ -216,7 +216,7 @@ func (s *server) getPageText(ctx context.Context, psmid, pageid string) (string,
 // with their links and the cases they resolved to.
 func (s *server) getPageCitations(ctx context.Context, psmid, pageid string) ([]PageCitation, error) {
 	query := `
-	SELECT cu.id, cu.raw, cu.reporter_abbr, wl.reporter_standard, cl.status, cl.match_tier, cl.cite_linked,
+	SELECT cu.id, cu.raw, cu.reporter_abbr, COALESCE(cl.reporter_standard, wl.reporter_standard), cl.status, cl.match_tier, cl.cite_linked,
 	       ` + caseMetaColumns("cl") + `,
 	       cu.case_name, cu.case_name_source, ` + caseNameAgreementSQL("cu.case_name", caseFullNameSQL()) + `
 	FROM moml_citations.citations_unlinked cu
