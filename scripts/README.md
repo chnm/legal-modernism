@@ -26,7 +26,7 @@ to try a migration before applying it. Its own `README.md` says how.
 tables as if they were Gale's (issue #402), as `sidecorpus-import/` did for the
 eight side-corpus textbooks, with a fuller catalogue record and a row of
 `moml.hathitrust_volumes` saying where each came from and which MOML volume is
-the same book. Its manifest `stephen-on-pleading.json` lists the thirteen
+the same book. Its manifest `stephen-on-pleading.json` lists the fourteen
 printings of Stephen on Pleading that HathiTrust holds. HathiTrust refuses
 scripted downloads of page text, so each volume is downloaded by hand: open
 `https://hdl.handle.net/2027/<htid>`, log in through a member library, and

@@ -1,5 +1,5 @@
 {
-  "description": "The printings of Henry John Stephen's Principles of Pleading that HathiTrust holds, one scan of each (issues #402 and #264). Catalogue fields are from HathiTrust's MARC records, read 2026-11-20 against the Hathifile of 2026-11-01.",
+  "description": "The printings of Henry John Stephen's Principles of Pleading that HathiTrust holds, one scan of each (issues #402 and #264). Catalogue fields are from HathiTrust's MARC records, read 2026-11-20 against the Hathifile of 2026-11-01, except for hathi00014, added 2026-12-19 (issue #536): its record is nearly empty, and its fields are MOML's for the same edition.",
   "work_id": 1107,
   "volumes": [
     {
@@ -302,6 +302,30 @@
       "moml_psmid": "20001861800",
       "relation": "same_printing",
       "note": "HathiTrust has two more scans of this printing, mdp.35112104599529 and umn.31951d031282836"
+    },
+    {
+      "psmid": "hathi00014",
+      "htid": "uc1.b4280002",
+      "ht_record": "010071239",
+      "oclc": null,
+      "rights": "pdus",
+      "digitized_by": "google",
+      "source_library": "University of California",
+      "year": 1867,
+      "title": "A treatise on the principles of pleading in civil actions : comprising a summary view of the whole proceedings in a suit at law",
+      "author": "Stephen, Henry John; Heard, Franklin Fiske",
+      "edition_statement": "9th American ed., ... from the London editions / by Franklin Fiske Heard.",
+      "imprint": "Philadelphia : Kay & Bro, 1867.",
+      "collation": "xxv, 457 [i.e. 367], clxxvi p. : forms ; 23 cm.",
+      "publication_place": "Philadelphia",
+      "subjects": [
+        "Civil Procedure",
+        "Procedural Law",
+        "US"
+      ],
+      "moml_psmid": "19005773800",
+      "relation": "same_printing",
+      "note": "Heard's 9th American edition. HathiTrust's record has only a title and the call number KF8870 .S74 1867, so Kellen Funk identified the scan (issue #264) and the catalogue fields are MOML's for its copy of the edition"
     }
   ]
 }
