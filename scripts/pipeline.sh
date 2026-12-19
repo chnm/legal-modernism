@@ -16,7 +16,8 @@
 #   truncate-links      TRUNCATE each corpus's citation_links
 #   link-moml           sbatch cite-linker and wait (~10m for a full rebuild)
 #   link-cap            sbatch cite-linker-cap and wait (~3m)
-#   stubs               make db-stubs: prune the stub cases nothing links to
+#   stubs               make db-stubs: keep the stub links to strings cited five
+#                       times or more, take the rest back to no_match
 #   maintenance         make db-maintenance: vacuum, refresh materialized views
 #
 # A full rebuild takes about an hour and a half, nearly all of it the MOML
@@ -27,10 +28,12 @@
 #
 # Each corpus is linked once. The linker makes the stub case for a citation
 # whose reporter no source holds as it links (issue #533), so there is no
-# registry to build between two linker passes, and nothing one corpus's run
-# leaves stale in the other's links. Until 2026-12 a rebuild was linker,
-# make db-stubs, truncate, linker again, for one corpus per invocation, and a
-# relink of the other corpus after it.
+# registry to build between two linker passes. A stub is still a string cited
+# five times or more: the stubs phase counts, once both corpora are linked,
+# and sets the links to the rest back to no_match with an UPDATE, so nothing
+# one corpus's run does needs a relink of the other. Until 2026-12 a rebuild
+# was linker, make db-stubs, truncate, linker again, for one corpus per
+# invocation, and a relink of the other corpus after it.
 #
 # The jobs run one at a time, never a CAP job beside a MOML one: the database
 # allows 97 connections, a detector opens up to 64 and a linker 34.
@@ -165,6 +168,7 @@ SKIP_SYNC=0
 DRY_RUN=0
 YES=0
 POLL=60
+STUB_THRESHOLD="${STUB_THRESHOLD:-5}"
 
 LAW_DBSTR="${LAW_DBSTR:-}"
 # psql and dbmate cannot parse the pgx-only pool_max_conns parameter; strip it
@@ -703,11 +707,13 @@ phase_link() {  # phase_link CORPUS
   run_slurm_job "$job" "$(job_script "$job")" "$LINKER_DONE" processed
 }
 
-# The linkers have written the stub registry as they linked (issue #533);
-# this prunes the stubs no link points at any more and prints what is left.
+# The linkers have written the stub registry as they linked, and linked every
+# citation of a reporter no source holds to its stub (issue #533). This counts
+# each stub's citations across both corpora, takes the links to a stub cited
+# fewer than STUB_THRESHOLD times back to no_match, and prints what is left.
 phase_stubs() {
   # -s keeps make from echoing the recipe, which expands the connection string.
-  run make -s db-stubs || die "make db-stubs failed"
+  run make -s db-stubs STUB_THRESHOLD="$STUB_THRESHOLD" || die "make db-stubs failed"
 }
 
 phase_maintenance() {
@@ -829,11 +835,12 @@ usage: scripts/pipeline.sh [options]
 
 Rebuild all citation data in one run: apply pending migrations, sync the
 programs to $HOPPER, truncate the detections, run the detectors and the
-linkers there for the MOML treatises and the CAP opinions, then prune the stub
+linkers there for the MOML treatises and the CAP opinions, then settle the stub
 cases and refresh the database. A full run takes about an hour and a half:
 the MOML detector about 55 minutes, 50 of them scanning, the CAP detector
 about ten, the linkers about ten and three, and the maintenance. Each corpus
-is linked once; the linkers make the stub cases as they go. Run it from the
+is linked once: the linkers make the stub cases as they go, and the stubs
+phase keeps the ones cited $STUB_THRESHOLD times or more. Run it from the
 repository root, under caffeinate -i on a laptop. It asks for nothing after
 the preflight, which signs in to $HOPPER and asks once before it changes
 anything.
@@ -853,6 +860,7 @@ options
 
 environment
   LAW_DBSTR       required; the write-access connection string
+  STUB_THRESHOLD  passed through to make db-stubs (default $STUB_THRESHOLD)
 
 phases, in order
   ${PHASES[*]}

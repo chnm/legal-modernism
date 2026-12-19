@@ -394,11 +394,11 @@ type probeTally struct {
 
 // probeStubCites is how many citations a stub must have, in the two ledgers
 // together, to count as evidence in a probe. The linker makes a stub for
-// every citation of a reporter no source holds (issue #533), so a stub alone
-// says nothing: any number read as such a reporter is one. A stub the corpus
-// cites five times or more is a string that recurs, which is what the stub
-// registry held when it was built by count (db/queries/stub-case-threshold.sql
-// is how five was sized).
+// every citation of a reporter no source holds (issue #533), so a stub made
+// for a probe's reading says nothing: any number read as such a reporter is
+// one. A stub the corpus cites five times or more is a string that recurs,
+// the same test make db-stubs applies to the ledgers' own stub links
+// (db/queries/stub-case-threshold.sql is how five was sized).
 const probeStubCites = 5
 
 // oftenCited is the cite strings of the stubs cited probeStubCites times or

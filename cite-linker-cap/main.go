@@ -132,7 +132,8 @@ func main() {
 	// stopped. The stub registry (legalhist.stub_cases) is shared with
 	// cite-linker (issue #346) and written here as it is there (issue #533):
 	// a citation in an opinion to a reporter no source holds links to the stub
-	// of its cite, which the ledger registers if neither corpus has yet.
+	// of its cite, which the ledger registers if neither corpus has yet. make
+	// db-stubs then keeps the links to the stubs cited five times or more.
 	slog.Info("processing settings", "batch_size", batchSize, "workers", workers)
 
 	tables, err := linker.Load(ctx, store)

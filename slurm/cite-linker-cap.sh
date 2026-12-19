@@ -70,9 +70,11 @@
 # Stub cases (issues #248 and #533): a citation whose reporter no source holds
 # links to a stub of its own cite, status linked_stub, and this program writes
 # the stub to legalhist.stub_cases before it saves the link, as cite-linker
-# does. The registry is shared (issue #346): a stub either linker made is the
-# one the other links to, and neither run leaves the other's links stale. The
-# role LAW_DBSTR connects as must be able to insert into that table.
+# does. The link is provisional: `make db-stubs`, once both linkers have run,
+# counts each stub's citations in the two corpora together (issue #346) and
+# takes back the links to one cited fewer than five times, in both ledgers,
+# so neither run leaves the other's links stale. The role LAW_DBSTR connects
+# as must be able to insert into that table.
 #
 # Sizing: a full rebuild of all ~62.2M MOML citations on 2026-09-04 fit
 # comfortably in the 1 hour wall time above — 8m21s wall, of which 32s was

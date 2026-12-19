@@ -54,7 +54,7 @@ These programs run the various data creation tasks for the project.
 
 ### Running the citation pipeline
 
-`scripts/pipeline.sh` rebuilds all citation data in one run, from a workstation with ssh access to the cluster: it applies pending migrations, syncs the programs, truncates the detected citations, runs the detectors and the linkers as Slurm jobs and waits for them, for the treatises and then for the CAP opinions, prunes the stub cases, and refreshes the materialized views. It needs `LAW_DBSTR` set locally and exported in the login shell on the cluster, and it asks once, up front, before changing anything.
+`scripts/pipeline.sh` rebuilds all citation data in one run, from a workstation with ssh access to the cluster: it applies pending migrations, syncs the programs, truncates the detected citations, runs the detectors and the linkers as Slurm jobs and waits for them, for the treatises and then for the CAP opinions, keeps the stub cases cited five times or more, and refreshes the materialized views. It needs `LAW_DBSTR` set locally and exported in the login shell on the cluster, and it asks once, up front, before changing anything.
 
     caffeinate -i ./scripts/pipeline.sh            # the full rebuild, about an hour and a half
     ./scripts/pipeline.sh --from truncate-links    # relink both corpora after a whitelist change

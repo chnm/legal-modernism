@@ -25,11 +25,15 @@ import "github.com/lmullen/legal-modernism/go/citations"
 //   - The citation identifies a case: it has a page, and a volume or, for a
 //     reporter cited by year, the year (stubFor).
 //
-// Nothing counts how often the string is cited. The registry once kept only
-// the strings cited five times or more, which needed the whole ledger linked
-// before it could be built; now every such citation has a stub, most of them
-// cited once or twice, and a reader who wants the cases that matter counts a
-// stub's links.
+// Nothing here counts how often the string is cited, which no one citation
+// can know. A stub is still a string the corpora cite five times or more
+// (db/queries/stub-case-threshold.sql is how five was sized), and that is
+// applied afterwards: the link made here is provisional, it records the stub
+// as its stub_candidate, and make db-stubs (db/stub_cases.sql), once both
+// corpora are linked, counts each candidate's citations and sends the links
+// to a stub cited fewer than five times back to no_match at reporter_absent.
+// The registry row stays, so the registry holds more strings than are linked
+// to, most of them cited once or twice.
 
 // stubIndex is the set of cite strings of the stubs someone identified, those
 // with a row in legalhist.stub_case_metadata (Tables.namedStubs). They are

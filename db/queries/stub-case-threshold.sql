@@ -1,11 +1,10 @@
 -- How many citations a cite string must recur before it is treated as a case
 -- (issue #248), and how often such a string is a case at all.
 --
--- Since issue #533 the registry has no threshold: the linker makes a stub for
--- every citation of a reporter no source holds, and a reader counts a stub's
--- links to tell a case from a misprint. This query is how the threshold of
--- five the registry had until then was sized, and is still the evidence for
--- reading a stub cited five times or more as a case.
+-- Since issue #533 the threshold is applied to the links, not to the
+-- registry: the linker makes a stub for every citation of a reporter no
+-- source holds, and db/stub_cases.sql takes back the links to a stub cited
+-- fewer than five times. This query is how five was sized.
 --
 -- legalhist.stub_cases gives a record to cite strings in reporters no source
 -- covers. Nothing checks those strings against a case list, because there is
@@ -22,8 +21,9 @@
 SET statement_timeout = '30min';
 
 -- 1. The pool and the yield at each threshold. Eligibility is the test
---    db/stub_cases.sql applied until issue #533: no real link and no miss
---    deeper than reporter_absent anywhere in the reporter. The reporter is the one each
+--    db/stub_cases.sql applied until issue #533, and the linker applies to
+--    each citation since: no real link and no miss deeper than
+--    reporter_absent anywhere in the reporter. The reporter is the one each
 --    citation was read as, citation_links.reporter_standard (issue #530).
 WITH eligible AS (
   SELECT cl.reporter_standard

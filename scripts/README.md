@@ -66,7 +66,7 @@ caffeinate -i ./scripts/pipeline.sh
 Run it from the repository root. One invocation rebuilds everything, both
 corpora and every database step (issue #533): it applies pending migrations,
 syncs the programs, truncates, runs the two detectors and the two linkers,
-prunes the stub cases, and refreshes the views. It asks once, at the end of
+settles the stub cases, and refreshes the views. It asks once, at the end of
 the preflight, and for nothing after that. A full rebuild takes about an hour
 and a half: the MOML detector about 55 minutes (about 50 of them scanning, on
 24 CPUs of a normal-partition node), the CAP detector about ten, the MOML
@@ -83,8 +83,9 @@ laptop to wake.
 Until 2026-12 a rebuild was several invocations: one for each corpus, each of
 them linker, `make db-stubs`, truncate, linker again, and then a relink of
 the other corpus because the stub registry they share had changed. The
-linkers now make the stub cases as they link (below), so each corpus is
-linked once and one run covers both.
+linkers now make the stub cases as they link, and one query afterwards keeps
+the ones cited five times or more (below), so each corpus is linked once and
+one run covers both.
 
 ### What it does
 
@@ -99,7 +100,7 @@ linked once and one run covers both.
 | `truncate-links` | `TRUNCATE moml_citations.citation_links` and `TRUNCATE opinion_citations.citation_links` | local psql | seconds |
 | `link-moml` | `sbatch` `cite-linker`, wait, fetch its log | hopper | about 10 minutes |
 | `link-cap` | `sbatch` `cite-linker-cap`, wait, fetch its log | hopper | minutes: about 9.8M citations at 100K+ rows a second, after the lookup tables load |
-| `stubs` | `make db-stubs`: delete the stub cases no link points at any more, and report the registry | local psql | a minute or two |
+| `stubs` | `make db-stubs`: count each stub's citations across both corpora and take the links to a stub cited fewer than five times back to `no_match` | local psql | a few minutes |
 | `maintenance` | `make db-maintenance`: vacuum the churned tables of both corpora, refresh the materialized views that read them (`make db-maintenance-all` adds the views over static source data) | local psql | a few minutes |
 
 `preflight` and `migrate` run in every run. `--from PHASE` starts at a later
@@ -108,21 +109,27 @@ its detector and linker are skipped and its tables are not truncated.
 `stubs` and `maintenance` are the same whatever the corpus, since they read
 both ledgers.
 
-The stub registry, `legalhist.stub_cases`, holds a row for each case no
-source has, and the linkers write it (issue #533). A citation whose reporter
-is in no source links to the stub of its own cite, and the linker registers
-that stub before it saves the link, so there is no registry to build between
-two linker passes, no threshold to size, and nothing a run of one corpus
-leaves stale in the other's links. Every such citation gets a stub, the ones
-cited once and the misprints included, so the registry is mostly noise: tell a
-case from a misprint by how many links a stub has. The `stubs` phase only
-tidies. After a relink some stubs have no link left (a spelling the whitelist
-now reads as another reporter, a citation the detector no longer finds), and
-`make db-stubs` deletes those, never one with curated metadata or one a
-reader's link points at. It prunes nothing unless both ledgers are fully
-linked, since a truncated or half-linked ledger would make every stub look
-unused; a run with `--corpus cap` on a database whose MOML links were
-truncated by hand therefore keeps every stub and says so.
+A stub case is a cite string in a reporter no source holds, cited five times
+or more in the two corpora together. It is made in two steps (issue #533).
+The linkers link every citation whose reporter is in no source to a stub of
+its own cite, write that stub to the registry, `legalhist.stub_cases`, and
+record it on the link row as `stub_candidate`. Then the `stubs` phase, with
+both corpora linked, counts each candidate's citations and sets the links to
+a stub cited fewer than `STUB_THRESHOLD` times (default 5) back to `no_match`,
+as the linker would have left them had there been no stub. The candidate
+stays on the row, so the same query links those rows again when a later run
+brings the string to five. That is why there is no registry to build between
+two linker passes and nothing a run of one corpus leaves stale in the other:
+the stub links of both ledgers are settled by one `UPDATE` from what the
+ledgers hold now. The registry keeps the row of a string below the threshold,
+so it holds far more strings than are linked to; `make db-stubs` deletes only
+a row nothing refers to any more (a spelling the whitelist now reads as
+another reporter, a citation the detector no longer finds), never one with
+curated metadata or one a reader's link points at. It changes nothing unless
+both ledgers are fully linked, since the count of half a corpus would take
+back links that belong; a run with `--corpus cap` on a database whose MOML
+links were truncated by hand therefore leaves every stub link provisional and
+says so, and the next run that finds both linked settles them.
 
 Migrations are applied by the run. The preflight lists the pending ones in
 the confirmation, the `migrate` phase runs `make db-up`, and when that
@@ -194,7 +201,8 @@ On hopper:
 -h, --help      show the usage
 ```
 
-`--from` cannot name a phase of a corpus that `--corpus` leaves out. The
+`STUB_THRESHOLD` in the environment passes through to `make db-stubs`
+(default 5). `--from` cannot name a phase of a corpus that `--corpus` leaves out. The
 phases `detect`, `link` and `relink` of the script before issue #533 are
 gone: `detect-moml` and `detect-cap`, `link-moml` and `link-cap` take their
 place, and nothing is linked twice.
@@ -214,8 +222,8 @@ A migration that seeds the whitelist is applied by the same run:
 ./scripts/pipeline.sh --from truncate-links
 ```
 
-A routine incremental link of new citations, then the stub tidy-up and
-maintenance:
+A routine incremental link of new citations, then the stubs step, which
+recounts with the new citations, and maintenance:
 
 ```
 ./scripts/pipeline.sh --from link-moml
@@ -298,8 +306,8 @@ skipped phases are listed, and the run picks up at the named phase. A phase
 that failed partway is safe to repeat: the truncates are idempotent, the
 linker skips citations already linked, the detector rescans every page but
 inserts nothing twice (so a repeated `detect-moml` still costs a full run,
-about 55 minutes, and `detect-cap` its whole job), `make db-stubs` deletes
-only what nothing links to, and maintenance is maintenance. A migration that
+about 55 minutes, and `detect-cap` its whole job), `make db-stubs` changes
+nothing the second time, and maintenance is maintenance. A migration that
 failed is fixed and the run started again; dbmate applies each migration in a
 transaction and skips the ones already recorded. The resume command carries
 `--corpus` when one was given. Resuming after the detectors (`--from

@@ -112,10 +112,16 @@ On 2026-12-01 the real database scored 46.6% recall and 92.5% precision on
 
 The linker writes `legalhist.stub_cases` as it links (issue #533), so a run on
 the replica adds the stubs of the replica's own citations to the copy of the
-real registry it was loaded with; that changes nothing a score reads.
-`db/stub_cases.sql` can be run on the replica too, but there it prunes nearly
-the whole registry, because the replica holds the citations of a few thousand
-pages and a stub nothing links to is what it deletes. Copy
+real registry it was loaded with, and it links every citation of a reporter
+no source holds to a stub. On the real database `db/stub_cases.sql` then
+keeps the links to the stubs cited five times or more. It can be run on the
+replica, but there it counts a string's citations in a few thousand pages, so
+it takes back nearly every stub link the real database keeps and prunes
+nearly the whole registry. `run.sh` does not run it. It keeps a stub link
+when the stub was in the registry as loaded, which `create.sh` fills with the
+stubs the real ledgers link to, sets the others back to `no_match`, and
+deletes the stubs the run made, so the score is of what the real database
+would hold. To run `db/stub_cases.sql` itself on the replica, copy
 `legalhist.stub_cases` aside first and put it back after, without
 `TRUNCATE ... CASCADE`, which would empty `llm_links` too.
 

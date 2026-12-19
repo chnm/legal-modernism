@@ -51,14 +51,19 @@ db-status:
 db-schema:
 	dbmate --env DBMATE_URL dump
 
-# Tidy legalhist.stub_cases, the registry of cases no source holds: delete the
-# stubs no link points at any more and report what is left. The linkers write
-# the registry themselves as they link (issue #533), so there is nothing to
-# build, and no relink after it. Uses LAW_DBSTR directly (needs write access).
-# Run after both linkers have finished; it prunes nothing while either ledger
-# is only partly linked.
+# A cite string must be cited this many times across the two corpora to be a
+# stub case. See db/queries/stub-case-threshold.sql for how it was sized.
+STUB_THRESHOLD ?= 5
+
+# Settle the stub cases once both linkers have finished (issue #533). The
+# linkers make a stub for every citation of a reporter no source holds, as
+# they link; this takes the links to a stub cited fewer than STUB_THRESHOLD
+# times back to no_match (and links them again if the count has since reached
+# it), deletes the registry rows nothing refers to, and reports. There is
+# nothing to relink after it. Uses LAW_DBSTR directly (needs write access). It
+# changes nothing while either ledger is only partly linked.
 db-stubs:
-	psql "$(DBMATE_URL)" -X -v ON_ERROR_STOP=1 -f db/stub_cases.sql
+	psql "$(DBMATE_URL)" -X -v ON_ERROR_STOP=1 -v threshold=$(STUB_THRESHOLD) -f db/stub_cases.sql
 
 # Post-linker maintenance: vacuum/analyze the tables the pipeline writes, then
 # refresh the materialized views that read them, in dependency order, a few at

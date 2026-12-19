@@ -102,6 +102,9 @@ func (s *server) searchCases(ctx context.Context, q, source string, limit, offse
 			UNION SELECT 'er:' || id FROM english_reports.cases WHERE er_cite = $1 OR er_parallel_cite = $1
 			UNION SELECT 'code:' || id::text FROM legalhist.code_reporter WHERE official_citation = $1 OR parallel_citation = $1
 			UNION SELECT 'stub:' || cite FROM legalhist.stub_cases WHERE cite = $1
+			  AND (EXISTS (SELECT 1 FROM moml_citations.edition_case_citations e WHERE e.stub_cite = $1)
+			    OR EXISTS (SELECT 1 FROM opinion_citations.case_case_citations c WHERE c.stub_cite = $1)
+			    OR EXISTS (SELECT 1 FROM legalhist.stub_case_metadata m WHERE m.cite = $1))
 			UNION SELECT case_key FROM moml_citations.case_edition_counts WHERE cite = $1`, []any{q},
 			func(rows pgx.Rows) (string, error) {
 				var k string
@@ -381,7 +384,7 @@ func (s *server) getCaseMeta(ctx context.Context, d *CaseDetail) (bool, error) {
 			// removes or renames stubs can do; links to it remain until the
 			// linker is rerun. Show the page if any do, from the treatises or
 			// from the CAP opinions. make db-stubs never causes this: it
-			// prunes only stubs nothing links to (issue #533).
+			// deletes only registry rows nothing refers to (issue #533).
 			var n int
 			err = s.db.QueryRow(ctx, `
 				SELECT (SELECT count(*) FROM moml_citations.edition_case_citations WHERE stub_cite = $1)

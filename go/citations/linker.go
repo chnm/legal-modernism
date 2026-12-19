@@ -200,9 +200,10 @@ type LinkResult struct {
 	StubCite       *string // legalhist.stub_cases key, set only for StatusLinkedStub
 	// Stub is the stub case the cascade made for this citation, when the link
 	// is to one it made (issue #533): the row of legalhist.stub_cases that
-	// StubCite names, which the ledger registers before it saves the link.
-	// Nil for every other result, a link to a stub someone identified
-	// included, since that row is already in the registry.
+	// StubCite names, which the ledger registers before it saves the link
+	// and records on the link as its stub_candidate. Nil for every other
+	// result, a link to a stub someone identified included, since that row
+	// is already in the registry and the link does not depend on a count.
 	Stub           *StubCase
 	CiteCleaned    *string // reporter abbreviation standardized via whitelist; nil for skipped
 	CiteNormalized *string // after diffvols transformation (equals CiteCleaned if no transformation); nil for skipped
@@ -234,10 +235,11 @@ const (
 	// StatusLinkedStub: the citation names a case no source holds, and the
 	// link is to its row of legalhist.stub_cases, the registry of such cases
 	// (issue #248). The linker makes the row itself, for every citation with
-	// a volume and a page whose reporter is in no source (issue #533), so a
-	// stub says only that the string was cited, once or a thousand times;
-	// whoever reads the registry counts a stub's links and takes the stubs
-	// cited often. The link carries less than a link to a real case -- the
+	// a volume and a page whose reporter is in no source (issue #533), and
+	// the link it writes is provisional: make db-stubs afterwards sends the
+	// links to a stub cited fewer than five times in the two corpora back to
+	// no_match, so that in a finished ledger a stub link is to a string that
+	// recurs. The link carries less than a link to a real case -- the
 	// record knows only the cite string -- which is why it has its own status
 	// rather than borrowing one of the source-backed ones. It still matches
 	// the linked% pattern every dashboard consumer keys on, by design: a stub

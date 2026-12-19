@@ -79,7 +79,8 @@ func newTestStore(t *testing.T) *LinkerDBStore {
 			created_at timestamp with time zone DEFAULT now() NOT NULL,
 			stub_cite text,
 			name_check text,
-			reporter_standard text
+			reporter_standard text,
+			stub_candidate text
 		)`,
 	}
 	for _, stmt := range setup {
@@ -900,6 +901,15 @@ func TestSaveLinkResultsRegistersStubsIntegration(t *testing.T) {
 	require.NoError(t, s.DB.QueryRow(ctx,
 		`SELECT count(*) FROM moml_citations.citation_links WHERE status = 'linked_stub'`).Scan(&links))
 	assert.Equal(t, 5, links, "every link is saved, to a stub made or to one already there")
+
+	// A link to a stub the linker made records it as the candidate too, which
+	// is what make db-stubs counts; a link to an identified stub has none.
+	var candidates, wrong int
+	require.NoError(t, s.DB.QueryRow(ctx, `
+		SELECT count(stub_candidate), count(*) FILTER (WHERE stub_candidate IS DISTINCT FROM stub_cite AND stub_cite <> '14 East 291')
+		FROM moml_citations.citation_links`).Scan(&candidates, &wrong))
+	assert.Equal(t, 4, candidates)
+	assert.Zero(t, wrong)
 
 	// The other corpus's ledger registers in the same table, and a stub the
 	// first corpus made is not made again.
