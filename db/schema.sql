@@ -1270,6 +1270,41 @@ CREATE TABLE legalhist.stub_cases (
 
 
 --
+-- Name: TABLE stub_cases; Type: COMMENT; Schema: legalhist; Owner: -
+--
+
+COMMENT ON TABLE legalhist.stub_cases IS 'The registry of stub cases: cases no source holds, known only by their citation (issue #248). cite-linker and cite-linker-cap write it as they link (issue #533): for a citation with a volume and a page whose reporter is in no source (CAP, the FreeLaw crosswalk, the Code Reporter, the English Reports) the linker inserts the row of its cite string and links to it. A row therefore says only that the string was cited, once or many times, and most are cited once or twice. A stub case proper is a string cited five times or more in the two corpora together: make db-stubs takes the links to the rest back to no_match, so the stubs that count are the ones citation_links.stub_cite points at (moml_citations and opinion_citations both), and citation_links.stub_candidate points at the others. make db-stubs deletes a row neither column points at. A stub with a row in stub_case_metadata is a case someone identified: it is linked to however seldom it is cited, is never deleted, and can stand in for a case missing from a reporter a source does hold (issue #459).';
+
+
+--
+-- Name: COLUMN stub_cases.cite; Type: COMMENT; Schema: legalhist; Owner: -
+--
+
+COMMENT ON COLUMN legalhist.stub_cases.cite IS 'The key: "[{vol_year}] {volume} {reporter_standard} {page}", the cite_cleaned of the citations that link to it. citation_links.stub_cite and stub_candidate refer to it, without a foreign key.';
+
+
+--
+-- Name: COLUMN stub_cases.volume; Type: COMMENT; Schema: legalhist; Owner: -
+--
+
+COMMENT ON COLUMN legalhist.stub_cases.volume IS 'The volume cited; 1 for a single-volume reporter cited without one. NULL only for a citation by year alone.';
+
+
+--
+-- Name: COLUMN stub_cases.created_at; Type: COMMENT; Schema: legalhist; Owner: -
+--
+
+COMMENT ON COLUMN legalhist.stub_cases.created_at IS 'When the stub was first made. A relink leaves an existing row as it is.';
+
+
+--
+-- Name: COLUMN stub_cases.vol_year; Type: COMMENT; Schema: legalhist; Owner: -
+--
+
+COMMENT ON COLUMN legalhist.stub_cases.vol_year IS 'The citation year that keys a reporter cited by year (legalhist.reporters.cited_by_year_from), "[1905] 2 K.B. 1"; not the year decided. NULL for a reporter cited by volume.';
+
+
+--
 -- Name: textbooks_vols; Type: TABLE; Schema: legalhist; Owner: -
 --
 
@@ -2240,6 +2275,7 @@ CREATE TABLE moml_citations.citation_links (
     stub_cite text,
     name_check text,
     reporter_standard text,
+    stub_candidate text,
     CONSTRAINT chk_citation_links_match_tier CHECK (((match_tier IS NULL) OR (match_tier = ANY (ARRAY['us_reporter_absent'::text, 'us_diffvols_missing'::text, 'us_volume_absent'::text, 'us_volume_missing'::text, 'us_page_absent'::text, 'us_page_ambiguous'::text, 'us_anachronistic'::text, 'us_name_mismatch'::text, 'uk_reporter_absent'::text, 'uk_volume_absent'::text, 'uk_volume_missing'::text, 'uk_page_absent'::text, 'uk_page_ambiguous'::text, 'uk_anachronistic'::text, 'uk_name_mismatch'::text, 'cap_direct'::text, 'cap_shared_longest'::text, 'cap_shared_name'::text, 'cap_name_pin'::text, 'cap_name_page'::text, 'cap_name_volume'::text, 'cap_pin_marked'::text, 'cap_name_spelling'::text, 'cap_freelaw'::text, 'cap_alt_spelling'::text, 'cap_freelaw_alt_spelling'::text, 'code_direct'::text, 'er_direct'::text, 'er_shared_name'::text, 'er_name_pin'::text, 'er_name_page'::text, 'er_name_volume'::text, 'er_name_spelling'::text, 'stub_direct'::text])))),
     CONSTRAINT chk_citation_links_name_check CHECK (((name_check IS NULL) OR (name_check = ANY (ARRAY['full'::text, 'single'::text, 'partial'::text, 'mismatch'::text]))))
 );
@@ -2257,6 +2293,13 @@ COMMENT ON COLUMN moml_citations.citation_links.name_check IS 'How the case name
 --
 
 COMMENT ON COLUMN moml_citations.citation_links.reporter_standard IS 'The reporter the citation was read as (legalhist.reporters.reporter_standard): the one whose cascade made this link or this miss. Not always the reporter legalhist.whitelist lists the spelling for, since a spelling can be read as its fallback, as what it means in the citing state, loosely, or by the printed case name. A statute has its Stat. row; NULL for skipped_junk and skipped_not_whitelisted, which nothing read. Count citations by reporter with this, not through the whitelist (issues #530 and #531). No foreign key: like cite_cleaned it is as of the linker run that wrote the row.';
+
+
+--
+-- Name: COLUMN citation_links.stub_candidate; Type: COMMENT; Schema: moml_citations; Owner: -
+--
+
+COMMENT ON COLUMN moml_citations.citation_links.stub_candidate IS 'The stub the linker made for this citation, a cite of legalhist.stub_cases, set when the citation''s reporter is in no source (issue #533). The link it comes with is provisional: make db-stubs counts the citations of each candidate in both corpora and sets the rows of one cited fewer than five times to no_match at reporter_absent, with stub_cite NULL, and sets them back to linked_stub when the count reaches five. So stub_cite says what the citation is linked to and stub_candidate what it would be linked to. NULL for every other row, a link to an identified stub included.';
 
 
 --
@@ -2864,6 +2907,7 @@ CREATE TABLE opinion_citations.citation_links (
     created_at timestamp with time zone DEFAULT now() NOT NULL,
     name_check text,
     reporter_standard text,
+    stub_candidate text,
     CONSTRAINT chk_citation_links_match_tier CHECK (((match_tier IS NULL) OR (match_tier = ANY (ARRAY['us_reporter_absent'::text, 'us_diffvols_missing'::text, 'us_volume_absent'::text, 'us_volume_missing'::text, 'us_page_absent'::text, 'us_page_ambiguous'::text, 'us_anachronistic'::text, 'us_name_mismatch'::text, 'uk_reporter_absent'::text, 'uk_volume_absent'::text, 'uk_volume_missing'::text, 'uk_page_absent'::text, 'uk_page_ambiguous'::text, 'uk_anachronistic'::text, 'uk_name_mismatch'::text, 'cap_direct'::text, 'cap_shared_longest'::text, 'cap_shared_name'::text, 'cap_name_pin'::text, 'cap_name_page'::text, 'cap_name_volume'::text, 'cap_pin_marked'::text, 'cap_name_spelling'::text, 'cap_freelaw'::text, 'cap_alt_spelling'::text, 'cap_freelaw_alt_spelling'::text, 'code_direct'::text, 'er_direct'::text, 'er_shared_name'::text, 'er_name_pin'::text, 'er_name_page'::text, 'er_name_volume'::text, 'er_name_spelling'::text, 'stub_direct'::text])))),
     CONSTRAINT chk_citation_links_name_check CHECK (((name_check IS NULL) OR (name_check = ANY (ARRAY['full'::text, 'single'::text, 'partial'::text, 'mismatch'::text]))))
 );
@@ -2873,7 +2917,7 @@ CREATE TABLE opinion_citations.citation_links (
 -- Name: TABLE citation_links; Type: COMMENT; Schema: opinion_citations; Owner: -
 --
 
-COMMENT ON TABLE opinion_citations.citation_links IS 'What each citation in citations_unlinked linked to, written by cite-linker-cap: the twin of moml_citations.citation_links, with the same columns, statuses and tiers. A self-citation, cap_case_id = citations_unlinked.cap_case (an opinion citing its own case, as by a parallel cite), is kept and not refused: the anachronism gate admits the same year. Links to legalhist.stub_cases (linked_stub) point at a registry this corpus only reads and never feeds, so a MOML stubs rebuild can leave them stale until these links are rebuilt.';
+COMMENT ON TABLE opinion_citations.citation_links IS 'What each citation in citations_unlinked linked to, written by cite-linker-cap: the twin of moml_citations.citation_links, with the same columns, statuses and tiers. A self-citation, cap_case_id = citations_unlinked.cap_case (an opinion citing its own case, as by a parallel cite), is kept and not refused: the anachronism gate admits the same year. A link to a stub (linked_stub) points at legalhist.stub_cases, which this corpus''s linker and the treatises'' both write (issue #533), and stands only while the stub is cited five times or more in the two corpora together (stub_candidate).';
 
 
 --
@@ -2888,6 +2932,13 @@ COMMENT ON COLUMN opinion_citations.citation_links.name_check IS 'How the case n
 --
 
 COMMENT ON COLUMN opinion_citations.citation_links.reporter_standard IS 'The reporter the citation was read as (legalhist.reporters.reporter_standard): the one whose cascade made this link or this miss. Not always the reporter legalhist.whitelist lists the spelling for, since a spelling can be read as its fallback, as what it means in the citing state, loosely, or by the printed case name. A statute has its Stat. row; NULL for skipped_junk and skipped_not_whitelisted, which nothing read. Count citations by reporter with this, not through the whitelist (issues #530 and #531). No foreign key: like cite_cleaned it is as of the linker run that wrote the row.';
+
+
+--
+-- Name: COLUMN citation_links.stub_candidate; Type: COMMENT; Schema: opinion_citations; Owner: -
+--
+
+COMMENT ON COLUMN opinion_citations.citation_links.stub_candidate IS 'The stub the linker made for this citation, a cite of legalhist.stub_cases, set when the citation''s reporter is in no source (issue #533). The link it comes with is provisional: make db-stubs counts the citations of each candidate in both corpora and sets the rows of one cited fewer than five times to no_match at reporter_absent, with stub_cite NULL, and sets them back to linked_stub when the count reaches five. So stub_cite says what the citation is linked to and stub_candidate what it would be linked to. NULL for every other row, a link to an identified stub included.';
 
 
 --
@@ -4413,6 +4464,13 @@ CREATE INDEX idx_citation_links_stub ON moml_citations.citation_links USING btre
 
 
 --
+-- Name: idx_citation_links_stub_candidate; Type: INDEX; Schema: moml_citations; Owner: -
+--
+
+CREATE INDEX idx_citation_links_stub_candidate ON moml_citations.citation_links USING btree (stub_candidate) WHERE (stub_candidate IS NOT NULL);
+
+
+--
 -- Name: linking_dashboard_reporters_uq; Type: INDEX; Schema: moml_citations; Owner: -
 --
 
@@ -4662,6 +4720,13 @@ CREATE INDEX idx_citation_links_status ON opinion_citations.citation_links USING
 --
 
 CREATE INDEX idx_citation_links_stub ON opinion_citations.citation_links USING btree (stub_cite) WHERE (stub_cite IS NOT NULL);
+
+
+--
+-- Name: idx_citation_links_stub_candidate; Type: INDEX; Schema: opinion_citations; Owner: -
+--
+
+CREATE INDEX idx_citation_links_stub_candidate ON opinion_citations.citation_links USING btree (stub_candidate) WHERE (stub_candidate IS NOT NULL);
 
 
 --
@@ -5352,4 +5417,5 @@ INSERT INTO sys_admin.migrations_dbmate (version) VALUES
     ('20261219161311'),
     ('20261219161325'),
     ('20261219163738'),
-    ('20261219163931');
+    ('20261219163931'),
+    ('20261219212451');
