@@ -4,7 +4,7 @@
 {{end}}
 
 {{define "content"}}
-    <h1 class="h4 mt-2">{{.Title}}</h1>
+    <h1 class="h4 mt-2">{{.Title}}{{if .Gloss}} <span class="badge text-bg-light fs-6 align-middle" title="A separate work on another author's text: founded on it, a commentary on it, an analysis of it or selections from it">gloss</span>{{end}}</h1>
     <div class="detail-grid small mb-3">
         {{if .Author}}<span class="label">Author</span><span>{{derefStr .Author}}</span>{{end}}
         <span class="label">Work id</span><span><code>{{.WorkID}}</code></span>

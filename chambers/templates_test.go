@@ -480,4 +480,27 @@ func TestRenderPages(t *testing.T) {
 		require.Contains(t, out, `href="/cases/cap/6754004"`)
 		require.Contains(t, out, "of 119")
 	})
+
+	t.Run("a gloss is flagged on its work and on its editions", func(t *testing.T) {
+		badge := `>gloss</span>`
+		work := WorkDetail{Page: Page{Title: "W", Section: "works"}, WorkID: 16060, Title: "The law of slander and libel"}
+		require.NotContains(t, render(t, "work.html", work), badge)
+		work.Gloss = true
+		require.Contains(t, render(t, "work.html", work), badge)
+
+		edition := EditionDetail{Page: Page{Title: "E", Section: "works"}, BiblioID: "ocm32145276", Title: "The law of slander and libel",
+			WorkID: 16060, WorkTitle: "The law of slander and libel"}
+		require.NotContains(t, render(t, "edition.html", &edition), badge)
+		edition.WorkGloss = true
+		require.Contains(t, render(t, "edition.html", &edition), badge)
+
+		list := struct {
+			Page
+			Q, Jur, Sort string
+			Items        []WorkListItem
+			Nav          Pagination
+		}{Page: Page{Title: "Treatises", Section: "works"}, Sort: "cites",
+			Items: []WorkListItem{{WorkID: 16060, Title: "The law of slander and libel", Gloss: true}, {WorkID: 539, Title: "A treatise on the law of slander"}}}
+		require.Equal(t, 1, strings.Count(render(t, "works.html", list), badge))
+	})
 }

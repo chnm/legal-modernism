@@ -18,7 +18,7 @@
         <div class="col-lg-7">
             <div class="detail-grid small mb-3">
                 {{if .Author}}<span class="label">Author</span><span>{{derefStr .Author}}{{if .AuthorRole}} <span class="text-secondary">({{derefStr .AuthorRole}})</span>{{end}}</span>{{end}}
-                <span class="label">Work</span><span><a href="{{.WorkURL}}">{{.WorkTitle}}</a>{{if .Derivative}} <span class="badge text-bg-light" title="Derived from the work: an abridgment, analysis, question book, supplement or translation">derivative</span>{{end}}</span>
+                <span class="label">Work</span><span><a href="{{.WorkURL}}">{{.WorkTitle}}</a>{{if .WorkGloss}} <span class="badge text-bg-light" title="A separate work on another author's text: founded on it, a commentary on it, an analysis of it or selections from it">gloss</span>{{end}}{{if .Derivative}} <span class="badge text-bg-light" title="Derived from the work: an abridgment, analysis, question book, supplement or translation">derivative</span>{{end}}</span>
                 {{if .EditionStatement}}<span class="label">Edition</span><span>{{derefStr .EditionStatement}}</span>{{end}}
                 {{if .Imprint}}<span class="label">Imprint</span><span>{{derefStr .Imprint}}</span>{{end}}
                 {{if .Place}}<span class="label">Place</span><span>{{derefStr .Place}}</span>{{end}}
