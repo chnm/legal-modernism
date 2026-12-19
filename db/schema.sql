@@ -2239,6 +2239,7 @@ CREATE TABLE moml_citations.citation_links (
     match_tier text,
     stub_cite text,
     name_check text,
+    reporter_standard text,
     CONSTRAINT chk_citation_links_match_tier CHECK (((match_tier IS NULL) OR (match_tier = ANY (ARRAY['us_reporter_absent'::text, 'us_diffvols_missing'::text, 'us_volume_absent'::text, 'us_volume_missing'::text, 'us_page_absent'::text, 'us_page_ambiguous'::text, 'us_anachronistic'::text, 'us_name_mismatch'::text, 'uk_reporter_absent'::text, 'uk_volume_absent'::text, 'uk_volume_missing'::text, 'uk_page_absent'::text, 'uk_page_ambiguous'::text, 'uk_anachronistic'::text, 'uk_name_mismatch'::text, 'cap_direct'::text, 'cap_shared_longest'::text, 'cap_shared_name'::text, 'cap_name_pin'::text, 'cap_name_page'::text, 'cap_name_volume'::text, 'cap_pin_marked'::text, 'cap_name_spelling'::text, 'cap_freelaw'::text, 'cap_alt_spelling'::text, 'cap_freelaw_alt_spelling'::text, 'code_direct'::text, 'er_direct'::text, 'er_shared_name'::text, 'er_name_pin'::text, 'er_name_page'::text, 'er_name_volume'::text, 'er_name_spelling'::text, 'stub_direct'::text])))),
     CONSTRAINT chk_citation_links_name_check CHECK (((name_check IS NULL) OR (name_check = ANY (ARRAY['full'::text, 'single'::text, 'partial'::text, 'mismatch'::text]))))
 );
@@ -2249,6 +2250,13 @@ CREATE TABLE moml_citations.citation_links (
 --
 
 COMMENT ON COLUMN moml_citations.citation_links.name_check IS 'How the case name printed before the citation (citations_unlinked.case_name) compared with the recorded name of the case linked or refused: full, single, partial or mismatch; NULL when there was nothing to compare (issue #323)';
+
+
+--
+-- Name: COLUMN citation_links.reporter_standard; Type: COMMENT; Schema: moml_citations; Owner: -
+--
+
+COMMENT ON COLUMN moml_citations.citation_links.reporter_standard IS 'The reporter the citation was read as (legalhist.reporters.reporter_standard): the one whose cascade made this link or this miss. Not always the reporter legalhist.whitelist lists the spelling for, since a spelling can be read as its fallback, as what it means in the citing state, loosely, or by the printed case name. A statute has its Stat. row; NULL for skipped_junk and skipped_not_whitelisted, which nothing read. Count citations by reporter with this, not through the whitelist (issues #530 and #531). No foreign key: like cite_cleaned it is as of the linker run that wrote the row.';
 
 
 --
@@ -2489,17 +2497,24 @@ UNION ALL
 
 CREATE MATERIALIZED VIEW moml_citations.citations_unmatched_top AS
  SELECT cu.volume,
-    w.reporter_standard,
+    COALESCE(cl.reporter_standard, wl.reporter_standard) AS reporter_standard,
     cu.page,
     count(*) AS n
    FROM ((moml_citations.citations_unlinked cu
      LEFT JOIN moml_citations.citation_links cl ON ((cl.citation_id = cu.id)))
-     JOIN legalhist.whitelist w ON (((w.reporter_found = cu.reporter_abbr) AND (w.junk = false))))
-  WHERE ((cl.citation_id IS NULL) OR (cl.status = 'no_match'::text))
-  GROUP BY cu.volume, w.reporter_standard, cu.page
+     LEFT JOIN legalhist.whitelist wl ON (((cl.citation_id IS NULL) AND (wl.reporter_found = cu.reporter_abbr) AND (wl.junk = false))))
+  WHERE (((cl.citation_id IS NULL) OR (cl.status = 'no_match'::text)) AND (COALESCE(cl.reporter_standard, wl.reporter_standard) IS NOT NULL))
+  GROUP BY cu.volume, COALESCE(cl.reporter_standard, wl.reporter_standard), cu.page
  HAVING (count(*) >= 5)
   ORDER BY (count(*)) DESC
   WITH NO DATA;
+
+
+--
+-- Name: MATERIALIZED VIEW citations_unmatched_top; Type: COMMENT; Schema: moml_citations; Owner: -
+--
+
+COMMENT ON MATERIALIZED VIEW moml_citations.citations_unmatched_top IS 'The volume, reporter and page of citations that did not match or are not yet linked, five times or more, by the reporter each was read as (citation_links.reporter_standard, issue #531). Refreshed by make db-maintenance.';
 
 
 --
@@ -2508,14 +2523,15 @@ CREATE MATERIALIZED VIEW moml_citations.citations_unmatched_top AS
 
 CREATE MATERIALIZED VIEW moml_citations.edition_reporter_citations AS
  SELECT v.bibliographicid,
-    wl.reporter_standard,
+    COALESCE(cl.reporter_standard, wl.reporter_standard) AS reporter_standard,
     count(*) AS cites,
     count(*) FILTER (WHERE (cl.status ~~ 'linked%'::text)) AS linked
    FROM (((moml_citations.citations_unlinked cu
-     JOIN legalhist.whitelist wl ON (((wl.reporter_found = cu.reporter_abbr) AND (wl.reporter_standard IS NOT NULL))))
      JOIN moml.volumes v ON ((v.psmid = cu.moml_treatise)))
      LEFT JOIN moml_citations.citation_links cl ON ((cl.citation_id = cu.id)))
-  GROUP BY v.bibliographicid, wl.reporter_standard
+     LEFT JOIN legalhist.whitelist wl ON (((cl.citation_id IS NULL) AND (wl.reporter_found = cu.reporter_abbr) AND (wl.junk = false))))
+  WHERE (COALESCE(cl.reporter_standard, wl.reporter_standard) IS NOT NULL)
+  GROUP BY v.bibliographicid, COALESCE(cl.reporter_standard, wl.reporter_standard)
   WITH NO DATA;
 
 
@@ -2523,7 +2539,7 @@ CREATE MATERIALIZED VIEW moml_citations.edition_reporter_citations AS
 -- Name: MATERIALIZED VIEW edition_reporter_citations; Type: COMMENT; Schema: moml_citations; Owner: -
 --
 
-COMMENT ON MATERIALIZED VIEW moml_citations.edition_reporter_citations IS 'Citations from each MOML edition to each reporter standard, whitelisted and non-junk, with how many linked (issue #305). Refreshed by make db-maintenance.';
+COMMENT ON MATERIALIZED VIEW moml_citations.edition_reporter_citations IS 'Citations from each MOML edition to each reporter, by the reporter each citation was read as (citation_links.reporter_standard), with how many linked (issues #305 and #531). Refreshed by make db-maintenance.';
 
 
 --
@@ -2531,18 +2547,25 @@ COMMENT ON MATERIALIZED VIEW moml_citations.edition_reporter_citations IS 'Citat
 --
 
 CREATE MATERIALIZED VIEW moml_citations.linking_dashboard_reporters AS
- SELECT wl.reporter_standard,
+ SELECT r.reporter_standard,
     count(*) FILTER (WHERE (cl.status ~~ 'linked%'::text)) AS linked,
     count(*) FILTER (WHERE (cl.status = 'no_match'::text)) AS no_match,
     count(*) FILTER (WHERE (cl.status IS NULL)) AS unprocessed,
     COALESCE(bool_or((r.jurisdiction ~~ 'uk:%'::text)), false) AS uk
    FROM (((moml_citations.citations_unlinked cu
-     JOIN legalhist.whitelist wl ON ((cu.reporter_abbr = wl.reporter_found)))
-     JOIN legalhist.reporters r ON ((r.reporter_standard = wl.reporter_standard)))
      LEFT JOIN moml_citations.citation_links cl ON ((cl.citation_id = cu.id)))
-  WHERE ((wl.reporter_standard IS NOT NULL) AND (wl.junk = false) AND (COALESCE(r.type, ''::text) <> 'statute'::text))
-  GROUP BY wl.reporter_standard
+     LEFT JOIN legalhist.whitelist wl ON (((cl.citation_id IS NULL) AND (wl.reporter_found = cu.reporter_abbr) AND (wl.junk = false))))
+     JOIN legalhist.reporters r ON ((r.reporter_standard = COALESCE(cl.reporter_standard, wl.reporter_standard))))
+  WHERE (COALESCE(r.type, ''::text) <> 'statute'::text)
+  GROUP BY r.reporter_standard
   WITH NO DATA;
+
+
+--
+-- Name: MATERIALIZED VIEW linking_dashboard_reporters; Type: COMMENT; Schema: moml_citations; Owner: -
+--
+
+COMMENT ON MATERIALIZED VIEW moml_citations.linking_dashboard_reporters IS 'Linked, no_match and unprocessed citations per reporter, statutes left out, by the reporter each citation was read as (citation_links.reporter_standard, issue #531). Refreshed by make db-maintenance.';
 
 
 --
@@ -2571,16 +2594,22 @@ UNION ALL
 --
 
 CREATE MATERIALIZED VIEW moml_citations.linking_dashboard_tiers AS
- SELECT wl.reporter_standard,
+ SELECT COALESCE(cl.reporter_standard, wl.reporter_standard) AS reporter_standard,
     cl.status,
     cl.match_tier,
     count(*) AS n
    FROM ((moml_citations.citations_unlinked cu
-     JOIN legalhist.whitelist wl ON ((cu.reporter_abbr = wl.reporter_found)))
      LEFT JOIN moml_citations.citation_links cl ON ((cl.citation_id = cu.id)))
-  WHERE ((wl.reporter_standard IS NOT NULL) AND (wl.junk = false))
-  GROUP BY wl.reporter_standard, cl.status, cl.match_tier
+     LEFT JOIN legalhist.whitelist wl ON (((cl.citation_id IS NULL) AND (wl.reporter_found = cu.reporter_abbr) AND (wl.junk = false))))
+  GROUP BY COALESCE(cl.reporter_standard, wl.reporter_standard), cl.status, cl.match_tier
   WITH NO DATA;
+
+
+--
+-- Name: MATERIALIZED VIEW linking_dashboard_tiers; Type: COMMENT; Schema: moml_citations; Owner: -
+--
+
+COMMENT ON MATERIALIZED VIEW moml_citations.linking_dashboard_tiers IS 'Every detected citation by the reporter it was read as (citation_links.reporter_standard), status and match tier. The reporter is NULL for citations nothing read (skipped_junk, skipped_not_whitelisted); a citation not yet linked is counted under the reporter its spelling is listed for (issue #531). Refreshed by make db-maintenance.';
 
 
 --
@@ -2593,8 +2622,16 @@ CREATE VIEW moml_citations.linking_tier_summary AS
     sum(n) AS n,
     round(((100.0 * sum(n)) / sum(sum(n)) OVER (PARTITION BY linking_dashboard_tiers.status)), 2) AS pct_of_status
    FROM moml_citations.linking_dashboard_tiers
+  WHERE ((status IS NULL) OR (status <> ALL (ARRAY['skipped_junk'::text, 'skipped_not_whitelisted'::text])))
   GROUP BY status, match_tier
   ORDER BY (sum(n)) DESC;
+
+
+--
+-- Name: VIEW linking_tier_summary; Type: COMMENT; Schema: moml_citations; Owner: -
+--
+
+COMMENT ON VIEW moml_citations.linking_tier_summary IS 'Citations per status and match tier over the treatises, with each tier''s share of its status. Leaves out skipped_junk and skipped_not_whitelisted, which reach no tier (issue #531).';
 
 
 --
@@ -2694,7 +2731,7 @@ COMMENT ON TABLE moml_citations.llm_pages IS 'MOML pages Claude has read for cit
 
 CREATE MATERIALIZED VIEW moml_citations.reporter_case_citations AS
  WITH links AS (
-         SELECT wl.reporter_standard,
+         SELECT cl.reporter_standard,
             v.bibliographicid,
                 CASE
                     WHEN (cl.cap_case_id IS NOT NULL) THEN 'cap'::text
@@ -2707,12 +2744,11 @@ CREATE MATERIALIZED VIEW moml_citations.reporter_case_citations AS
             cl.code_reporter_id,
             cl.stub_cite,
             count(*) AS cites
-           FROM (((moml_citations.citation_links cl
+           FROM ((moml_citations.citation_links cl
              JOIN moml_citations.citations_unlinked cu ON ((cu.id = cl.citation_id)))
-             JOIN legalhist.whitelist wl ON (((wl.reporter_found = cu.reporter_abbr) AND (wl.reporter_standard IS NOT NULL))))
              JOIN moml.volumes v ON ((v.psmid = cu.moml_treatise)))
-          WHERE (cl.status ~~ 'linked%'::text)
-          GROUP BY wl.reporter_standard, v.bibliographicid,
+          WHERE ((cl.status ~~ 'linked%'::text) AND (cl.reporter_standard IS NOT NULL))
+          GROUP BY cl.reporter_standard, v.bibliographicid,
                 CASE
                     WHEN (cl.cap_case_id IS NOT NULL) THEN 'cap'::text
                     WHEN (cl.er_case_id IS NOT NULL) THEN 'er'::text
@@ -2739,7 +2775,7 @@ CREATE MATERIALIZED VIEW moml_citations.reporter_case_citations AS
 -- Name: MATERIALIZED VIEW reporter_case_citations; Type: COMMENT; Schema: moml_citations; Owner: -
 --
 
-COMMENT ON MATERIALIZED VIEW moml_citations.reporter_case_citations IS 'For each reporter standard and each case reached through a citation to it, the treatise editions and citations behind the link (issue #305). Refreshed by make db-maintenance.';
+COMMENT ON MATERIALIZED VIEW moml_citations.reporter_case_citations IS 'For each reporter and each case reached through a citation read as that reporter (citation_links.reporter_standard), the treatise editions and citations behind the link (issues #305 and #531). Refreshed by make db-maintenance.';
 
 
 --
@@ -2827,6 +2863,7 @@ CREATE TABLE opinion_citations.citation_links (
     cite_linked text,
     created_at timestamp with time zone DEFAULT now() NOT NULL,
     name_check text,
+    reporter_standard text,
     CONSTRAINT chk_citation_links_match_tier CHECK (((match_tier IS NULL) OR (match_tier = ANY (ARRAY['us_reporter_absent'::text, 'us_diffvols_missing'::text, 'us_volume_absent'::text, 'us_volume_missing'::text, 'us_page_absent'::text, 'us_page_ambiguous'::text, 'us_anachronistic'::text, 'us_name_mismatch'::text, 'uk_reporter_absent'::text, 'uk_volume_absent'::text, 'uk_volume_missing'::text, 'uk_page_absent'::text, 'uk_page_ambiguous'::text, 'uk_anachronistic'::text, 'uk_name_mismatch'::text, 'cap_direct'::text, 'cap_shared_longest'::text, 'cap_shared_name'::text, 'cap_name_pin'::text, 'cap_name_page'::text, 'cap_name_volume'::text, 'cap_pin_marked'::text, 'cap_name_spelling'::text, 'cap_freelaw'::text, 'cap_alt_spelling'::text, 'cap_freelaw_alt_spelling'::text, 'code_direct'::text, 'er_direct'::text, 'er_shared_name'::text, 'er_name_pin'::text, 'er_name_page'::text, 'er_name_volume'::text, 'er_name_spelling'::text, 'stub_direct'::text])))),
     CONSTRAINT chk_citation_links_name_check CHECK (((name_check IS NULL) OR (name_check = ANY (ARRAY['full'::text, 'single'::text, 'partial'::text, 'mismatch'::text]))))
 );
@@ -2844,6 +2881,13 @@ COMMENT ON TABLE opinion_citations.citation_links IS 'What each citation in cita
 --
 
 COMMENT ON COLUMN opinion_citations.citation_links.name_check IS 'How the case name printed before the citation (citations_unlinked.case_name) compared with the recorded name of the case linked or refused: full, single, partial or mismatch; NULL when there was nothing to compare (issue #323)';
+
+
+--
+-- Name: COLUMN citation_links.reporter_standard; Type: COMMENT; Schema: opinion_citations; Owner: -
+--
+
+COMMENT ON COLUMN opinion_citations.citation_links.reporter_standard IS 'The reporter the citation was read as (legalhist.reporters.reporter_standard): the one whose cascade made this link or this miss. Not always the reporter legalhist.whitelist lists the spelling for, since a spelling can be read as its fallback, as what it means in the citing state, loosely, or by the printed case name. A statute has its Stat. row; NULL for skipped_junk and skipped_not_whitelisted, which nothing read. Count citations by reporter with this, not through the whitelist (issues #530 and #531). No foreign key: like cite_cleaned it is as of the linker run that wrote the row.';
 
 
 --
@@ -3129,17 +3173,17 @@ COMMENT ON MATERIALIZED VIEW opinion_citations.jurisdiction_citations IS 'Our CA
 --
 
 CREATE MATERIALIZED VIEW opinion_citations.linking_dashboard_reporters AS
- SELECT wl.reporter_standard,
+ SELECT r.reporter_standard,
     count(*) FILTER (WHERE (cl.status ~~ 'linked%'::text)) AS linked,
     count(*) FILTER (WHERE (cl.status = 'no_match'::text)) AS no_match,
     count(*) FILTER (WHERE (cl.status IS NULL)) AS unprocessed,
     COALESCE(bool_or((r.jurisdiction ~~ 'uk:%'::text)), false) AS uk
    FROM (((opinion_citations.citations_unlinked cu
-     JOIN legalhist.whitelist wl ON ((cu.reporter_abbr = wl.reporter_found)))
-     JOIN legalhist.reporters r ON ((r.reporter_standard = wl.reporter_standard)))
      LEFT JOIN opinion_citations.citation_links cl ON ((cl.citation_id = cu.id)))
-  WHERE ((wl.reporter_standard IS NOT NULL) AND (wl.junk = false) AND (COALESCE(r.type, ''::text) <> 'statute'::text))
-  GROUP BY wl.reporter_standard
+     LEFT JOIN legalhist.whitelist wl ON (((cl.citation_id IS NULL) AND (wl.reporter_found = cu.reporter_abbr) AND (wl.junk = false))))
+     JOIN legalhist.reporters r ON ((r.reporter_standard = COALESCE(cl.reporter_standard, wl.reporter_standard))))
+  WHERE (COALESCE(r.type, ''::text) <> 'statute'::text)
+  GROUP BY r.reporter_standard
   WITH NO DATA;
 
 
@@ -3147,7 +3191,7 @@ CREATE MATERIALIZED VIEW opinion_citations.linking_dashboard_reporters AS
 -- Name: MATERIALIZED VIEW linking_dashboard_reporters; Type: COMMENT; Schema: opinion_citations; Owner: -
 --
 
-COMMENT ON MATERIALIZED VIEW opinion_citations.linking_dashboard_reporters IS 'Linked, no_match and unprocessed citations per reporter standard for the CAP corpus; the twin of moml_citations.linking_dashboard_reporters (issue #347). Refreshed by make db-maintenance.';
+COMMENT ON MATERIALIZED VIEW opinion_citations.linking_dashboard_reporters IS 'Linked, no_match and unprocessed citations per reporter for the CAP corpus, by the reporter each citation was read as; the twin of moml_citations.linking_dashboard_reporters (issues #347 and #531). Refreshed by make db-maintenance.';
 
 
 --
@@ -3183,15 +3227,14 @@ COMMENT ON MATERIALIZED VIEW opinion_citations.linking_dashboard_summary IS 'Cit
 --
 
 CREATE MATERIALIZED VIEW opinion_citations.linking_dashboard_tiers AS
- SELECT wl.reporter_standard,
+ SELECT COALESCE(cl.reporter_standard, wl.reporter_standard) AS reporter_standard,
     cl.status,
     cl.match_tier,
     count(*) AS n
    FROM ((opinion_citations.citations_unlinked cu
-     JOIN legalhist.whitelist wl ON ((cu.reporter_abbr = wl.reporter_found)))
      LEFT JOIN opinion_citations.citation_links cl ON ((cl.citation_id = cu.id)))
-  WHERE ((wl.reporter_standard IS NOT NULL) AND (wl.junk = false))
-  GROUP BY wl.reporter_standard, cl.status, cl.match_tier
+     LEFT JOIN legalhist.whitelist wl ON (((cl.citation_id IS NULL) AND (wl.reporter_found = cu.reporter_abbr) AND (wl.junk = false))))
+  GROUP BY COALESCE(cl.reporter_standard, wl.reporter_standard), cl.status, cl.match_tier
   WITH NO DATA;
 
 
@@ -3199,7 +3242,7 @@ CREATE MATERIALIZED VIEW opinion_citations.linking_dashboard_tiers AS
 -- Name: MATERIALIZED VIEW linking_dashboard_tiers; Type: COMMENT; Schema: opinion_citations; Owner: -
 --
 
-COMMENT ON MATERIALIZED VIEW opinion_citations.linking_dashboard_tiers IS 'Whitelisted, non-junk citations per reporter standard, status and match tier for the CAP corpus; the twin of moml_citations.linking_dashboard_tiers (issue #347). Refreshed by make db-maintenance.';
+COMMENT ON MATERIALIZED VIEW opinion_citations.linking_dashboard_tiers IS 'Every citation detected in the CAP opinions by the reporter it was read as (citation_links.reporter_standard), status and match tier; the twin of moml_citations.linking_dashboard_tiers (issues #347 and #531). Refreshed by make db-maintenance.';
 
 
 --
@@ -3212,6 +3255,7 @@ CREATE VIEW opinion_citations.linking_tier_summary AS
     sum(n) AS n,
     round(((100.0 * sum(n)) / sum(sum(n)) OVER (PARTITION BY linking_dashboard_tiers.status)), 2) AS pct_of_status
    FROM opinion_citations.linking_dashboard_tiers
+  WHERE ((status IS NULL) OR (status <> ALL (ARRAY['skipped_junk'::text, 'skipped_not_whitelisted'::text])))
   GROUP BY status, match_tier
   ORDER BY (sum(n)) DESC;
 
@@ -3220,7 +3264,7 @@ CREATE VIEW opinion_citations.linking_tier_summary AS
 -- Name: VIEW linking_tier_summary; Type: COMMENT; Schema: opinion_citations; Owner: -
 --
 
-COMMENT ON VIEW opinion_citations.linking_tier_summary IS 'Citations per status and match tier over the CAP corpus, with each tier''s share of its status; the twin of moml_citations.linking_tier_summary (issue #347).';
+COMMENT ON VIEW opinion_citations.linking_tier_summary IS 'Citations per status and match tier over the CAP corpus, with each tier''s share of its status; the twin of moml_citations.linking_tier_summary (issues #347 and #531).';
 
 
 --
@@ -4348,6 +4392,13 @@ CREATE INDEX idx_citation_links_er ON moml_citations.citation_links USING btree 
 
 
 --
+-- Name: idx_citation_links_reporter; Type: INDEX; Schema: moml_citations; Owner: -
+--
+
+CREATE INDEX idx_citation_links_reporter ON moml_citations.citation_links USING btree (reporter_standard, status, match_tier);
+
+
+--
 -- Name: idx_citation_links_status; Type: INDEX; Schema: moml_citations; Owner: -
 --
 
@@ -4590,6 +4641,13 @@ CREATE INDEX idx_citation_links_code ON opinion_citations.citation_links USING b
 --
 
 CREATE INDEX idx_citation_links_er ON opinion_citations.citation_links USING btree (er_case_id) WHERE (er_case_id IS NOT NULL);
+
+
+--
+-- Name: idx_citation_links_reporter; Type: INDEX; Schema: opinion_citations; Owner: -
+--
+
+CREATE INDEX idx_citation_links_reporter ON opinion_citations.citation_links USING btree (reporter_standard, status, match_tier);
 
 
 --
@@ -5292,4 +5350,6 @@ INSERT INTO sys_admin.migrations_dbmate (version) VALUES
     ('20261218191033'),
     ('20261218191035'),
     ('20261219161311'),
-    ('20261219163738');
+    ('20261219161325'),
+    ('20261219163738'),
+    ('20261219163931');
