@@ -1,0 +1,148 @@
+{{/*
+The home page: a hub that points to the project's work. From top to bottom:
+the header, the introduction (content/_index.md), the visualizations hosted
+here (content/visualizations), the publications and talks published elsewhere
+(content/work), the source code and datasets, the news (content/news), the
+contributors (data/contributors.yaml), the suggested citation and the footer.
+It needs no JavaScript.
+*/}}
+{{ define "title" }}{{ site.Title }}: {{ site.Params.tagline }}{{ end }}
+
+{{ define "body" }}
+{{ $visualizations := (where site.RegularPages "Type" "visualizations").ByDate.Reverse }}
+{{ $work := (where site.RegularPages "Type" "work").ByDate.Reverse }}
+{{ $news := (where site.RegularPages "Type" "news").ByDate.Reverse }}
+<div class="wrap">
+	<header class="site-header">
+		<div>
+			<h1 class="site-title">{{ site.Title }}</h1>
+			<p class="tagline">{{ site.Params.tagline }}</p>
+		</div>
+		<nav class="site-nav" aria-label="Sections">
+			{{ if $visualizations }}<a href="#viz">Visualizations</a>{{ end }}
+			<a href="#work">Publications</a>
+			<a href="#data">Data</a>
+			<a class="nav-feed icon-link" href="/news/index.xml">{{ partial "icon-rss.html" . }}Feed</a>
+		</nav>
+	</header>
+
+	<main id="main-content" tabindex="-1">
+		<div class="row intro">
+			<div class="margin">
+				{{ partial "authors.html" . }}
+			</div>
+			<div class="main">
+				{{ with .Params.lede }}<div class="lede">{{ . | $.RenderString (dict "display" "block") }}</div>{{ end }}
+				<div class="body">{{ .Content }}</div>
+			</div>
+		</div>
+
+		{{ with $visualizations }}
+		<section id="viz" class="section">
+			<div class="row section-head">
+				<div class="main">
+					<h2>Visualizations</h2>
+				</div>
+			</div>
+			{{ range . }}{{ partial "viz-item.html" . }}{{ end }}
+		</section>
+		{{ end }}
+
+		<section id="work" class="section">
+			<div class="row section-head">
+				<div class="main">
+					<h2>Publications and talks</h2>
+				</div>
+			</div>
+			{{ range $work }}{{ partial "work-item.html" . }}{{ end }}
+		</section>
+
+		<section id="data" class="section">
+			<div class="row section-head">
+				<div class="main">
+					<h2>Source code and datasets</h2>
+				</div>
+			</div>
+			<div class="row section-intro">
+				<div class="main">
+					<p class="body">We are committed to publishing our source code and any datasets that we generate as open access, open source resources.</p>
+				</div>
+			</div>
+			<div class="row item">
+				<div class="margin">
+					<h3 class="label">Source code</h3>
+				</div>
+				<div class="main">
+					<p class="body">The source code for our ongoing work is published in a <a href="https://github.com/chnm/legal-modernism">GitHub repository</a>.</p>
+				</div>
+			</div>
+			<div class="row item">
+				<div class="margin">
+					<h3 class="label">Research compendium</h3>
+				</div>
+				<div class="main">
+					<p class="body">Our article on &ldquo;The Spine of American Law&rdquo; featured a research compendium with the datasets that supported the article. The <a href="https://academic.oup.com/ahr/article/123/1/132/4840258#supplementary-data">entire compendium</a> can be downloaded at the <em>American Historical Review</em>.</p>
+				</div>
+			</div>
+			<div class="row item" id="field-code-clusters">
+				<div class="margin">
+					<h3 class="label">Dataset</h3>
+				</div>
+				<div class="main">
+					<p class="body">That article featured clusters of sections from the state codes of civil procedure derived from the Field Code. We believe those clusters would be useful to researchers seeking to understand the development of procedural law. Those <a href="/datasets/spine-of-american-law-clusters-of-sections.zip">procedure code clusters</a> can be downloaded from this website. DOI: <a class="doi" href="https://doi.org/10.31835/legalmodernism.field-code-clusters">https://doi.org/10.31835/legalmodernism.field-code-clusters</a>.</p>
+				</div>
+			</div>
+		</section>
+
+		<section id="news" class="section">
+			<div class="row section-head">
+				<div class="main">
+					<h2>Project news</h2>
+				</div>
+			</div>
+			<div class="row section-intro">
+				<div class="main">
+					<p><a class="icon-link strong-link" href="/news/index.xml">{{ partial "icon-rss.html" . }}Subscribe to our feed</a> for updates on our research.</p>
+				</div>
+			</div>
+			<ul class="plain-list" role="list">
+				{{ range $news }}
+				<li class="row item item-news" id="{{ partial "func/news-id.html" . }}">
+					<div class="margin">
+						<time class="label" datetime="{{ .Date.Format "2006-01-02" }}">{{ .Date.Format "2 Jan 2006" }}</time>
+					</div>
+					<div class="main">
+						<p class="body">{{ .Params.news | markdownify }}</p>
+					</div>
+				</li>
+				{{ end }}
+			</ul>
+		</section>
+
+		<section id="people" class="section">
+			<div class="row section-head">
+				<div class="main">
+					<h2>Contributors</h2>
+				</div>
+			</div>
+			<div class="row">
+				<div class="main">
+					<ul class="plain-list contributors" role="list">
+						{{ range hugo.Data.contributors }}
+						<li>
+							<span class="contributor-name">{{ .name }}</span>
+							<span class="contributor-role">{{ .role }}</span>
+							{{ with .orcid }}<a class="identifier" href="https://orcid.org/{{ . }}">ORCID {{ . }}</a>{{ end }}
+						</li>
+						{{ end }}
+					</ul>
+				</div>
+			</div>
+		</section>
+
+		{{ partial "citation.html" . }}
+	</main>
+
+	{{ partial "site-footer.html" . }}
+</div>
+{{ end }}

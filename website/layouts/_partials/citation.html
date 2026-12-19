@@ -1,0 +1,33 @@
+{{/*
+The suggested citation, a section of the home page and of every visualization.
+The home page is cited as the project; any other page as a work within it:
+authors, "Title," Legal Modernism, publisher (year), and its DOI or, until it
+has one, its address.
+*/}}
+<section id="cite" class="section">
+	<div class="row section-head">
+		<div class="main">
+			<h2>Suggested citation</h2>
+		</div>
+	</div>
+	<div class="row">
+		<div class="main">
+			{{ if .IsHome }}
+			<p class="citation-intro">If you would like to cite this project, we recommend the following citation.</p>
+			<p class="citation">
+				{{ partial "func/author-names.html" . }}, <em>{{ site.Title }}</em>, {{ site.Params.publisher }}
+				(2022&ndash;): <a class="doi" href="https://doi.org/10.31835/legalmodernism">https://doi.org/10.31835/legalmodernism</a>.
+			</p>
+			{{ else }}
+			{{ $id := .Permalink }}
+			{{ with .Params.doi }}{{ $id = printf "https://doi.org/%s" (strings.TrimPrefix "https://doi.org/" .) }}{{ end }}
+			<p class="citation-intro">If you would like to cite this {{ cond (eq .Type "visualizations") "visualization" "page" }}, we recommend the following citation.</p>
+			<p class="citation">
+				{{ partial "func/author-names.html" . }}, &ldquo;{{ .Title }},&rdquo; <em>{{ site.Title }}</em>,
+				{{ site.Params.publisher }} ({{ .Date.Year }}):
+				<a class="doi" href="{{ $id }}">{{ $id }}</a>.
+			</p>
+			{{ end }}
+		</div>
+	</div>
+</section>

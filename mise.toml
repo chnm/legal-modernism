@@ -10,4 +10,4 @@ go = "1.27"
 # Database migrations (`make migrate`, `make rollback`, ...).
 dbmate = "2.38.1"
 # The website in website/. Keep in step with website/Dockerfile.
-hugo-extended = "0.161.1"
+hugo = "0.170.1"

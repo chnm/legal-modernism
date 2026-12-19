@@ -1,0 +1,36 @@
+{{/*
+The feed of the project's news, at /news/index.xml and, the same items, at
+/index.xml. The news has no pages of its own: each item is a line of the home
+page, which its <link> points to. The <guid> is the address the item would
+have had as a page, which is what the feed has always given: changing it would
+show every subscriber every item again.
+*/}}
+{{- $pages := (where site.RegularPages "Type" "news").ByDate.Reverse -}}
+{{- $limit := site.Config.Services.RSS.Limit -}}
+{{- if ge $limit 1 -}}
+{{- $pages = $pages | first $limit -}}
+{{- end -}}
+{{- printf "<?xml version=\"1.0\" encoding=\"utf-8\" standalone=\"yes\"?>" | safeHTML }}
+<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom">
+  <channel>
+    <title>Legal Modernism news</title>
+    <link>{{ site.Home.Permalink }}</link>
+    <description>News items for the Legal Modernism project</description>
+    <generator>Hugo -- gohugo.io</generator>{{ with site.Language.Locale }}
+    <language>{{.}}</language>{{end}}{{ with site.Copyright }}
+    <copyright>{{.}}</copyright>{{end}}{{ with index $pages 0 }}
+    <lastBuildDate>{{ .Date.Format "Mon, 02 Jan 2006 15:04:05 -0700" | safeHTML }}</lastBuildDate>{{ end }}
+    {{- with .OutputFormats.Get "RSS" -}}
+    {{ printf "<atom:link href=%q rel=\"self\" type=%q />" .Permalink .MediaType | safeHTML }}
+    {{- end -}}
+    {{ range $pages }}
+    <item>
+      <title>{{ .Title }}</title>
+      <link>{{ site.Home.Permalink }}#{{ partial "func/news-id.html" . }}</link>
+      <pubDate>{{ .Date.Format "Mon, 02 Jan 2006 15:04:05 -0700" | safeHTML }}</pubDate>
+      <guid>{{ .Permalink }}</guid>
+      <description>{{ .Params.news | markdownify | html }}</description>
+    </item>
+    {{ end }}
+  </channel>
+</rss>

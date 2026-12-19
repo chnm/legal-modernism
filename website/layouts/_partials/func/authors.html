@@ -1,0 +1,17 @@
+{{/*
+The authors of a page, as entries of data/contributors.yaml: the people its
+`authors` front matter names, in that order, or the project's two lead
+researchers when it names none. A name the data file does not have is an
+author with a name and nothing else.
+*/}}
+{{ $people := hugo.Data.contributors }}
+{{ $authors := slice }}
+{{ with .Params.authors }}
+	{{ range . }}
+		{{ $found := index (where $people "name" .) 0 }}
+		{{ $authors = $authors | append (slice ($found | default (dict "name" .))) }}
+	{{ end }}
+{{ else }}
+	{{ $authors = where $people "lead" true }}
+{{ end }}
+{{ return $authors }}
