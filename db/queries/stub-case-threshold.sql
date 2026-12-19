@@ -17,31 +17,28 @@ SET statement_timeout = '30min';
 
 -- 1. The pool and the yield at each threshold. Eligibility is the test
 --    db/stub_cases.sql applies: no real link and no miss deeper than
---    reporter_absent anywhere in the reporter.
+--    reporter_absent anywhere in the reporter. The reporter is the one each
+--    citation was read as, citation_links.reporter_standard (issue #530).
 WITH eligible AS (
-  SELECT wl.reporter_standard
+  SELECT cl.reporter_standard
   FROM moml_citations.citation_links cl
-  JOIN moml_citations.citations_unlinked cu ON cu.id = cl.citation_id
-  JOIN legalhist.whitelist wl ON wl.reporter_found = cu.reporter_abbr
-  WHERE wl.junk = false
-    AND cl.status IN ('linked_cap', 'linked_code_reporter', 'linked_english_reports',
+  WHERE cl.status IN ('linked_cap', 'linked_code_reporter', 'linked_english_reports',
                       'linked_stub', 'no_match')
-  GROUP BY wl.reporter_standard
+  GROUP BY cl.reporter_standard
   HAVING bool_and(cl.status = 'linked_stub'
                   OR (cl.status = 'no_match'
                       AND coalesce(cl.match_tier IN ('us_reporter_absent', 'uk_reporter_absent'), false)))
 ),
 strings AS (
-  SELECT wl.reporter_standard,
+  SELECT cl.reporter_standard,
          CASE WHEN coalesce(r.single_vol, false) THEN coalesce(cu.volume, 1) ELSE cu.volume END AS volume,
          cu.page,
          count(*) AS n_citations,
          count(DISTINCT cu.moml_treatise) AS n_treatises
   FROM moml_citations.citation_links cl
   JOIN moml_citations.citations_unlinked cu ON cu.id = cl.citation_id
-  JOIN legalhist.whitelist wl ON wl.reporter_found = cu.reporter_abbr AND wl.junk = false
-  JOIN legalhist.reporters r ON r.reporter_standard = wl.reporter_standard
-  JOIN eligible e ON e.reporter_standard = wl.reporter_standard
+  JOIN legalhist.reporters r ON r.reporter_standard = cl.reporter_standard
+  JOIN eligible e ON e.reporter_standard = cl.reporter_standard
   WHERE (cl.status = 'linked_stub'
          OR (cl.status = 'no_match' AND cl.match_tier IN ('us_reporter_absent', 'uk_reporter_absent')))
     AND cu.page > 0
@@ -66,12 +63,11 @@ ORDER BY t.threshold;
 --    of one or two pages would be near 100%. It is not: cases in these
 --    reporters are often shorter than the gap between two cited pages.
 WITH hot AS (
-  SELECT wl.reporter_standard, cu.volume, cu.page,
+  SELECT cl.reporter_standard, cu.volume, cu.page,
          min(coalesce(cl.cap_case_id::text, cl.er_case_id)) AS case_id,
          count(DISTINCT coalesce(cl.cap_case_id::text, cl.er_case_id)) AS cases
   FROM moml_citations.citation_links cl
   JOIN moml_citations.citations_unlinked cu ON cu.id = cl.citation_id
-  JOIN legalhist.whitelist wl ON wl.reporter_found = cu.reporter_abbr
   WHERE cl.status IN ('linked_cap', 'linked_english_reports')
     AND cu.volume IS NOT NULL
   GROUP BY 1, 2, 3

@@ -39,6 +39,7 @@ func linkCitation(c *citations.UnlinkedCitation, t *Tables) *citations.LinkResul
 	// before routing because the statute rows carry a jurisdiction too.
 	if entry.Statute {
 		result.Status = citations.StatusSkippedStatute
+		result.ReporterStandard = entry.ReporterStandard
 		return result
 	}
 
@@ -190,8 +191,12 @@ func inJurisdiction(reporter, home string) bool {
 }
 
 // route sends a citation down the English Reports or the US cascade by its
-// reporter's jurisdiction.
+// reporter's jurisdiction. The result records the reporter the citation was
+// read as, whatever comes of it: every reading of a spelling goes through
+// here with a result of its own, so the one linkCitation returns names the
+// reporter whose cascade made the link or the miss (issue #530).
 func route(c *citations.UnlinkedCitation, entry *citations.WhitelistEntry, t *Tables, result *citations.LinkResult) *citations.LinkResult {
+	result.ReporterStandard = entry.ReporterStandard
 	if entry.UK {
 		return linkEnglishReports(c, entry, t, result)
 	}

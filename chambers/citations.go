@@ -165,6 +165,15 @@ func (s *server) buildCitationQuery(ctx context.Context, f CitationFilter) (*cit
 		q.where = append(q.where, "cl.cite_normalized = ANY("+q.arg(cites)+"::text[])")
 		q.ordered = true
 	case "reporter":
+		// A linked citation's reporter is the one it was read as, which the
+		// link records (issue #531); the counts on the reporter's page, which
+		// link here, are of those. A citation not yet linked has been read as
+		// nothing, and is found by the spellings the whitelist lists.
+		if f.Status != statusUnprocessed {
+			q.where = append(q.where, "cl.reporter_standard = "+q.arg(f.Reporter))
+			q.note = fmt.Sprintf("A sample of the citations the linker read as %s, in no particular order. Add a volume and page, or an edition, to narrow it.", f.Reporter)
+			break
+		}
 		spellings, err := s.whitelistSpellings(ctx, f.Reporter)
 		if err != nil {
 			return nil, err
@@ -496,7 +505,7 @@ func (c *CitationDetail) Parsed() string {
 
 var citationDetailQuery = `
 SELECT cu.id, cu.raw, cu.volume, cu.reporter_abbr, cu.page, cu.year, cu.moml_treatise, cu.moml_page,
-       wl.reporter_standard, wl.junk,
+       COALESCE(cl.reporter_standard, wl.reporter_standard), wl.junk,
        cl.status, cl.match_tier, cl.cite_cleaned, cl.cite_normalized, cl.cite_linked, cl.stub_cite,
        ` + "CASE WHEN cl.cap_case_id IS NOT NULL THEN 'cap' WHEN cl.er_case_id IS NOT NULL THEN 'er' WHEN cl.code_reporter_id IS NOT NULL THEN 'code' WHEN cl.stub_cite IS NOT NULL THEN 'stub' END," + `
        COALESCE(cl.cap_case_id::text, cl.er_case_id, cl.code_reporter_id::text, cl.stub_cite),

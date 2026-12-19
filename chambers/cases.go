@@ -487,12 +487,11 @@ func (s *server) getCitedAs(ctx context.Context, source, id string, limit int) (
 	col, placeholder := caseIDColumn(source, 1)
 	var total, nonBody int
 	items, err := collect(ctx, s.db, `
-		SELECT regexp_replace(cu.raw, '\s+', ' ', 'g'), wl.reporter_standard, cl.status, cl.match_tier, count(*),
+		SELECT regexp_replace(cu.raw, '\s+', ' ', 'g'), cl.reporter_standard, cl.status, cl.match_tier, count(*),
 		       sum(count(*)) OVER()::bigint,
 		       sum(count(*) FILTER (WHERE mp.type IS DISTINCT FROM 'bodyPage')) OVER()::bigint
 		FROM moml_citations.citation_links cl
 		JOIN moml_citations.citations_unlinked cu ON cu.id = cl.citation_id
-		LEFT JOIN legalhist.whitelist wl ON wl.reporter_found = cu.reporter_abbr
 		LEFT JOIN moml.page mp ON mp.psmid = cu.moml_treatise AND mp.pageid = cu.moml_page
 		WHERE cl.`+col+` = `+placeholder+` AND `+officialCopiesSQL+`
 		GROUP BY 1, 2, 3, 4

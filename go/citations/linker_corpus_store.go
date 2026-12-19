@@ -194,10 +194,10 @@ func NewOpinionCorpusStore(db *pgxpool.Pool) *CorpusStore {
 func linksInsertSQL(table string) string {
 	return `
 	INSERT INTO ` + table + `
-		(citation_id, status, match_tier, cap_case_id, code_reporter_id, er_case_id, stub_cite, cite_cleaned, cite_normalized, cite_linked, name_check)
-	SELECT u.citation_id::uuid, u.status, u.match_tier, u.cap_case_id, u.code_reporter_id, u.er_case_id, u.stub_cite, u.cite_cleaned, u.cite_normalized, u.cite_linked, u.name_check
-	FROM unnest($1::text[], $2::text[], $3::text[], $4::bigint[], $5::bigint[], $6::text[], $7::text[], $8::text[], $9::text[], $10::text[], $11::text[])
-		AS u(citation_id, status, match_tier, cap_case_id, code_reporter_id, er_case_id, stub_cite, cite_cleaned, cite_normalized, cite_linked, name_check)
+		(citation_id, status, match_tier, cap_case_id, code_reporter_id, er_case_id, stub_cite, cite_cleaned, cite_normalized, cite_linked, name_check, reporter_standard)
+	SELECT u.citation_id::uuid, u.status, u.match_tier, u.cap_case_id, u.code_reporter_id, u.er_case_id, u.stub_cite, u.cite_cleaned, u.cite_normalized, u.cite_linked, u.name_check, u.reporter_standard
+	FROM unnest($1::text[], $2::text[], $3::text[], $4::bigint[], $5::bigint[], $6::text[], $7::text[], $8::text[], $9::text[], $10::text[], $11::text[], $12::text[])
+		AS u(citation_id, status, match_tier, cap_case_id, code_reporter_id, er_case_id, stub_cite, cite_cleaned, cite_normalized, cite_linked, name_check, reporter_standard)
 	ON CONFLICT (citation_id) DO NOTHING`
 }
 
@@ -308,6 +308,7 @@ func (s *CorpusStore) SaveLinkResults(ctx context.Context, results []*LinkResult
 	normalized := make([]*string, len(results))
 	linked := make([]*string, len(results))
 	nameChecks := make([]*string, len(results))
+	reporters := make([]*string, len(results))
 	for i, r := range results {
 		ids[i] = r.CitationID.String()
 		statuses[i] = r.Status
@@ -324,9 +325,10 @@ func (s *CorpusStore) SaveLinkResults(ctx context.Context, results []*LinkResult
 		if r.NameCheck != "" {
 			nameChecks[i] = &r.NameCheck
 		}
+		reporters[i] = r.ReporterStandard
 	}
 
-	_, err := s.DB.Exec(ctx, s.insert, ids, statuses, tiers, capIDs, codeIDs, erIDs, stubs, cleaned, normalized, linked, nameChecks)
+	_, err := s.DB.Exec(ctx, s.insert, ids, statuses, tiers, capIDs, codeIDs, erIDs, stubs, cleaned, normalized, linked, nameChecks, reporters)
 	if err != nil {
 		return fmt.Errorf("batch saving %d link results: %w", len(results), err)
 	}
