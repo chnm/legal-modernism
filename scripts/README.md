@@ -51,9 +51,9 @@ detector only runs over every page after a truncate.
 ## pipeline.sh: the citation rebuild in one command
 
 `pipeline.sh` rebuilds all citation data from a workstation with ssh access to
-hopper, the HPC cluster (issue #321), for one corpus at a time: the MOML
-treatises by default, or the opinions of the Caselaw Access Project with
-`--corpus cap` (issue #74). Before it existed, a rebuild was five hand-offs
+hopper, the HPC cluster (issue #321), in one invocation (issue #533): the
+citations in the MOML treatises and those in the opinions of the Caselaw
+Access Project (issue #74). Before it existed, a rebuild was five hand-offs
 across two machines: sync the programs, log in to hopper, submit the
 detector, notice when it finished, submit the linker, notice when it finished,
 then run the local database steps. The script does all of it, waits where
@@ -61,72 +61,91 @@ waiting is needed, and fails loudly.
 
 ```
 caffeinate -i ./scripts/pipeline.sh
-caffeinate -i ./scripts/pipeline.sh --corpus cap
 ```
 
-Run it from the repository root. A MOML rebuild takes about an hour and a half: the
-detector about 55 minutes (about 50 of them scanning, on 24 CPUs of a
-normal-partition node), each of the two linker passes about 10, and the maintenance
-a few minutes (the October 2026 runs took 12, before `db/maintenance.sh` stopped
-refreshing the views over static source data and started running the refreshes
-a few at a time, and before `reporter_case_citations`, the longest refresh at
-over eight minutes, was redefined to run in parallel). A CAP rebuild is one
-detector job, one linker pass of a few
-minutes, and the same maintenance: about ten minutes in all (the first run,
-on 2026-09-26, scanned 1.56M opinions in 3m10s and linked 9.76M citations in
-3m00s). `caffeinate -i`
-keeps a laptop from sleeping; the script survives a sleep, but the local
-steps after a job wait for the laptop to wake.
+Run it from the repository root. One invocation rebuilds everything, both
+corpora and every database step (issue #533): it applies pending migrations,
+syncs the programs, truncates, runs the two detectors and the two linkers,
+settles the stub cases, and refreshes the views. It asks once, at the end of
+the preflight, and for nothing after that. A full rebuild takes about an hour
+and a half: the MOML detector about 55 minutes (about 50 of them scanning, on
+24 CPUs of a normal-partition node), the CAP detector about ten, the MOML
+linker about ten, the CAP linker a few (the first CAP run, on 2026-09-26,
+scanned 1.56M opinions in 3m10s on 64 CPUs and linked 9.76M citations in
+3m00s), and the maintenance a few minutes (the October 2026 runs took 12,
+before `db/maintenance.sh` stopped refreshing the views over static source
+data and started running the refreshes a few at a time, and before
+`reporter_case_citations`, the longest refresh at over eight minutes, was
+redefined to run in parallel). `caffeinate -i` keeps a laptop from sleeping;
+the script survives a sleep, but the local steps after a job wait for the
+laptop to wake.
+
+Until 2026-12 a rebuild was several invocations: one for each corpus, each of
+them linker, `make db-stubs`, truncate, linker again, and then a relink of
+the other corpus because the stub registry they share had changed. The
+linkers now make the stub cases as they link, and one query afterwards keeps
+the ones cited five times or more (below), so each corpus is linked once and
+one run covers both.
 
 ### What it does
 
-For the MOML treatises, the default:
-
 | Phase | Runs | Where | Takes |
 |---|---|---|---|
-| `preflight` | Checks tools, database, migrations, ssh, hopper's environment, and the queue; asks once before the truncates | local and hopper | seconds |
+| `preflight` | Checks tools, database, ssh, hopper's environment, and the queue; lists the pending migrations and the truncates and asks once | local and hopper | seconds |
+| `migrate` | `make db-up`, when migrations are pending; it also dumps `db/schema.sql` | local dbmate | seconds, or as long as the migrations take |
 | `sync` | `make sync-hopper`: build the linux binaries, rsync them and `slurm/` to hopper | local | a minute |
-| `truncate-citations` | `TRUNCATE moml_citations.citations_unlinked CASCADE`, which also empties `citation_links` | local psql | seconds |
-| `detect` | `sbatch` `cite-detector-moml`, wait, fetch its log | hopper | about 55 minutes, 50 of them scanning, on 24 CPUs of a normal-partition node, sized to start on a partly used node (19 minutes of scanning on 64 CPUs, which queued for hours on 2026-10-23) |
-| `link` | `sbatch` `cite-linker`, wait, fetch its log | hopper | about 10 minutes |
-| `stubs` | `make db-stubs`: rebuild `legalhist.stub_cases` from the linker's misses | local psql | about a minute |
-| `truncate-links` | `TRUNCATE moml_citations.citation_links` | local psql | seconds |
-| `relink` | `sbatch` `cite-linker` again, so citations to reporters no source covers link to the stubs | hopper | about 10 minutes |
-| `maintenance` | `make db-maintenance`: vacuum the churned tables, refresh the materialized views that read them (`make db-maintenance-all` adds the views over static source data) | local psql | a few minutes |
+| `truncate-citations` | `TRUNCATE moml_citations.citations_unlinked CASCADE` and `TRUNCATE opinion_citations.citations_unlinked CASCADE`, which also empty each `citation_links` | local psql | seconds |
+| `detect-moml` | `sbatch` `cite-detector-moml`, wait, fetch its log | hopper | about 55 minutes, 50 of them scanning, on 24 CPUs of a normal-partition node, sized to start on a partly used node (19 minutes of scanning on 64 CPUs, which queued for hours on 2026-10-23) |
+| `detect-cap` | `sbatch` `cite-detector-cap`, wait, fetch its log | hopper | about nine minutes of scanning on 24 CPUs of a normal-partition node (3m10s on 64 CPUs on 2026-09-26) |
+| `truncate-links` | `TRUNCATE moml_citations.citation_links` and `TRUNCATE opinion_citations.citation_links` | local psql | seconds |
+| `link-moml` | `sbatch` `cite-linker`, wait, fetch its log | hopper | about 10 minutes |
+| `link-cap` | `sbatch` `cite-linker-cap`, wait, fetch its log | hopper | minutes: about 9.8M citations at 100K+ rows a second, after the lookup tables load |
+| `stubs` | `make db-stubs`: count each stub's citations across both corpora and take the links to a stub cited fewer than five times back to `no_match` | local psql | a few minutes |
+| `maintenance` | `make db-maintenance`: vacuum the churned tables of both corpora, refresh the materialized views that read them (`make db-maintenance-all` adds the views over static source data) | local psql | a few minutes |
 
-For the CAP opinions, `--corpus cap`, the phases keep their names so that
-`--from` and `--job` read the same way:
+`preflight` and `migrate` run in every run. `--from PHASE` starts at a later
+phase, and `--corpus moml` or `--corpus cap` leaves the other corpus alone:
+its detector and linker are skipped and its tables are not truncated.
+`stubs` and `maintenance` are the same whatever the corpus, since they read
+both ledgers.
 
-| Phase | Runs | Where | Takes |
-|---|---|---|---|
-| `preflight` | As above; the queue check covers the jobs of both corpora | local and hopper | seconds |
-| `sync` | As above | local | a minute |
-| `truncate-citations` | `TRUNCATE opinion_citations.citations_unlinked CASCADE`, which also empties `opinion_citations.citation_links` | local psql | seconds |
-| `detect` | `sbatch` `cite-detector-cap`, wait, fetch its log | hopper | about nine minutes of scanning on 24 CPUs of a normal-partition node (3m10s on 64 CPUs on 2026-09-26) |
-| `link` | `sbatch` `cite-linker-cap`, wait, fetch its log | hopper | minutes: about 6.5M citations at 100K+ rows a second, after the lookup tables load |
-| `stubs` | `make db-stubs`, the same script | local psql | a few minutes |
-| `truncate-links` | `TRUNCATE opinion_citations.citation_links` | local psql | seconds |
-| `relink` | `sbatch` `cite-linker-cap` again | hopper | minutes |
-| `maintenance` | `make db-maintenance`, the same script: it vacuums the churned tables of both corpora and refreshes the materialized views that read them, MOML's included | local psql | a few minutes |
+A stub case is a cite string in a reporter no source holds, cited five times
+or more in the two corpora together. It is made in two steps (issue #533).
+The linkers link every citation whose reporter is in no source to a stub of
+its own cite, write that stub to the registry, `legalhist.stub_cases`, and
+record it on the link row as `stub_candidate`. Then the `stubs` phase, with
+both corpora linked, counts each candidate's citations and sets the links to
+a stub cited fewer than `STUB_THRESHOLD` times (default 5) back to `no_match`,
+as the linker would have left them had there been no stub. The candidate
+stays on the row, so the same query links those rows again when a later run
+brings the string to five. That is why there is no registry to build between
+two linker passes and nothing a run of one corpus leaves stale in the other:
+the stub links of both ledgers are settled by one `UPDATE` from what the
+ledgers hold now. The registry keeps the row of a string below the threshold,
+so it holds far more strings than are linked to; `make db-stubs` deletes only
+a row nothing refers to any more (a spelling the whitelist now reads as
+another reporter, a citation the detector no longer finds), never one with
+curated metadata or one a reader's link points at. It changes nothing unless
+both ledgers are fully linked, since the count of half a corpus would take
+back links that belong; a run with `--corpus cap` on a database whose MOML
+links were truncated by hand therefore leaves every stub link provisional and
+says so, and the next run that finds both linked settles them.
 
-The stub registry, `legalhist.stub_cases`, is built from the misses of both
-corpora (issue #346): `make db-stubs` judges a reporter's eligibility across
-both ledgers and counts a string's citations across both corpora. So the
-`stubs` phase of either corpus's run changes the registry the other corpus
-links to. It can prune a stub the other corpus's `linked_stub` rows point at
-(nothing enforces the reference), and it can mint stubs the other corpus's
-misses could link to. `make db-stubs` ends by printing the stale stub links in
-each ledger, and the phase logs the command that relinks the other corpus:
-follow a MOML rebuild with `./scripts/pipeline.sh --corpus cap --from
-truncate-links`, and a CAP one with `./scripts/pipeline.sh --from
-truncate-links`.
+Migrations are applied by the run. The preflight lists the pending ones in
+the confirmation, the `migrate` phase runs `make db-up`, and when that
+rewrote `db/schema.sql` the script says so there and again at the end: commit
+the file. A migration that needs a quiet database or a hand step after it
+(the first CAP migration, which locked `cap.opinions` for ten minutes and
+wanted a `VACUUM` afterwards) is still better applied by hand first; the
+script then finds nothing pending.
 
 A CAP job and a MOML job must never run at the same time. The database
 allows 97 non-superuser connections (`max_connections` 100, 3 reserved); a
 detector opens up to 64 and a linker `--workers + 2 = 34`, so a detector of
 one corpus beside a linker of the other over-subscribes the server. The
 preflight refuses to submit while any of the four job names is queued or
-running, whichever corpus was asked for.
+running, whichever corpus was asked for, and it runs its own four jobs one
+after another.
 
 The database steps are the existing Makefile targets, run locally against
 `LAW_DBSTR`. The Slurm jobs are the scripts in `slurm/`, unchanged. The order
@@ -153,21 +172,8 @@ On the workstation:
   job keeps running on hopper meanwhile. Without a terminal (`nohup`, cron)
   it cannot ask, so open the master first:
   `ssh -fN -o ControlMaster=yes -o ControlPersist=1h -o ControlPath='~/.ssh/pipeline-%C' hopper`.
-- No pending migrations: `make db-up`, which also dumps `db/schema.sql`, and
-  commit `db/schema.sql`. The preflight refuses to start otherwise.
-
-Before the first CAP run, the migrations that give `cap.opinions` a primary
-key and create the `opinion_citations` schema must be applied, in this order:
-
-1. `make db-up`, in a quiet ten minutes: the migration backfills an id over
-   every row of `cap.opinions` under an exclusive lock, with a one-minute
-   lock timeout, so it fails fast rather than waits if `cap-import` or an ad
-   hoc session is reading the table. The MOML jobs never touch it.
-2. By hand, `VACUUM (ANALYZE, PROCESS_TOAST false) cap.opinions;` against
-   `LAW_DBSTR`, to make the space the backfill left reusable and refresh the
-   statistics without reading the 36 GB of TOASTed text.
-3. Commit the `db/schema.sql` that `make db-up` dumped.
-4. `caffeinate -i ./scripts/pipeline.sh --corpus cap`.
+- The connection `LAW_DBSTR` names must be allowed to apply migrations and to
+  truncate, as `make db-up` and the truncates always needed.
 
 On hopper:
 
@@ -182,44 +188,48 @@ On hopper:
 ### Options
 
 ```
---corpus NAME   which corpus to detect and link: moml (the default) or cap
---from PHASE    resume at PHASE; earlier phases are skipped (preflight always runs)
---job ID        with --from detect, link, or relink: attach to Slurm job ID
-                instead of submitting a new one
+--corpus NAME   which corpus to detect and link: all (the default), moml or cap
+--from PHASE    start at PHASE; earlier phases are skipped (preflight always
+                runs, and migrate whenever migrations are pending)
+--job ID        with --from detect-moml, detect-cap, link-moml or link-cap:
+                attach to Slurm job ID instead of submitting a new one
 --skip-sync     do not run make sync-hopper
 --dry-run       print every local and remote command; execute nothing, write nothing
---yes, -y       skip the confirmation that guards the TRUNCATE statements
+--yes, -y       skip the confirmation that guards the migrations and the
+                TRUNCATE statements
 --poll SECONDS  how often to poll squeue while a job runs (default 60)
 -h, --help      show the usage
 ```
 
 `STUB_THRESHOLD` in the environment passes through to `make db-stubs`
-(default 5). `--from` and `--job` are checked against the phases of the
-corpus chosen.
+(default 5). `--from` cannot name a phase of a corpus that `--corpus` leaves out. The
+phases `detect`, `link` and `relink` of the script before issue #533 are
+gone: `detect-moml` and `detect-cap`, `link-moml` and `link-cap` take their
+place, and nothing is linked twice.
 
 ### Recipes
 
-The full MOML rebuild, after a change to the detector or its inputs:
+The full rebuild, after a change to a detector or its inputs:
 
 ```
 caffeinate -i ./scripts/pipeline.sh
 ```
 
-Relink everything after a whitelist or linker change, without re-detecting:
+Relink both corpora after a whitelist or linker change, without re-detecting.
+A migration that seeds the whitelist is applied by the same run:
 
 ```
 ./scripts/pipeline.sh --from truncate-links
 ```
 
-A routine incremental link of new citations, then maintenance:
+A routine incremental link of new citations, then the stubs step, which
+recounts with the new citations, and maintenance:
 
 ```
-./scripts/pipeline.sh --from link
+./scripts/pipeline.sh --from link-moml
 ```
 
-The CAP corpus end to end, and a CAP relink after a whitelist or linker
-change or after a MOML run rebuilt the stubs (after a CAP run rebuilt them,
-relink MOML with `--from truncate-links`):
+One corpus alone, end to end or relinked:
 
 ```
 caffeinate -i ./scripts/pipeline.sh --corpus cap
@@ -236,19 +246,20 @@ Reattach to a detector job that is still running after the script was
 interrupted, and carry on from there:
 
 ```
-./scripts/pipeline.sh --from detect --job 12345
+./scripts/pipeline.sh --from detect-moml --job 12345
 ```
 
 ### The confirmation
 
-A run that includes a truncate prints the statements it will execute and asks
-once, at the end of preflight, before anything is changed. `--yes` answers for
-you, for a run started from a script or left unattended from the start. The
-question comes at the start rather than at each truncate because
-`truncate-links` fires about half an hour into a MOML run, and after the
-detector in a CAP one, when nobody may be at the terminal. The statements it
-prints are the chosen corpus's, with what each costs to rebuild. There is no
-terminal to ask on under `nohup` or cron, so those runs need `--yes`.
+A run that will apply a migration or truncate a table prints what it will
+execute and asks once, at the end of preflight, before anything is changed.
+`--yes` answers for you, for a run started from a script or left unattended
+from the start. The question comes at the start rather than at each step
+because `truncate-links` fires about an hour into a full run, when nobody may
+be at the terminal. It names the pending migration files and the tables of
+the chosen corpora, with what each costs to rebuild. A run that changes
+neither (`--from link-moml` with no migration pending) does not ask. There is
+no terminal to ask on under `nohup` or cron, so those runs need `--yes`.
 
 ### How it waits on hopper
 
@@ -294,10 +305,13 @@ Resume with the printed `--from PHASE` command. Preflight runs again, the
 skipped phases are listed, and the run picks up at the named phase. A phase
 that failed partway is safe to repeat: the truncates are idempotent, the
 linker skips citations already linked, the detector rescans every page but
-inserts nothing twice (so a repeated `detect` still costs a full run: about
-about 55 minutes for MOML, the whole job for CAP), `make db-stubs` upserts, and
-maintenance is maintenance. The resume command carries `--corpus cap` when
-that is what was running.
+inserts nothing twice (so a repeated `detect-moml` still costs a full run,
+about 55 minutes, and `detect-cap` its whole job), `make db-stubs` changes
+nothing the second time, and maintenance is maintenance. A migration that
+failed is fixed and the run started again; dbmate applies each migration in a
+transaction and skips the ones already recorded. The resume command carries
+`--corpus` when one was given. Resuming after the detectors (`--from
+truncate-links`, `--from link-moml`) does not detect again.
 
 Ctrl-C never cancels a Slurm job. The script prints the job id, how to watch
 or cancel it by hand, and the `--from PHASE --job ID` command that reattaches
@@ -311,7 +325,7 @@ Refusals in preflight, and what to do:
 |---|---|
 | missing local tools | Install them; `dbmate` and `psql` come from Homebrew. |
 | cannot connect to the database | Check `LAW_DBSTR`, the VPN, and the database host. |
-| migrations are pending | `make db-up`, then commit the `db/schema.sql` it dumps. |
+| dbmate cannot read the migration status | Check that `dbmate` reaches the database: `make db-status`. |
 | cannot sign in to hopper | The password was wrong or the Duo push was not approved in time; run it again. With no terminal, open the master by hand (see Prerequisites). |
 | cannot ssh to hopper | Check the `hopper` ssh alias. |
 | `LAW_DBSTR` is not exported in the login shell on hopper | Export it from `~/.bash_profile` on hopper. |
@@ -327,11 +341,10 @@ resume.
 Each run gets a directory `logs/pipeline/<timestamp>/`, ignored by git:
 
 - `pipeline.log`, everything the run printed, with the commit, the number
-  of uncommitted changes, and the corpus recorded at the top.
-- `<jobid>-cite-detector-moml.log` and `<jobid>-cite-linker.log`, or for a
-  CAP run `<jobid>-cite-detector-cap.log` and `<jobid>-cite-linker-cap.log`,
-  the JSON logs of the jobs, copied from hopper, one per job including
-  resubmissions.
+  of uncommitted changes, and the corpora recorded at the top.
+- `<jobid>-cite-detector-moml.log`, `<jobid>-cite-detector-cap.log`,
+  `<jobid>-cite-linker.log` and `<jobid>-cite-linker-cap.log`, the JSON logs
+  of the jobs, copied from hopper, one per job including resubmissions.
 - The matching `.out` files, usually empty because the programs log to stderr.
 
 Commands are logged as they run, prefixed `+`, with the connection string

@@ -82,12 +82,17 @@ psql "$REPLICA_URL" -q -X -f db/schema.sql >/dev/null
 
 echo "== the lookup tables"
 for t in legalhist.reporters legalhist.whitelist legalhist.reporters_abbreviations legalhist.reporters_diffvols \
-         legalhist.ocr_corrections legalhist.code_reporter legalhist.stub_cases english_reports.cases \
+         legalhist.ocr_corrections legalhist.code_reporter english_reports.cases \
          cap.jurisdictions cap.courts cap.reporters cap.volumes legalhist.cap_jurisdiction_codes \
          moml.works moml.editions moml.volumes moml.edition_subjects moml.edition_loc_subjects \
          moml.hathitrust_volumes moml.duplicate_copies moml.volume_sets; do
   copy "$t"
 done
+# The stub registry holds a row for every string the linkers made a stub
+# for, most of them cited too seldom to be stubs (issue #533). The replica
+# takes the ones that are: those a link of the real database points at, and
+# the identified ones. run.sh relies on that to tell which stub links stand.
+copy legalhist.stub_cases "select s.* from legalhist.stub_cases s where exists (select 1 from moml_citations.citation_links cl where cl.stub_cite = s.cite) or exists (select 1 from opinion_citations.citation_links cl where cl.stub_cite = s.cite) or exists (select 1 from legalhist.stub_case_metadata m where m.cite = s.cite) or exists (select 1 from moml_citations.llm_links l where l.stub_cite = s.cite)"
 # REPLICA_SKIP_LARGE=1 leaves the three large tables empty, which is enough to
 # try a migration and far quicker, but not to run the linker.
 LIMIT=""

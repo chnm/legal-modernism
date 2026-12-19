@@ -67,17 +67,14 @@
 # job stopped, so a timeout costs a resubmit rather than the whole run. Nothing
 # has a foreign key onto citation_links, so the truncate needs no cascade.
 #
-# Stub cases (issue #248): at startup the linker loads legalhist.stub_cases, the
-# registry of cite strings in reporters no source covers, and links a citation
-# to one under status linked_stub once every source has missed. For this corpus
-# the registry is read-only: it is built from the MOML linker's misses (`make
-# db-stubs` after a MOML run), and CAP misses never feed it, so a CAP rebuild is
-# linker once, with no stubs pass and no second link. The other way round
-# matters: stub_cases has no foreign key from citation_links, so a MOML stubs
-# rebuild that prunes or renames stubs can leave this ledger's linked_stub rows
-# pointing at stubs that no longer exist. After a MOML stubs run, relink CAP:
-# TRUNCATE opinion_citations.citation_links and run this job again
-# (`./scripts/pipeline.sh --corpus cap --from truncate-links`).
+# Stub cases (issues #248 and #533): a citation whose reporter no source holds
+# links to a stub of its own cite, status linked_stub, and this program writes
+# the stub to legalhist.stub_cases before it saves the link, as cite-linker
+# does. The link is provisional: `make db-stubs`, once both linkers have run,
+# counts each stub's citations in the two corpora together (issue #346) and
+# takes back the links to one cited fewer than five times, in both ledgers,
+# so neither run leaves the other's links stale. The role LAW_DBSTR connects
+# as must be able to insert into that table.
 #
 # Sizing: a full rebuild of all ~62.2M MOML citations on 2026-09-04 fit
 # comfortably in the 1 hour wall time above — 8m21s wall, of which 32s was

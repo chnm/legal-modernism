@@ -41,18 +41,16 @@ type Tables struct {
 	us *citeIndex
 	uk *citeIndex
 
-	// stubs is the registry of cases no source holds (legalhist.stub_cases),
-	// probed last and only for a citation whose reporter no source knows. It
-	// is deliberately kept out of the us/uk cite indexes: a stub is evidence
-	// that a case exists, not a source that holds it, and counting it as a
-	// reached reporter would make reporter_absent -- the very condition a stub
-	// depends on -- impossible to report. May be nil.
-	stubs stubIndex
-
-	// namedStubs is the part of the registry someone identified: the stubs
-	// with a row in legalhist.stub_case_metadata. One of these stands in for
-	// a case missing from a reporter a source does hold (issue #459), where
-	// a stub minted by count is never used. May be nil.
+	// namedStubs is the part of the stub registry (legalhist.stub_cases) the
+	// cascade reads: the stubs someone identified, those with a row in
+	// legalhist.stub_case_metadata. One of these stands in for a case missing
+	// from a reporter a source does hold (issue #459). Every other stub the
+	// cascade makes itself, from the citation, when no source holds the
+	// reporter (issue #533), so the rest of the registry is never loaded. The
+	// stubs are deliberately kept out of the us/uk cite indexes: a stub is
+	// evidence that a case exists, not a source that holds it, and counting
+	// it as a reached reporter would make reporter_absent -- the very
+	// condition a stub depends on -- impossible to report. May be nil.
 	namedStubs stubIndex
 
 	// years refuses a hit on a case decided after the citing document, a
@@ -93,7 +91,7 @@ func NewTables(
 	altAbbrs map[string][]string,
 	codeCites map[string]int64,
 	erCites map[string]citations.ERCase,
-	stubs map[string]struct{},
+	namedStubs map[string]struct{},
 	years Years,
 ) *Tables {
 	return &Tables{
@@ -108,7 +106,7 @@ func NewTables(
 		erCites:      erCites,
 		us:           newCiteIndex(capCites, freelawCites, codeCites),
 		uk:           newCiteIndex(erCites),
-		stubs:        stubIndex(stubs),
+		namedStubs:   stubIndex(namedStubs),
 		years:        years,
 	}
 }

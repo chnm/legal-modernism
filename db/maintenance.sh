@@ -93,12 +93,15 @@ PSQL=(psql "$CONN" -X -v ON_ERROR_STOP=1)
 # The tables the pipeline writes: vacuumed and analyzed here, and the test of
 # whether a materialized view needs refreshing. The CAP twins (issue #74) need
 # their migration applied (make db-up) before this runs: VACUUM of a missing
-# table is an error, and the loop below stops at it.
+# table is an error, and the loop below stops at it. The stub registry is
+# here because the linkers insert into it as they link and make db-stubs
+# deletes from it (issue #533).
 PIPELINE_TABLES=(
   moml_citations.citation_links
   moml_citations.citations_unlinked
   opinion_citations.citation_links
   opinion_citations.citations_unlinked
+  legalhist.stub_cases
 )
 
 # VACUUM cannot run inside a transaction block, so each is sent on its own

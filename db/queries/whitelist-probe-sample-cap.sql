@@ -17,8 +17,10 @@
 \copy (WITH skipped AS (SELECT cu.reporter_abbr, cl.status, cu.volume, cu.page, cu.year, cu.case_name, cu.case_name_source, c.decision_year AS source_year, cu.raw, coalesce(jc.jurisdiction, '') AS jurisdiction, count(*) OVER (PARTITION BY cu.reporter_abbr, cl.status) AS n, row_number() OVER (PARTITION BY cu.reporter_abbr, cl.status ORDER BY random()) AS k FROM opinion_citations.citations_unlinked cu JOIN opinion_citations.citation_links cl ON cl.citation_id = cu.id JOIN cap.cases c ON c.id = cu.cap_case LEFT JOIN legalhist.cap_jurisdiction_codes jc ON jc.cap_jurisdiction = c.jurisdiction WHERE cl.status IN ('skipped_not_whitelisted', 'skipped_junk')) SELECT reporter_abbr, status, n, volume, page, year, case_name, case_name_source, source_year, raw, jurisdiction FROM skipped WHERE n >= 20 AND k <= 40) TO 'whitelist-probe-cap-cites.tsv'
 
 -- 2. The baseline (LAW_PROBE_BASELINE): how the citations of each reporter's
---    listed spellings fare now in the CAP ledger.
-\copy (SELECT w.reporter_standard, count(*), count(*) FILTER (WHERE cl.status IN ('linked_cap', 'linked_english_reports', 'linked_code_reporter')), count(*) FILTER (WHERE cl.status = 'linked_stub') FROM opinion_citations.citations_unlinked cu JOIN opinion_citations.citation_links cl ON cl.citation_id = cu.id JOIN legalhist.whitelist w ON w.reporter_found = cu.reporter_abbr WHERE NOT w.junk AND w.reporter_standard IS NOT NULL GROUP BY 1) TO 'whitelist-probe-cap-baseline.tsv'
+--    listed spellings fare now in the CAP ledger. A stub counts when it is
+--    cited five times or more in the two ledgers together, as in
+--    whitelist-probe-sample.sql.
+\copy (WITH often AS (SELECT stub_cite FROM (SELECT stub_cite FROM moml_citations.citation_links WHERE stub_cite IS NOT NULL UNION ALL SELECT stub_cite FROM opinion_citations.citation_links WHERE stub_cite IS NOT NULL) l GROUP BY 1 HAVING count(*) >= 5) SELECT w.reporter_standard, count(*), count(*) FILTER (WHERE cl.status IN ('linked_cap', 'linked_english_reports', 'linked_code_reporter')), count(*) FILTER (WHERE cl.status = 'linked_stub' AND cl.stub_cite IN (SELECT stub_cite FROM often)) FROM opinion_citations.citations_unlinked cu JOIN opinion_citations.citation_links cl ON cl.citation_id = cu.id JOIN legalhist.whitelist w ON w.reporter_found = cu.reporter_abbr WHERE NOT w.junk AND w.reporter_standard IS NOT NULL GROUP BY 1) TO 'whitelist-probe-cap-baseline.tsv'
 
 -- 3. The listed spellings that miss in one state, for TestStateReadingProbe
 --    (LAW_PROBE_CITES). A spelling the whitelist reads as one reporter can be

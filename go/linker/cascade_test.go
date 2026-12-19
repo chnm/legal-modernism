@@ -83,7 +83,7 @@ func TestLinkCitation(t *testing.T) {
 		altAbbrs     map[string][]string
 		codeCites    map[string]int64
 		erCites      map[string]citations.ERCase
-		stubs        map[string]struct{}
+		namedStubs   map[string]struct{}
 		years        Years
 		wantStatus   string
 		wantTier     string
@@ -92,6 +92,9 @@ func TestLinkCitation(t *testing.T) {
 		wantERID     *string
 		wantLinked   *string
 		wantStub     *string
+		// wantMade is the stub the cascade is to make from the citation
+		// itself, for the ledger to register; nil when it makes none.
+		wantMade *citations.StubCase
 	}{
 		{
 			name:         "exact CAP hit wins over FreeLaw",
@@ -131,11 +134,11 @@ func TestLinkCitation(t *testing.T) {
 			name:         "CAP miss, FreeLaw miss, code miss is no_match",
 			cite:         citations.UnlinkedCitation{ID: uuid.New(), Volume: ptr(5), ReporterAbbr: "U.S.", Page: 10},
 			whitelist:    map[string]*citations.WhitelistEntry{"U.S.": {ReporterStandard: &usStd}},
-			capCites:     map[string]int64{},
+			capCites:     map[string]int64{"5 U.S. 11": 1},
 			freelawCites: map[string]int64{},
 			codeCites:    map[string]int64{},
 			wantStatus:   citations.StatusNoMatch,
-			wantTier:     citations.TierUSReporterAbsent,
+			wantTier:     citations.TierUSPageAbsent,
 			wantLinked:   nil,
 		},
 		{
@@ -360,9 +363,9 @@ func TestLinkCitation(t *testing.T) {
 			whitelist:    map[string]*citations.WhitelistEntry{"Q.B.": {ReporterStandard: &qbStd, UK: true}},
 			freelawCites: map[string]int64{"1 QB 20": 222}, // would match if alt path ran
 			altAbbrs:     map[string][]string{"Q.B.": {"QB"}},
-			erCites:      map[string]citations.ERCase{}, // no English Reports match
+			erCites:      map[string]citations.ERCase{"1 Q.B. 21": {ID: "er-21", Cases: 1}}, // no English Reports match
 			wantStatus:   citations.StatusNoMatch,
-			wantTier:     citations.TierUKReporterAbsent,
+			wantTier:     citations.TierUKPageAbsent,
 			wantLinked:   nil,
 		},
 		{
@@ -823,12 +826,12 @@ func TestLinkCitation(t *testing.T) {
 		},
 		{
 			// A stub reached only through the fallback is not a reason to read
-			// the citation as the other reporter.
+			// the citation as the other reporter: no source holds "How." here,
+			// so the fallback would make one.
 			name:       "a fallback's stub link does not replace the miss",
 			cite:       citations.UnlinkedCitation{ID: uuid.New(), Volume: ptr(10), ReporterAbbr: "Howard", Page: 100},
 			whitelist:  map[string]*citations.WhitelistEntry{"Howard": howard},
 			capCites:   map[string]int64{"5 Howard 100": 111},
-			stubs:      map[string]struct{}{"10 How. 100": {}},
 			wantStatus: citations.StatusNoMatch,
 			wantTier:   citations.TierUSVolumeAbsent,
 		},
@@ -1091,112 +1094,166 @@ func TestLinkCitation(t *testing.T) {
 			wantLinked: ptr("10 Serg. & Rawle 100"),
 		},
 		{
-			// Issue #248. No US source holds the American Bankruptcy Reports, so
-			// the failure would be us_reporter_absent; the registry carries the
-			// string, so the citation links to the stub under its own status.
-			name:       "stub links a citation whose reporter no US source holds",
+			// Issues #248 and #533. No US source holds the American Bankruptcy
+			// Reports, so the failure would be us_reporter_absent, and the
+			// cascade makes the stub and links the citation to it under its
+			// own status.
+			name:       "a stub is made for a citation whose reporter no US source holds",
 			cite:       citations.UnlinkedCitation{ID: uuid.New(), Volume: ptr(4), ReporterAbbr: "Am. B. R.", Page: 1},
 			whitelist:  map[string]*citations.WhitelistEntry{"Am. B. R.": {ReporterStandard: &abrStd}},
-			stubs:      map[string]struct{}{"4 A.B.R. 1": {}},
 			wantStatus: citations.StatusLinkedStub,
 			wantTier:   citations.TierStubDirect,
 			wantLinked: ptr("4 A.B.R. 1"),
 			wantStub:   ptr("4 A.B.R. 1"),
+			wantMade:   &citations.StubCase{Cite: "4 A.B.R. 1", ReporterStandard: "A.B.R.", Volume: ptr(4), Page: 1},
 		},
 		{
-			name:       "stub links a citation whose reporter the English Reports do not hold",
+			name:       "a stub is made for a citation whose reporter the English Reports do not hold",
 			cite:       citations.UnlinkedCitation{ID: uuid.New(), Volume: ptr(34), ReporterAbbr: "L. T.", Page: 100},
 			whitelist:  map[string]*citations.WhitelistEntry{"L. T.": {ReporterStandard: &ltStd, UK: true}},
-			stubs:      map[string]struct{}{"34 L.T. 100": {}},
 			wantStatus: citations.StatusLinkedStub,
 			wantTier:   citations.TierStubDirect,
 			wantLinked: ptr("34 L.T. 100"),
 			wantStub:   ptr("34 L.T. 100"),
+			wantMade:   &citations.StubCase{Cite: "34 L.T. 100", ReporterStandard: "L.T.", Volume: ptr(34), Page: 100},
 		},
 		{
-			// The registry is consulted only when the failure would be
-			// reporter_absent. Here CAP holds another volume of the reporter, so
-			// the miss is us_volume_absent -- a coverage gap in a source we have
-			// -- and a stub, even one that exists for the string, must not claim
-			// it. This is the guard that keeps a stale registry from capturing a
-			// reporter after a dataset covering it is imported.
-			name:       "stub is not consulted when a source holds the reporter",
+			// A stub is made only when the failure would be reporter_absent.
+			// Here CAP holds another volume of the reporter, so the miss is
+			// us_volume_absent -- a coverage gap in a source we have -- and no
+			// stub may claim it.
+			name:       "no stub is made when a source holds the reporter",
 			cite:       citations.UnlinkedCitation{ID: uuid.New(), Volume: ptr(4), ReporterAbbr: "Am. B. R.", Page: 1},
 			whitelist:  map[string]*citations.WhitelistEntry{"Am. B. R.": {ReporterStandard: &abrStd}},
 			capCites:   map[string]int64{"3 A.B.R. 99": 5},
-			stubs:      map[string]struct{}{"4 A.B.R. 1": {}},
 			wantStatus: citations.StatusNoMatch,
 			wantTier:   citations.TierUSVolumeAbsent,
 		},
 		{
-			name:       "stub is not consulted when the English Reports hold the reporter",
+			name:       "no stub is made when the English Reports hold the reporter",
 			cite:       citations.UnlinkedCitation{ID: uuid.New(), Volume: ptr(34), ReporterAbbr: "L. T.", Page: 100},
 			whitelist:  map[string]*citations.WhitelistEntry{"L. T.": {ReporterStandard: &ltStd, UK: true}},
 			erCites:    map[string]citations.ERCase{"1 L.T. 5": {ID: "er-lt", Cases: 1}},
-			stubs:      map[string]struct{}{"34 L.T. 100": {}},
 			wantStatus: citations.StatusNoMatch,
 			wantTier:   citations.TierUKVolumeAbsent,
 		},
 		{
-			// A real case always outranks a stub: the registry is probed after
+			// The failure tiers are read off the standard forms alone (issue
+			// #290), so a reporter a source holds only under an alternate
+			// spelling reports reporter_absent for a citation the alternate
+			// probes missed. That is a miss in a reporter a source holds, and
+			// gets no stub.
+			name:       "no stub is made when a source holds the reporter under an alternate spelling",
+			cite:       citations.UnlinkedCitation{ID: uuid.New(), Volume: ptr(4), ReporterAbbr: "Am. B. R.", Page: 1},
+			whitelist:  map[string]*citations.WhitelistEntry{"Am. B. R.": {ReporterStandard: &abrStd}},
+			altAbbrs:   map[string][]string{"A.B.R.": {"Am. Bankr. R."}},
+			capCites:   map[string]int64{"3 Am. Bankr. R. 99": 5},
+			wantStatus: citations.StatusNoMatch,
+			wantTier:   citations.TierUSReporterAbsent,
+		},
+		{
+			// A reporter CAP renumbers, cited at a volume reporters_diffvols
+			// has no row for: the probes were built on an untranslated volume,
+			// which is a gap in that table and not a reporter no one holds.
+			name:       "no stub is made for a volume whose translation is missing",
+			cite:       citations.UnlinkedCitation{ID: uuid.New(), Volume: ptr(9), ReporterAbbr: "Am. B. R.", Page: 1},
+			whitelist:  map[string]*citations.WhitelistEntry{"Am. B. R.": {ReporterStandard: &abrStd, CAPDifferent: true}},
+			diffvols:   map[string]map[int]*citations.DiffVolEntry{"A.B.R.": {1: {CAPVol: 40, CAPReporter: "F."}}},
+			wantStatus: citations.StatusNoMatch,
+			wantTier:   citations.TierUSReporterAbsent,
+		},
+		{
+			// A citation with no page names no case.
+			name:       "no stub is made for a citation without a page",
+			cite:       citations.UnlinkedCitation{ID: uuid.New(), Volume: ptr(34), ReporterAbbr: "L. T.", Page: 0},
+			whitelist:  map[string]*citations.WhitelistEntry{"L. T.": {ReporterStandard: &ltStd, UK: true}},
+			wantStatus: citations.StatusNoMatch,
+			wantTier:   citations.TierUKReporterAbsent,
+		},
+		{
+			// A real case always outranks a stub: a stub is looked for after
 			// every source has missed.
 			name:       "exact CAP hit wins over a stub for the same string",
 			cite:       citations.UnlinkedCitation{ID: uuid.New(), Volume: ptr(5), ReporterAbbr: "U.S.", Page: 10},
 			whitelist:  map[string]*citations.WhitelistEntry{"U.S.": {ReporterStandard: &usStd}},
 			capCites:   map[string]int64{"5 U.S. 10": 111},
-			stubs:      map[string]struct{}{"5 U.S. 10": {}},
+			namedStubs: map[string]struct{}{"5 U.S. 10": {}},
 			wantStatus: citations.StatusLinkedCAP,
 			wantTier:   citations.TierCAPDirect,
 			wantCAPID:  ptr(int64(111)),
 			wantLinked: ptr("5 U.S. 10"),
 		},
 		{
-			// db/stub_cases.sql writes a single-volume reporter's stub under
-			// volume 1, so the volume-less detected form has to reach it through
-			// the variant volumeForms adds, exactly as it reaches CAP.
-			name:       "single-volume reporter reaches its stub under the volume-1 form",
+			// A stub someone identified is in the registry already, so the
+			// link is to it and nothing is made.
+			name:       "an identified stub is linked to, not made again",
+			cite:       citations.UnlinkedCitation{ID: uuid.New(), Volume: ptr(34), ReporterAbbr: "L. T.", Page: 100},
+			whitelist:  map[string]*citations.WhitelistEntry{"L. T.": {ReporterStandard: &ltStd, UK: true}},
+			namedStubs: map[string]struct{}{"34 L.T. 100": {}},
+			wantStatus: citations.StatusLinkedStub,
+			wantTier:   citations.TierStubDirect,
+			wantLinked: ptr("34 L.T. 100"),
+			wantStub:   ptr("34 L.T. 100"),
+		},
+		{
+			// A single-volume reporter's stub is keyed under volume 1, so the
+			// volume-less detected form and the volume-1 form are one case,
+			// as they are when the cascade probes CAP.
+			name:       "single-volume reporter's stub is keyed under volume 1",
 			cite:       citations.UnlinkedCitation{ID: uuid.New(), Volume: nil, ReporterAbbr: "Toth", Page: 123},
 			whitelist:  map[string]*citations.WhitelistEntry{"Toth": {ReporterStandard: &tothStd, SingleVol: true}},
-			stubs:      map[string]struct{}{"1 Toth 123": {}},
 			wantStatus: citations.StatusLinkedStub,
 			wantTier:   citations.TierStubDirect,
 			wantLinked: ptr("1 Toth 123"),
 			wantStub:   ptr("1 Toth 123"),
+			wantMade:   &citations.StubCase{Cite: "1 Toth 123", ReporterStandard: "Toth", Volume: ptr(1), Page: 123},
 		},
 		{
-			// A volume-less citation to a multi-volume reporter is not resolved
-			// against volume 1 for the stubs either: the registry never holds a
-			// volume-less key, and no volume is guessed.
-			name:       "volume-less cite to a multi-volume reporter does not reach a stub",
+			// A volume-less citation to a multi-volume reporter identifies no
+			// case: no volume is guessed, and no stub is made.
+			name:       "volume-less cite to a multi-volume reporter gets no stub",
 			cite:       citations.UnlinkedCitation{ID: uuid.New(), Volume: nil, ReporterAbbr: "L. T.", Page: 100},
 			whitelist:  map[string]*citations.WhitelistEntry{"L. T.": {ReporterStandard: &ltStd, UK: true}},
-			stubs:      map[string]struct{}{"1 L.T. 100": {}},
 			wantStatus: citations.StatusNoMatch,
 			wantTier:   citations.TierUKReporterAbsent,
 		},
 		{
 			// Issue #312. K.B. is cited by year and its volumes restart every
-			// year, so the cite string carries the year and the stub registry is
-			// keyed on it: "[1905] 2 K.B. 1" is one case, "[1906] 2 K.B. 1"
-			// another.
+			// year, so the cite string carries the year and the stub is keyed
+			// on it: "[1905] 2 K.B. 1" is one case, "[1906] 2 K.B. 1" another.
 			name:       "year-cited reporter keys its stub on the year",
 			cite:       citations.UnlinkedCitation{ID: uuid.New(), Year: ptr(1905), Volume: ptr(2), ReporterAbbr: "K. B.", Page: 1},
 			whitelist:  map[string]*citations.WhitelistEntry{"K. B.": {ReporterStandard: &kbStd, UK: true, CitedByYearFrom: 1901}},
-			stubs:      map[string]struct{}{"[1905] 2 K.B. 1": {}, "2 K.B. 1": {}},
 			wantStatus: citations.StatusLinkedStub,
 			wantTier:   citations.TierStubDirect,
 			wantLinked: ptr("[1905] 2 K.B. 1"),
 			wantStub:   ptr("[1905] 2 K.B. 1"),
+			wantMade:   &citations.StubCase{Cite: "[1905] 2 K.B. 1", ReporterStandard: "K.B.", VolYear: ptr(1905), Volume: ptr(2), Page: 1},
 		},
 		{
-			// The same citation detected without its year is the collapsed
-			// string, and may only ever reach a stub keyed without a year.
+			// A citation by year alone, "[1905] K.B. 22": the year is the
+			// whole key.
+			name:       "year-cited reporter with no volume keys its stub on the year alone",
+			cite:       citations.UnlinkedCitation{ID: uuid.New(), Year: ptr(1905), ReporterAbbr: "K. B.", Page: 22},
+			whitelist:  map[string]*citations.WhitelistEntry{"K. B.": {ReporterStandard: &kbStd, UK: true, CitedByYearFrom: 1901}},
+			wantStatus: citations.StatusLinkedStub,
+			wantTier:   citations.TierStubDirect,
+			wantLinked: ptr("[1905] K.B. 22"),
+			wantStub:   ptr("[1905] K.B. 22"),
+			wantMade:   &citations.StubCase{Cite: "[1905] K.B. 22", ReporterStandard: "K.B.", VolYear: ptr(1905), Page: 22},
+		},
+		{
+			// The same citation detected without its year keeps the plain
+			// string, which collapses across the years: a stub with no
+			// vol_year.
 			name:       "year-cited reporter without a year keeps the plain string",
 			cite:       citations.UnlinkedCitation{ID: uuid.New(), Volume: ptr(2), ReporterAbbr: "K. B.", Page: 1},
 			whitelist:  map[string]*citations.WhitelistEntry{"K. B.": {ReporterStandard: &kbStd, UK: true, CitedByYearFrom: 1901}},
-			stubs:      map[string]struct{}{"[1905] 2 K.B. 1": {}},
-			wantStatus: citations.StatusNoMatch,
-			wantTier:   citations.TierUKReporterAbsent,
+			wantStatus: citations.StatusLinkedStub,
+			wantTier:   citations.TierStubDirect,
+			wantLinked: ptr("2 K.B. 1"),
+			wantStub:   ptr("2 K.B. 1"),
+			wantMade:   &citations.StubCase{Cite: "2 K.B. 1", ReporterStandard: "K.B.", Volume: ptr(2), Page: 1},
 		},
 		{
 			// On a volume-cited reporter a year is decoration -- "(1880) 34 L.T.
@@ -1205,11 +1262,11 @@ func TestLinkCitation(t *testing.T) {
 			name:       "year is ignored for a reporter not cited by year",
 			cite:       citations.UnlinkedCitation{ID: uuid.New(), Year: ptr(1880), Volume: ptr(34), ReporterAbbr: "L. T.", Page: 100},
 			whitelist:  map[string]*citations.WhitelistEntry{"L. T.": {ReporterStandard: &ltStd, UK: true}},
-			stubs:      map[string]struct{}{"34 L.T. 100": {}},
 			wantStatus: citations.StatusLinkedStub,
 			wantTier:   citations.TierStubDirect,
 			wantLinked: ptr("34 L.T. 100"),
 			wantStub:   ptr("34 L.T. 100"),
+			wantMade:   &citations.StubCase{Cite: "34 L.T. 100", ReporterStandard: "L.T.", Volume: ptr(34), Page: 100},
 		},
 		{
 			// Issue #314. "Q. B." is both the English Reports' Queen's Bench
@@ -1217,16 +1274,16 @@ func TestLinkCitation(t *testing.T) {
 			// cited by year), on one row with cited_by_year_from = 1891. A
 			// year-bearing citation must not reach the 1842 volume: the year
 			// stays on the reporter, so the index knows no such reporter, and
-			// the citation is reporter_absent and free to take a stub.
+			// the citation is reporter_absent and gets a stub.
 			name:       "year-cited continuation does not reach the volume-cited series",
 			cite:       citations.UnlinkedCitation{ID: uuid.New(), Year: ptr(1895), Volume: ptr(2), ReporterAbbr: "Q. B.", Page: 1},
 			whitelist:  map[string]*citations.WhitelistEntry{"Q. B.": {ReporterStandard: &qbStd, UK: true, CitedByYearFrom: 1891}},
 			erCites:    map[string]citations.ERCase{"2 Q.B. 1": {ID: "er-1842", Cases: 1}},
-			stubs:      map[string]struct{}{"[1895] 2 Q.B. 1": {}},
 			wantStatus: citations.StatusLinkedStub,
 			wantTier:   citations.TierStubDirect,
 			wantLinked: ptr("[1895] 2 Q.B. 1"),
 			wantStub:   ptr("[1895] 2 Q.B. 1"),
+			wantMade:   &citations.StubCase{Cite: "[1895] 2 Q.B. 1", ReporterStandard: "Q.B.", VolYear: ptr(1895), Volume: ptr(2), Page: 1},
 		},
 		{
 			// The same row, a year before the continuation: the volume-cited
@@ -1241,15 +1298,17 @@ func TestLinkCitation(t *testing.T) {
 			wantLinked: ptr("2 Q.B. 1"),
 		},
 		{
-			// The registry is keyed on the standard form, never the CAP spelling
-			// or a translated volume: a reporter with reporter_cap set builds a
-			// different normalized string, and only the cleaned one may match.
-			name:       "stub matches the standard form, not the CAP spelling",
+			// A stub is keyed on the standard form, never the CAP spelling or
+			// a translated volume: a reporter with reporter_cap set builds a
+			// different normalized string, and the stub takes the cleaned one.
+			name:       "a stub takes the standard form, not the CAP spelling",
 			cite:       citations.UnlinkedCitation{ID: uuid.New(), Volume: ptr(4), ReporterAbbr: "Am. B. R.", Page: 1},
 			whitelist:  map[string]*citations.WhitelistEntry{"Am. B. R.": {ReporterStandard: &abrStd, ReporterCAP: ptr("Am. Bankr. Rep.")}},
-			stubs:      map[string]struct{}{"4 Am. Bankr. Rep. 1": {}},
-			wantStatus: citations.StatusNoMatch,
-			wantTier:   citations.TierUSReporterAbsent,
+			wantStatus: citations.StatusLinkedStub,
+			wantTier:   citations.TierStubDirect,
+			wantLinked: ptr("4 A.B.R. 1"),
+			wantStub:   ptr("4 A.B.R. 1"),
+			wantMade:   &citations.StubCase{Cite: "4 A.B.R. 1", ReporterStandard: "A.B.R.", Volume: ptr(4), Page: 1},
 		},
 		{
 			// Issue #319: a treatise cannot cite a case decided after it was
@@ -1372,7 +1431,7 @@ func TestLinkCitation(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			tables := NewTables(tt.whitelist, tt.diffvols, tt.capCites, tt.capShared, tt.freelawCites, tt.altAbbrs, tt.codeCites, tt.erCites, tt.stubs, tt.years)
+			tables := NewTables(tt.whitelist, tt.diffvols, tt.capCites, tt.capShared, tt.freelawCites, tt.altAbbrs, tt.codeCites, tt.erCites, tt.namedStubs, tt.years)
 			got := linkCitation(&tt.cite, tables)
 
 			assert.Equal(t, tt.wantStatus, got.Status)
@@ -1418,6 +1477,7 @@ func TestLinkCitation(t *testing.T) {
 					assert.Equal(t, *tt.wantStub, *got.StubCite)
 				}
 			}
+			assert.Equal(t, tt.wantMade, got.Stub)
 		})
 	}
 }

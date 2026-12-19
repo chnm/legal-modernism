@@ -36,7 +36,7 @@
                 <span class="label">Year</span><span>{{if .Case.Year}}{{deref .Case.Year}}{{else}}&mdash;{{end}}{{if .VolYear}} <span class="text-secondary">(citation year {{deref .VolYear}})</span>{{end}}</span>
                 {{if .Court}}<span class="label">Court</span><span>{{derefStr .Court}}</span>{{end}}
                 {{if .Jurisdiction}}<span class="label">Jurisdiction</span><span>{{derefStr .Jurisdiction}}</span>{{end}}
-                {{if .StubPruned}}<span class="label">Stub</span><span class="text-secondary">This stub has since been pruned from the registry; the link remains until the linker is rerun.</span>{{end}}
+                {{if .StubPruned}}<span class="label">Stub</span><span class="text-secondary">This stub has since been removed from the registry; the link remains until the linker is rerun.</span>{{end}}
                 {{if .ExternalURL}}<span class="label">Source</span><span><a href="{{derefStr .ExternalURL}}" target="_blank" rel="noopener">view the case &nearr;</a></span>{{end}}
             </div>
             {{else}}

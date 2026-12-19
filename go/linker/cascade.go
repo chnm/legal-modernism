@@ -75,16 +75,20 @@ func linkCitation(c *citations.UnlinkedCitation, t *Tables) *citations.LinkResul
 	if second == nil {
 		return result
 	}
-	// A stub says only that the string is cited often, and no source holds
-	// the reporter to say whose case it is. When the spelling's other reading
-	// finds, in a source, the case of the printed name, that is the better
-	// evidence of the reporter meant (issue #328): "3 H. L. 100" is the Law
-	// Reports' appeals first, but beside the name of the case at that page of
-	// Clark's House of Lords Cases it is Clark's.
+	// A stub says only that no source holds the reporter the spelling was
+	// read as; nothing in it says whose case the citation is. So the
+	// spelling's other reading is still tried, and is taken when it finds a
+	// case in a source that is evidence of the reporter meant: the case of
+	// the printed name (issue #328), "3 H. L. 100" being the Law Reports'
+	// appeals first, but beside the name of the case at that page of Clark's
+	// House of Lords Cases Clark's; or, for a spelling that falls back after
+	// any miss, any case that begins at the cite, since a stub is a miss in
+	// every source.
 	if result.Status == citations.StatusLinkedStub {
-		if c.CaseName != "" {
+		if c.CaseName != "" || entry.FallbackAnyMiss {
 			fb := route(c, second, t, &citations.LinkResult{CitationID: c.ID})
-			if linkedToSource(fb.Status) && (fb.NameCheck == NameFull.String() || fb.NameCheck == NameSingle.String()) {
+			if linkedToSource(fb.Status) &&
+				(entry.FallbackAnyMiss || fb.NameCheck == NameFull.String() || fb.NameCheck == NameSingle.String()) {
 				return fb
 			}
 		}
@@ -221,9 +225,9 @@ func fallsBack(tier string) bool {
 }
 
 // linkedToSource reports whether a status is a link to a case some source holds.
-// A fallback reading's stub link does not count: the registry is built from
-// the misses of each spelling's own reading, so a stub reached through the
-// fallback is not evidence that the fallback is what the citation meant.
+// A fallback reading's stub link does not count: a stub is made for any
+// citation of a reporter no source holds, so one reached through the fallback
+// is not evidence that the fallback is what the citation meant.
 func linkedToSource(status string) bool {
 	switch status {
 	case citations.StatusLinkedCAP, citations.StatusLinkedEnglishReports, citations.StatusLinkedCodeReporter:
@@ -277,6 +281,11 @@ func linkCAPThenCode(
 	// cite_cleaned: a CAP-spelled or volume-translated form is a different
 	// reporter's string as far as the registry is concerned.
 	standard := make([]string, 0, 2)
+
+	// The alternate-spelling strings, which decide only whether a source
+	// holds the reporter under another spelling, and so whether a miss here
+	// may be made a stub (heldUnderAlternate).
+	var alternates []string
 
 	// Every hit must also pass the year test: a case
 	// decided after the citing document, a treatise volume or an opinion's
@@ -429,6 +438,7 @@ func linkCAPThenCode(
 			searched = append(searched, normalized)
 		}
 		searched = append(append(searched, cleaned), altCites...)
+		alternates = append(alternates, altCites...)
 		for i := range altCites {
 			if caseID, ok := t.capCites[altCites[i]]; ok && admits(gate, t.years.CAP, caseID) {
 				if capHit(citations.TierCAPAltSpelling, caseID, altCites[i]) {
@@ -511,25 +521,27 @@ func linkCAPThenCode(
 		return result
 	}
 
-	// Last of all, the stub registry (issue #248), and only when the failure
-	// would be reporter_absent: no probed spelling of this reporter is in any US
-	// source, so there is no case this could have been and nothing a stub can
-	// outrank. A deeper tier means a source does hold the reporter, and its
-	// misses are coverage gaps or pin cites, which the registry is built to
-	// exclude -- checking the tier here rather than trusting the registry keeps
-	// that true even when the registry is stale.
+	// Last of all, a stub (issues #248 and #533). A source can hold a
+	// reporter and lack a case of it, and a stub someone identified, one with
+	// metadata, stands in for such a case (issue #459); it is taken too when
+	// no source holds the reporter at all.
 	tier := usTier(probes, t.us, diffvolsMissing(c, entry, t.diffvols), ambiguous)
-	if tier == citations.TierUSReporterAbsent {
-		if cite, ok := t.stubs.lookup(standard); ok {
+	if tier == citations.TierUSReporterAbsent || fillsGap(tier) {
+		if cite, ok := t.namedStubs.lookup(standard); ok {
 			return linkStub(result, cite)
 		}
 	}
-	// A source can hold a reporter and lack a case of it. A stub someone
-	// identified, one with metadata, stands in for such a case (issue #459);
-	// one minted by count would as likely be a pin cite into a case held.
-	if fillsGap(tier) {
-		if cite, ok := t.namedStubs.lookup(standard); ok {
-			return linkStub(result, cite)
+	// Otherwise the cascade makes the stub, and only when the failure would
+	// be reporter_absent with nothing to qualify it: no spelling of this
+	// reporter, an alternate included, is in any US source, and the volume is
+	// not one whose translation is missing. Then there is no case this could
+	// have been and nothing a stub can outrank. A deeper tier means a source
+	// does hold the reporter, and its misses are coverage gaps or pin cites,
+	// which get no stub.
+	if tier == citations.TierUSReporterAbsent &&
+		!diffvolsMissing(c, entry, t.diffvols) && !heldUnderAlternate(alternates, t.us) {
+		if stub, ok := stubFor(c, entry); ok {
+			return linkNewStub(result, stub)
 		}
 	}
 
@@ -667,19 +679,20 @@ func linkEnglishReports(
 		return result
 	}
 
-	// The stub registry, under the same gate as the US route: the probes here
-	// are already the standard forms the registry is keyed on.
+	// A stub, as on the US route: the probes here are already the standard
+	// forms the registry is keyed on. One someone identified stands in for a
+	// case the English Reports lack in a reporter they hold, "14 East 291"
+	// being Denison v. Richardson, which the data skips; and the cascade
+	// makes one when the English Reports do not hold the reporter at all.
 	tier := ukTier(probes, t.uk, ambiguous)
-	if tier == citations.TierUKReporterAbsent {
-		if cite, ok := t.stubs.lookup(probes); ok {
+	if tier == citations.TierUKReporterAbsent || fillsGap(tier) {
+		if cite, ok := t.namedStubs.lookup(probes); ok {
 			return linkStub(result, cite)
 		}
 	}
-	// A case the English Reports lack in a reporter they hold, as on the US
-	// route: "14 East 291" is Denison v. Richardson, which the data skips.
-	if fillsGap(tier) {
-		if cite, ok := t.namedStubs.lookup(probes); ok {
-			return linkStub(result, cite)
+	if tier == citations.TierUKReporterAbsent {
+		if stub, ok := stubFor(c, entry); ok {
+			return linkNewStub(result, stub)
 		}
 	}
 

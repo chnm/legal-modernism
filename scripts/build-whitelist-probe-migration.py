@@ -556,9 +556,9 @@ for kind, c in by_target(upd_kind):
     w("--            %-14s %6d spellings %9d citations" % (kind, c[0], c[1]))
 w("--")
 w("-- Nothing links until the linkers are rerun (./scripts/pipeline.sh --from")
-w("-- truncate-links, and the same with --corpus cap, since both read this")
-w("-- table). A spelling read as a reporter no source holds links to the stubs")
-w("-- the registry already has; make db-stubs adds the cites it lacks.")
+w("-- truncate-links, which relinks both corpora, since both read this")
+w("-- table). A spelling read as a reporter no source holds links to stubs,")
+w("-- which the linkers make as they link (issue #533).")
 w("")
 
 

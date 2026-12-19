@@ -59,6 +59,7 @@ func newTestOpinionCorpusStore(t *testing.T) *CorpusStore {
 			cite_linked text,
 			name_check text,
 			reporter_standard text,
+			stub_candidate text,
 			created_at timestamp with time zone DEFAULT now() NOT NULL
 		)`,
 		`DROP SCHEMA IF EXISTS cap CASCADE`,

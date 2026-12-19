@@ -16,5 +16,8 @@
 
 -- 2. The baseline. How the citations of each reporter's listed spellings fare
 --    now: how many there are, how many link to a source, and how many to a
---    stub. A spelling that is the reporter should do about as well.
-\copy (SELECT w.reporter_standard, count(*), count(*) FILTER (WHERE cl.status IN ('linked_cap', 'linked_english_reports', 'linked_code_reporter')), count(*) FILTER (WHERE cl.status = 'linked_stub') FROM moml_citations.citations_unlinked cu JOIN moml_citations.citation_links cl ON cl.citation_id = cu.id JOIN legalhist.whitelist w ON w.reporter_found = cu.reporter_abbr WHERE NOT w.junk AND w.reporter_standard IS NOT NULL GROUP BY 1) TO 'whitelist-probe-baseline.tsv'
+--    stub cited five times or more in the two ledgers together, which is the
+--    only kind of stub the probe counts (the linker makes a stub for every
+--    citation of a reporter no source holds, issue #533). A spelling that is
+--    the reporter should do about as well.
+\copy (WITH often AS (SELECT stub_cite FROM (SELECT stub_cite FROM moml_citations.citation_links WHERE stub_cite IS NOT NULL UNION ALL SELECT stub_cite FROM opinion_citations.citation_links WHERE stub_cite IS NOT NULL) l GROUP BY 1 HAVING count(*) >= 5) SELECT w.reporter_standard, count(*), count(*) FILTER (WHERE cl.status IN ('linked_cap', 'linked_english_reports', 'linked_code_reporter')), count(*) FILTER (WHERE cl.status = 'linked_stub' AND cl.stub_cite IN (SELECT stub_cite FROM often)) FROM moml_citations.citations_unlinked cu JOIN moml_citations.citation_links cl ON cl.citation_id = cu.id JOIN legalhist.whitelist w ON w.reporter_found = cu.reporter_abbr WHERE NOT w.junk AND w.reporter_standard IS NOT NULL GROUP BY 1) TO 'whitelist-probe-baseline.tsv'

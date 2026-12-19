@@ -69,6 +69,7 @@ func TestStateReadingProbe(t *testing.T) {
 	defer pool.Close()
 	tables, err := Load(ctx, citations.NewLinkerDBStore(pool))
 	require.NoError(t, err)
+	often := loadOftenCitedStubs(ctx, t, pool)
 
 	// An entry to read a citation with, for every reporter: a listed spelling
 	// of it where there is one, and its own row otherwise.
@@ -152,7 +153,7 @@ func TestStateReadingProbe(t *testing.T) {
 			if std == v.own {
 				how = "own"
 			}
-			tl := tallyReading(sp, e, std, how, tables)
+			tl := tallyReading(sp, e, std, how, tables, often)
 			if std == v.own {
 				v.ownTally = tl
 			}
