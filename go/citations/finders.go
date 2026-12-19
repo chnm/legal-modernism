@@ -94,6 +94,11 @@ func DetectDocument(doc sources.Document, finders []Finder, ocr *sources.OCRRepl
 	// And the forms the OCR ran together or read a letter into: "12Ves. jun.
 	// 361", "Pull.525", "I Lev. 273" (issue #484).
 	doc.Rewrite(NormalizeRunTogether)
+	// And a citation of the year books, "10 Hen. 6, 7", which is rewritten
+	// with the reign in the reporter and the folio as the page, "10 Y.B.
+	// Hen. VI 7" (issue #526). Last, so that it reads the forms the rewrite
+	// before it parted.
+	doc.Rewrite(NormalizeYearBooks)
 
 	// Run every detector over the document before deciding anything, so
 	// that a single-volume match found inside a longer citation can be
