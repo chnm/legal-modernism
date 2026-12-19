@@ -2,6 +2,7 @@ package linker
 
 import (
 	"fmt"
+	"strings"
 
 	"github.com/lmullen/legal-modernism/go/citations"
 )
@@ -15,6 +16,16 @@ func linkCitation(c *citations.UnlinkedCitation, t *Tables) *citations.LinkResul
 	// already the whole explanation, and there was no cascade to reach a tier in.
 	entry, ok := t.whitelist[c.ReporterAbbr]
 	if !ok {
+		// A spelling the whitelist does not list may still be a listed one
+		// with something added or left off (issue #407).
+		entry, ok = t.spellings.resolve(c.ReporterAbbr)
+	}
+	if !ok {
+		// Nothing reads the spelling. The citation may still say which
+		// reporter it means, by the case name printed with it (issue #506).
+		if byName := byNearSpelling(c, t); byName != nil {
+			return byName
+		}
 		result.Status = citations.StatusSkippedNotWhitelisted
 		return result
 	}
@@ -36,6 +47,19 @@ func linkCitation(c *citations.UnlinkedCitation, t *Tables) *citations.LinkResul
 	// chk_whitelist_nonjunk_has_standard constraint. A violation panics at the
 	// derefs below rather than silently producing no_match.
 
+	// A spelling that means another reporter in the citing state is read as
+	// that one first (issue #522). Only a case found counts: when the state's
+	// reporter has none at the cite, or one of another name or a later date,
+	// the citation takes the spelling's usual course below, so nothing that
+	// linked without the state reading is lost to it. "9 How. 342" in a New
+	// York opinion is Howard's Practice Reports when a case begins there, and
+	// Howard's United States Reports otherwise.
+	if sr := stateReading(c, entry); sr != nil {
+		if r := route(c, sr, t, &citations.LinkResult{CitationID: c.ID}); linkedToSource(r.Status) {
+			return r
+		}
+	}
+
 	// A spelling with two readings is read first as the one of the citing
 	// document's jurisdiction (issue #401).
 	first, second := readings(c, entry)
@@ -47,10 +71,41 @@ func linkCitation(c *citations.UnlinkedCitation, t *Tables) *citations.LinkResul
 	// only after a miss that says this was the wrong reporter (issue #358), or
 	// after any miss for a spelling whose two readings share their volume
 	// numbers (issue #331).
-	if second != nil && result.Status == citations.StatusNoMatch &&
+	if second == nil {
+		return result
+	}
+	// A stub says only that the string is cited often, and no source holds
+	// the reporter to say whose case it is. When the spelling's other reading
+	// finds, in a source, the case of the printed name, that is the better
+	// evidence of the reporter meant (issue #328): "3 H. L. 100" is the Law
+	// Reports' appeals first, but beside the name of the case at that page of
+	// Clark's House of Lords Cases it is Clark's.
+	if result.Status == citations.StatusLinkedStub {
+		if c.CaseName != "" {
+			fb := route(c, second, t, &citations.LinkResult{CitationID: c.ID})
+			if linkedToSource(fb.Status) && (fb.NameCheck == NameFull.String() || fb.NameCheck == NameSingle.String()) {
+				return fb
+			}
+		}
+		return result
+	}
+	if result.Status == citations.StatusNoMatch &&
 		(entry.FallbackAnyMiss || fallsBack(result.MatchTier)) {
 		fb := route(c, second, t, &citations.LinkResult{CitationID: c.ID})
 		if linkedToSource(fb.Status) {
+			return fb
+		}
+		return result
+	}
+	// The printed name is evidence of the reporter too (issue #323). When the
+	// spelling's own reading found no case, or found one of another name, and
+	// the other reading finds the case of the printed name, the other reading
+	// is what was meant: "1 Ves. 320" beside "Debenham v. Ox" is Vesey
+	// Senior, whatever case begins at that page of Vesey Junior. Only a name
+	// that agrees in full is evidence enough to change reporters.
+	if c.CaseName != "" && result.Status == citations.StatusNoMatch {
+		fb := route(c, second, t, &citations.LinkResult{CitationID: c.ID})
+		if linkedToSource(fb.Status) && (fb.NameCheck == NameFull.String() || fb.NameCheck == NameSingle.String()) {
 			return fb
 		}
 	}
@@ -58,25 +113,80 @@ func linkCitation(c *citations.UnlinkedCitation, t *Tables) *citations.LinkResul
 }
 
 // readings returns the order in which a spelling's readings are tried: its
-// own reporter, then its fallback (or nil). When the citing document is of
-// the fallback's jurisdiction and not of the spelling's own, the two trade
-// places (issue #401). "2 Hill 93" in a New York opinion is Hill's New York
-// Reports, not Hill's three volumes of South Carolina Law Reports that bare
-// "Hill" names elsewhere, and a South Carolina reading of a New York cite
-// that happens to land on a page some S.C. case begins on is a wrong link
-// the fallback could never undo, since the fallback runs only after a miss.
-// The citing jurisdiction is known only for a CAP opinion; a treatise's is
-// "", which never reorders.
+// own reporter, then its fallback (or nil). Two things about the citing
+// document can change that.
+//
+// Its date (issue #461). A document cannot cite a reporter that began after
+// it was published, so when one of the two readings is of such a reporter the
+// other is the only reading: "1 N. R. 64" in a book of 1831 is not the New
+// Reports of 1862, and "2 Wash. 100" in one of 1850 is not the Washington
+// Reports of 1889. This is decided before anything is probed, because the
+// later reporter is where the wrong links come from: its volume has a page of
+// that number, or the stub registry has a stub at it. It is applied only
+// between two listed readings, never to refuse a spelling's only one:
+// legalhist.reporters.year_start is wrong for some rows, and a row with
+// nothing to fall back to is left as it was.
+//
+// Its jurisdiction (issue #401). When the citing document is of the
+// fallback's jurisdiction and not of the spelling's own, the two trade
+// places. "2 Hill 93" in a New York opinion is Hill's New York Reports, not
+// Hill's three volumes of South Carolina Law Reports that bare "Hill" names
+// elsewhere, and a South Carolina reading of a New York cite that happens to
+// land on a page some S.C. case begins on is a wrong link the fallback could
+// never undo, since the fallback runs only after a miss. A CAP opinion's
+// jurisdiction is its state. A British treatise's is "uk", which tells
+// Johnson's Vice-Chancellor's Reports from Johnson's New York Reports in an
+// English book (issue #461); an American treatise has none, because an
+// American book cites the English reports too often for its country to say
+// which is meant. A document with none never reorders.
 func readings(c *citations.UnlinkedCitation, entry *citations.WhitelistEntry) (first, second *citations.WhitelistEntry) {
 	fb := entry.Fallback
 	if fb == nil {
 		return entry, nil
 	}
+	ownLate, fbLate := beganAfter(entry, c), beganAfter(fb, c)
+	switch {
+	case ownLate && !fbLate:
+		return fb, nil
+	case fbLate && !ownLate:
+		return entry, nil
+	}
 	home := c.SourceJurisdiction
-	if home != "" && fb.Jurisdiction == home && entry.Jurisdiction != home {
+	if home != "" && inJurisdiction(fb.Jurisdiction, home) && !inJurisdiction(entry.Jurisdiction, home) {
 		return fb, entry
 	}
 	return entry, fb
+}
+
+// stateReading returns what a spelling means in the citing document's state,
+// when that is another reporter than its own, or nil. A reporter that began
+// after the document was published is not what it cites.
+func stateReading(c *citations.UnlinkedCitation, entry *citations.WhitelistEntry) *citations.WhitelistEntry {
+	if c.SourceJurisdiction == "" || entry.StateReadings == nil {
+		return nil
+	}
+	sr := entry.StateReadings[c.SourceJurisdiction]
+	if sr == nil || beganAfter(sr, c) {
+		return nil
+	}
+	return sr
+}
+
+// beganAfter reports whether a reporter began after the citing document was
+// published. An unknown year on either side is no evidence, and a reporter
+// that began in the document's own year could be cited in it.
+func beganAfter(entry *citations.WhitelistEntry, c *citations.UnlinkedCitation) bool {
+	return entry.YearStart != 0 && c.SourceYear != nil && entry.YearStart > *c.SourceYear
+}
+
+// inJurisdiction reports whether a reporter's jurisdiction is the citing
+// document's: the same code, or, for a document known only by its country,
+// any code of that country ("uk:cp" is in "uk").
+func inJurisdiction(reporter, home string) bool {
+	if reporter == home {
+		return true
+	}
+	return !strings.Contains(home, ":") && strings.HasPrefix(reporter, home+":")
 }
 
 // route sends a citation down the English Reports or the US cascade by its
@@ -174,6 +284,31 @@ func linkCAPThenCode(
 	// ambiguity rather than as a page no case begins on (issue #359).
 	ambiguous := false
 
+	// The case name printed before the citation, and what to do with a hit
+	// whose recorded name plainly differs from it (issue #323). Such a hit is
+	// a case that begins on the cited page, but not the case cited: the
+	// citation is a pin cite into a case that began earlier, or its page was
+	// misprinted or misread, and the page happens to begin another case. It
+	// is passed over rather than returned, so that the rest of the cascade can
+	// reach a case of the right name; doubted remembers it, and decides the
+	// tier if nothing else links. Every other grade links at once, as before:
+	// no name, or a name that agrees in whole or in part.
+	printed := t.printedName(c)
+	doubted := false
+	capHit := func(tier string, caseID int64, cite string) bool {
+		m := t.checkCAP(printed, caseID)
+		if m == NameMismatch {
+			doubted = true
+			return false
+		}
+		result.Status, result.MatchTier, result.NameCheck = citations.StatusLinkedCAP, tier, m.String()
+		result.CAPCaseID, result.CiteLinked = &caseID, &cite
+		return true
+	}
+	// The cite strings whose volumes are searched for the case of the printed
+	// name: the standard forms and the alternates.
+	var searched []string
+
 	// Run the whole cascade for the form we detected before trying the volume
 	// variant, so an existing link can never be rewired: the variant only ever
 	// turns a no_match into a link.
@@ -196,11 +331,9 @@ func linkCAPThenCode(
 
 		// Try CAP with the normalized cite
 		if caseID, ok := t.capCites[normalized]; ok && !untranslated && admits(gate, t.years.CAP, caseID) {
-			result.Status = citations.StatusLinkedCAP
-			result.MatchTier = citations.TierCAPDirect
-			result.CAPCaseID = &caseID
-			result.CiteLinked = &normalized
-			return result
+			if capHit(citations.TierCAPDirect, caseID, normalized) {
+				return result
+			}
 		}
 
 		// A cite several CAP cases share, which capCites leaves out (issue #359).
@@ -216,14 +349,28 @@ func linkCAPThenCode(
 		// in case another form or source resolves it. Skipped for an untranslated
 		// diffvols volume, for the same reason the direct probe is: the cite
 		// belongs to some other volume.
+		//
+		// The printed name, when there is one, is better evidence than the
+		// length: the case of that name among those sharing the page is the
+		// one cited (issue #323). Only when the name picks none is the longest
+		// taken, and then its name is checked like any other hit's.
 		if shared, ok := t.capShared[normalized]; ok && !untranslated {
 			left := admitted(gate, t.years.CAP, shared)
+			if !printed.empty() {
+				ids := make([]int64, len(left))
+				for i, sc := range left {
+					ids[i] = sc.ID
+				}
+				if caseID, m, ok := pickShared(ids, func(id int64) NameMatch { return t.checkCAP(printed, id) }); ok {
+					result.Status, result.MatchTier, result.NameCheck = citations.StatusLinkedCAP, citations.TierCAPSharedName, m.String()
+					result.CAPCaseID, result.CiteLinked = &caseID, &normalized
+					return result
+				}
+			}
 			if caseID, ok := longest(left); ok {
-				result.Status = citations.StatusLinkedCAP
-				result.MatchTier = citations.TierCAPSharedLongest
-				result.CAPCaseID = &caseID
-				result.CiteLinked = &normalized
-				return result
+				if capHit(citations.TierCAPSharedLongest, caseID, normalized) {
+					return result
+				}
 			} else if len(left) > 1 {
 				ambiguous = true
 			}
@@ -234,11 +381,9 @@ func linkCAPThenCode(
 		// The result is still a CAP link (status linked_cap), distinguished from a
 		// direct hit only by the tier.
 		if caseID, ok := t.freelawCites[normalized]; ok && !untranslated && admits(gate, t.years.CAP, caseID) {
-			result.Status = citations.StatusLinkedCAP
-			result.MatchTier = citations.TierCAPFreelaw
-			result.CAPCaseID = &caseID
-			result.CiteLinked = &normalized
-			return result
+			if capHit(citations.TierCAPFreelaw, caseID, normalized) {
+				return result
+			}
 		}
 
 		// The standard spelling itself, when the probes above were built
@@ -257,18 +402,14 @@ func linkCAPThenCode(
 		// #357; once it is gone, this is the probe that stands in its place.
 		if cleaned != normalized {
 			if caseID, ok := t.capCites[cleaned]; ok && admits(gate, t.years.CAP, caseID) {
-				result.Status = citations.StatusLinkedCAP
-				result.MatchTier = citations.TierCAPDirect
-				result.CAPCaseID = &caseID
-				result.CiteLinked = &cleaned
-				return result
+				if capHit(citations.TierCAPDirect, caseID, cleaned) {
+					return result
+				}
 			}
 			if caseID, ok := t.freelawCites[cleaned]; ok && admits(gate, t.years.CAP, caseID) {
-				result.Status = citations.StatusLinkedCAP
-				result.MatchTier = citations.TierCAPFreelaw
-				result.CAPCaseID = &caseID
-				result.CiteLinked = &cleaned
-				return result
+				if capHit(citations.TierCAPFreelaw, caseID, cleaned) {
+					return result
+				}
 			}
 		}
 
@@ -279,22 +420,22 @@ func linkCAPThenCode(
 		// against CAP first, then all of them against FreeLaw. A hit links to the
 		// CAP case (status linked_cap).
 		altCites := buildAltCites(f, entry, t.altAbbrs[*entry.ReporterStandard])
+		if !untranslated {
+			searched = append(searched, normalized)
+		}
+		searched = append(append(searched, cleaned), altCites...)
 		for i := range altCites {
 			if caseID, ok := t.capCites[altCites[i]]; ok && admits(gate, t.years.CAP, caseID) {
-				result.Status = citations.StatusLinkedCAP
-				result.MatchTier = citations.TierCAPAltSpelling
-				result.CAPCaseID = &caseID
-				result.CiteLinked = &altCites[i]
-				return result
+				if capHit(citations.TierCAPAltSpelling, caseID, altCites[i]) {
+					return result
+				}
 			}
 		}
 		for i := range altCites {
 			if caseID, ok := t.freelawCites[altCites[i]]; ok && admits(gate, t.years.CAP, caseID) {
-				result.Status = citations.StatusLinkedCAP
-				result.MatchTier = citations.TierCAPFreelawAltSpelling
-				result.CAPCaseID = &caseID
-				result.CiteLinked = &altCites[i]
-				return result
+				if capHit(citations.TierCAPFreelawAltSpelling, caseID, altCites[i]) {
+					return result
+				}
 			}
 		}
 
@@ -312,10 +453,49 @@ func linkCAPThenCode(
 		}
 	}
 
-	// Every exact form missed. A citation to an interior page of a case -- a pin
-	// cite -- is left a miss on purpose: page-range matching once linked those
-	// (issues #242 and #243), and most of the links were to the wrong case, so
-	// it was removed (issue #393).
+	// Every exact form missed, or hit a case of another name. A citation to an
+	// interior page of a case -- a pin cite -- cannot be linked by its page:
+	// page-range matching once linked those (issues #242 and #243), and most of
+	// the links were to the wrong case, so it was removed (issue #393). The
+	// printed name can link it: the case of that name in the cited volume is
+	// the case cited, whether it begins before the cited page (a pin cite) or
+	// after it (a page misprinted or misread) (issue #323).
+	if n, ok := t.capByName(printed, c.Page, searched, gate); ok {
+		result.Status, result.NameCheck = citations.StatusLinkedCAP, n.match.String()
+		result.MatchTier = citations.TierCAPNamePin
+		if n.page > c.Page {
+			result.MatchTier = citations.TierCAPNamePage
+		}
+		result.CAPCaseID, result.CiteLinked = &n.id, &n.cite
+		return result
+	}
+	// Not in the cited volume: the case of the printed name that begins on
+	// the cited page of another volume of the reporter, when the volume was
+	// misprinted, misread or left out (issue #249).
+	if n, ok := t.capByNameAtPage(printed, c.Page, searched, gate); ok {
+		result.Status, result.MatchTier, result.NameCheck = citations.StatusLinkedCAP, citations.TierCAPNameVolume, n.match.String()
+		result.CAPCaseID, result.CiteLinked = &n.id, &n.cite
+		return result
+	}
+	// A pin cite into the case that holds the cited page, when the printed
+	// name agrees with that case's in any degree, or the citation says in
+	// words that its page is inside the case (issue #522).
+	if n, tier, ok := t.capPin(printed, pinMarked(c.ReporterAbbr), c.Page, searched, gate); ok {
+		result.Status, result.MatchTier, result.NameCheck = citations.StatusLinkedCAP, tier, n.match.String()
+		result.CAPCaseID, result.CiteLinked = &n.id, &n.cite
+		return result
+	}
+	// Nothing of the printed name was found, and the only case the cite
+	// reached has another name. That case is refused: measured against the
+	// pages read by Claude (issue #479), about three in four such links were
+	// to the wrong case, the citation being a pin cite or a misread number
+	// that lands on another case's first page.
+	if doubted {
+		result.Status = citations.StatusNoMatch
+		result.MatchTier = citations.TierUSNameMismatch
+		result.NameCheck = NameMismatch.String()
+		return result
+	}
 
 	// A case was found but refused as anachronistic. That outranks every tier
 	// below, each of which says no case was there to be found, and it rules
@@ -336,6 +516,14 @@ func linkCAPThenCode(
 	tier := usTier(probes, t.us, diffvolsMissing(c, entry, t.diffvols), ambiguous)
 	if tier == citations.TierUSReporterAbsent {
 		if cite, ok := t.stubs.lookup(standard); ok {
+			return linkStub(result, cite)
+		}
+	}
+	// A source can hold a reporter and lack a case of it. A stub someone
+	// identified, one with metadata, stands in for such a case (issue #459);
+	// one minted by count would as likely be a pin cite into a case held.
+	if fillsGap(tier) {
+		if cite, ok := t.namedStubs.lookup(standard); ok {
 			return linkStub(result, cite)
 		}
 	}
@@ -384,6 +572,12 @@ func linkEnglishReports(
 	// decides the tier only if nothing else links.
 	gate := newYearGate(c)
 
+	// The printed case name, as on the US route (issue #323): a hit on a case
+	// of another name is set aside while the case of the printed name is
+	// looked for.
+	printed := t.printedName(c)
+	doubted := false
+
 	// The English Reports are inconsistent about the redundant volume on
 	// single-volume nominate reporters: most are stored bare ("Cro Eliz 1") but
 	// some carry it ("1 Vern 1"), so try both forms.
@@ -395,16 +589,67 @@ func linkEnglishReports(
 			continue
 		}
 		if er.Ambiguous {
+			// Several cases begin on the page. The printed name picks the one
+			// cited, if it names exactly one of those the year gate admits
+			// (issue #323); otherwise the cite is as ambiguous as it was.
+			if !printed.empty() {
+				g := *gate
+				var ids []string
+				for _, id := range er.IDs {
+					if admits(&g, t.years.ER, id) {
+						ids = append(ids, id)
+					}
+				}
+				if id, m, ok := pickShared(ids, func(id string) NameMatch { return t.checkER(printed, id) }); ok {
+					result.Status, result.MatchTier, result.NameCheck = citations.StatusLinkedEnglishReports, citations.TierERSharedName, m.String()
+					result.ERCaseID, result.CiteLinked = &id, &cite
+					return result
+				}
+			}
 			ambiguous = true
 			continue
 		}
 		if !admits(gate, t.years.ER, er.ID) {
 			continue
 		}
-		result.Status = citations.StatusLinkedEnglishReports
-		result.MatchTier = citations.TierERDirect
+		m := t.checkER(printed, er.ID)
+		if m == NameMismatch {
+			doubted = true
+			continue
+		}
+		result.Status, result.MatchTier, result.NameCheck = citations.StatusLinkedEnglishReports, citations.TierERDirect, m.String()
 		result.ERCaseID = &er.ID
 		result.CiteLinked = &cite
+		return result
+	}
+
+	// The case of the printed name in the cited volume, as on the US route:
+	// a pin cite, or a page misprinted or misread.
+	inVolume := probes
+	if c.Volume == nil && entry.PagedVolumes > 1 {
+		inVolume = t.pagedRunProbes(probes, c.Page)
+	}
+	if n, ok := t.erByName(printed, c.Page, inVolume, gate); ok {
+		result.Status, result.NameCheck = citations.StatusLinkedEnglishReports, n.match.String()
+		result.MatchTier = citations.TierERNamePin
+		if n.page > c.Page {
+			result.MatchTier = citations.TierERNamePage
+		}
+		result.ERCaseID, result.CiteLinked = &n.id, &n.cite
+		return result
+	}
+	// Or on the cited page of another volume of the reporter (issue #249).
+	if n, ok := t.erByNameAtPage(printed, c.Page, probes, gate); ok {
+		result.Status, result.MatchTier, result.NameCheck = citations.StatusLinkedEnglishReports, citations.TierERNameVolume, n.match.String()
+		result.ERCaseID, result.CiteLinked = &n.id, &n.cite
+		return result
+	}
+	// As on the US route, a case of another name is refused when nothing of
+	// the printed name was found.
+	if doubted {
+		result.Status = citations.StatusNoMatch
+		result.MatchTier = citations.TierUKNameMismatch
+		result.NameCheck = NameMismatch.String()
 		return result
 	}
 
@@ -425,6 +670,13 @@ func linkEnglishReports(
 			return linkStub(result, cite)
 		}
 	}
+	// A case the English Reports lack in a reporter they hold, as on the US
+	// route: "14 East 291" is Denison v. Richardson, which the data skips.
+	if fillsGap(tier) {
+		if cite, ok := t.namedStubs.lookup(probes); ok {
+			return linkStub(result, cite)
+		}
+	}
 
 	result.Status = citations.StatusNoMatch
 	result.MatchTier = tier
@@ -436,7 +688,8 @@ func linkEnglishReports(
 // such reports were often cited with a redundant volume 1 even though there is
 // only one volume to cite -- so both are tried. A volume within a reporter's
 // run of continuously paginated volumes (PagedVolumes) is tried without its
-// volume too. Everything else yields just the citation as detected.
+// volume too, and a citation with no volume under each volume of the run.
+// Everything else yields just the citation as detected.
 //
 // The variant is a copy of the citation with the volume flipped rather than a
 // rewritten string, so buildStandardCite and buildCAPCite handle it with their
@@ -462,6 +715,18 @@ func volumeForms(c *citations.UnlinkedCitation, entry *citations.WhitelistEntry)
 	case c.Volume == nil:
 		one := 1
 		variant.Volume = &one
+		forms = append(forms, &variant)
+		// Reports paged straight through their volumes and cited by the page
+		// alone, where the source keys each volume by its number: "Plowd.
+		// 450" is "2 Plowden 450" (issue #459). The page is in one volume
+		// only, so trying each can find no more than one case.
+		for v := 2; v <= entry.PagedVolumes; v++ {
+			later := *c
+			vol := v
+			later.Volume = &vol
+			forms = append(forms, &later)
+		}
+		return forms
 	case *c.Volume == 1:
 		variant.Volume = nil
 	default:

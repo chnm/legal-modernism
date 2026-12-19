@@ -15,6 +15,8 @@ func (s *server) routes() http.Handler {
 	// Treatises: works, editions, pages.
 	mux.HandleFunc("GET /works", s.handleWorks)
 	mux.HandleFunc("GET /works/{id}", s.handleWork)
+	mux.HandleFunc("GET /works/{id}/cases", s.handleWorkCases)
+	mux.HandleFunc("GET /editions", s.handleEditionList)
 	mux.HandleFunc("GET /editions/{id}", s.handleEdition)
 	mux.HandleFunc("GET /editions/{id}/cases", s.handleEditionCases)
 	mux.HandleFunc("GET /pages/{psmid}/{pageid}", s.handlePage)
@@ -57,6 +59,8 @@ func (s *server) routes() http.Handler {
 	mux.HandleFunc("GET /viz/field-code", s.handleVizFieldCode)
 	mux.HandleFunc("GET /api/viz/field-code/codes", serveData("field-code-codes.json"))
 	mux.HandleFunc("GET /api/viz/field-code/borrowings", serveData("field-code-borrowings.json"))
+	mux.HandleFunc("GET /viz/stephen", s.handleVizStephen)
+	mux.HandleFunc("GET /api/viz/stephen", s.handleVizStephenAPI)
 
 	// Static files.
 	staticSub, err := fs.Sub(staticFS, "static")

@@ -18,6 +18,10 @@ import (
 // safe to share across the insert workers.
 type Tables struct {
 	whitelist map[string]*citations.WhitelistEntry
+	// spellings reads a spelling the whitelist does not list as the listed
+	// spelling it differs from only in punctuation, a trailing "Rep.", a pin
+	// marker or a place in parentheses (issue #407).
+	spellings *spellingIndex
 	diffvols  map[string]map[int]*citations.DiffVolEntry
 	capCites  map[string]int64
 	// capShared holds the cites capCites leaves out because several CAP cases
@@ -45,10 +49,36 @@ type Tables struct {
 	// depends on -- impossible to report. May be nil.
 	stubs stubIndex
 
+	// namedStubs is the part of the registry someone identified: the stubs
+	// with a row in legalhist.stub_case_metadata. One of these stands in for
+	// a case missing from a reporter a source does hold (issue #459), where
+	// a stub minted by count is never used. May be nil.
+	namedStubs stubIndex
+
 	// years refuses a hit on a case decided after the citing document, a
 	// treatise volume or an opinion's case (issue #319). Its zero value holds
 	// no years and refuses nothing.
 	years Years
+
+	// names holds the recorded names of the cases and each source's cases by
+	// volume, for comparing with the case name printed before a citation
+	// (issue #323). Nil until SetNames is called, and then nothing is
+	// compared.
+	names *nameIndex
+
+	// near finds the reporters an unlisted spelling is near, so that a
+	// citation can be linked by its printed case name when its spelling
+	// cannot be read (issue #506). Nil until SetReporterTitles is called, and
+	// then no unlisted spelling is read this way.
+	near *nearIndex
+}
+
+// SetReporterTitles gives the tables the reporters' titles (reporter_standard
+// to reporter_title) and builds the index of near spellings from them and the
+// whitelist. Without it, and without SetNames, an unlisted spelling is skipped
+// as it always was.
+func (t *Tables) SetReporterTitles(titles map[string]string) {
+	t.near = newNearIndex(t.whitelist, titles)
 }
 
 // NewTables assembles the linking tables from the loaded lookups, building the
@@ -68,6 +98,7 @@ func NewTables(
 ) *Tables {
 	return &Tables{
 		whitelist:    whitelist,
+		spellings:    newSpellingIndex(whitelist),
 		diffvols:     diffvols,
 		capCites:     capCites,
 		capShared:    capShared,

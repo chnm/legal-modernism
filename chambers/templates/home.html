@@ -18,7 +18,8 @@
                     <p class="card-text text-secondary small">
                         The works in the treatise view, US and UK, from a work to its editions, to each
                         volume's pages, to the citations on a page in the order they appear. Each work and
-                        edition shows the cases it cites most.
+                        edition shows the cases it cites most, and each work a matrix of its editions and
+                        every case they cite: see <a href="/works/1107/cases">Stephen on Pleading</a>.
                     </p>
                 </div>
             </div>
@@ -72,6 +73,19 @@
             </div>
         </div>
         <div class="col-md-4">
+            <div class="card h-100">
+                <div class="card-body">
+                    <h5 class="card-title"><a href="/editions">Editions: pipeline &amp; LLM</a></h5>
+                    <p class="card-text text-secondary small">
+                        Every edition in the treatise view, with whether it has citations from the pipeline
+                        (the detector and linker) and from Claude reading it page by page, and how many each
+                        found. The editions Claude has read come first: so far, those of
+                        <a href="/works/1107">Stephen on Pleading</a>.
+                    </p>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-4">
             <div class="card h-100 portrait">
                 <div class="card-body text-center">
                     <img src="/static/portrait.jpg" alt="Portrait of David Dudley Field II" class="mb-2">
@@ -110,6 +124,18 @@
                         coloured by their distance from New York's Field Code and placed as the figure placed them.
                         Trace a code's line of descent. Static data from the article's compendium, not the database.
                         Full screen.
+                    </p>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-4">
+            <div class="card h-100">
+                <div class="card-body">
+                    <h5 class="card-title"><a href="/viz/stephen">Stephen on Pleading</a></h5>
+                    <p class="card-text text-secondary small">
+                        The cases cited in each American edition of Stephen on Pleading, 1831&ndash;1901, and the share of them
+                        that are American, English or unknown, from the citations Claude read and linked page by page
+                        (<code>llm_links</code>, issue #439). In the viewport.
                     </p>
                 </div>
             </div>

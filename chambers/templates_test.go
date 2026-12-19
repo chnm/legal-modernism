@@ -18,10 +18,11 @@ func TestParseTemplates(t *testing.T) {
 	tmpls := parseTemplates()
 
 	for _, page := range []string{
-		"home.html", "error.html", "works.html", "work.html", "edition.html", "edition_cases.html",
+		"home.html", "error.html", "works.html", "work.html", "work_cases.html", "editions.html", "edition.html", "edition_cases.html",
 		"page.html", "cases.html", "case.html", "reporters.html", "reporter.html",
 		"citations.html", "citation.html", "linking.html", "linking_tiers.html", "linking_whitelist.html",
 		"cap_graph_case.html", "cap_graph_reporter.html", "viz_jurisdictions.html", "viz_field_code.html",
+		"viz_stephen.html",
 	} {
 		require.Contains(t, tmpls, page)
 	}
@@ -59,8 +60,69 @@ func TestRenderPages(t *testing.T) {
 		require.Contains(t, out, `href="/works"`)
 		require.Contains(t, out, `href="/linking/whitelist"`)
 		require.Contains(t, out, `href="/linking/cap"`)
+		require.Contains(t, out, `<a href="/works/1107/cases">Stephen on Pleading</a>`)
 		require.Contains(t, out, `href="/viz/jurisdictions"`)
 		require.Contains(t, out, `href="/viz/field-code"`)
+		require.Contains(t, out, `href="/viz/stephen"`)
+		require.Contains(t, out, `<a href="/editions">Editions: pipeline &amp; LLM</a>`)
+	})
+
+	t.Run("editions dashboard", func(t *testing.T) {
+		author := "Stephen, Henry John"
+		d := editionListPage{
+			Page:    Page{Title: "Editions: pipeline and LLM citations", Section: "works"},
+			Sort:    "llm",
+			Summary: &EditionListSummary{Editions: 16138, Pipeline: 16020, LLM: 19, Both: 19, Neither: 118},
+			Items: []EditionListItem{
+				// Read in full by both methods.
+				{BiblioID: "hathi00013", Title: "Principles of pleading", Author: &author, Year: ptr(1901), Jurisdiction: "US", Pages: 688,
+					Cites: 3539, Linked: 1449, Cases: 1261, LLMPages: 688, LLMCites: 3741, LLMLinked: 3640, LLMCases: 2469},
+				// Partly read by the LLM.
+				{BiblioID: "ed2", Title: "A treatise on pleading", Jurisdiction: "UK", Pages: 500,
+					Cites: 100, Linked: 25, Cases: 20, LLMPages: 30, LLMCites: 12, LLMLinked: 6, LLMCases: 6},
+				// The pipeline only.
+				{BiblioID: "ed3", Title: "Commentaries", Year: ptr(1913), Jurisdiction: "US", Pages: 8018, Cites: 279405, Linked: 207703, Cases: 78730},
+				// Neither.
+				{BiblioID: "ed4", Title: "A pamphlet", Jurisdiction: "UK", Pages: 60},
+			},
+			Nav: Pagination{Page: 1, PageSize: 100, Shown: 4, Total: 16138, HasNext: true, NextURL: "/editions?page=2"},
+		}
+		out := render(t, "editions.html", d)
+		require.Contains(t, out, "<strong>16,138</strong> editions")
+		require.Contains(t, out, "<strong>19</strong> with LLM citations")
+		require.Contains(t, out, `<a href="/editions/hathi00013">Principles of pleading</a>`)
+		require.Contains(t, out, `<a href="/editions?sort=llm&q=&jur=&show=" class="btn btn-primary">LLM first</a>`)
+		require.Contains(t, out, `class="nav-link active" href="/works"`)
+		// Both methods: counts and the share linked, 41% and 97%.
+		require.Contains(t, out, "<td class=\"num\">3,539</td>\n                <td class=\"num\">41%</td>")
+		require.Contains(t, out, "<td class=\"num\">3,741</td>\n                <td class=\"num\">97%</td>")
+		require.Contains(t, out, `<td class="num">688</td>`, "a complete reading shows no total")
+		require.Contains(t, out, `<td class="num">30 <span class="text-secondary small">of 500</span></td>`)
+		// Two editions lack an LLM reading and one lacks pipeline citations.
+		require.Equal(t, 3, strings.Count(out, `<span class="chip chip-junk has">none</span>`))
+		require.Equal(t, 5, strings.Count(out, `<span class="chip chip-linked has">citations</span>`))
+		require.Contains(t, out, `href="/editions?page=2"`)
+		require.Contains(t, out, "1&ndash;4 of 16,138")
+
+		// The filters keep their values, and clear appears with one set.
+		require.NotContains(t, out, ">clear</a>")
+		d.Show, d.Jur, d.Sort = "llm", "uk", "year"
+		out = render(t, "editions.html", d)
+		require.Contains(t, out, `<option value="llm" selected>With LLM citations</option>`)
+		require.Contains(t, out, `<option value="uk" selected>UK editions</option>`)
+		require.Contains(t, out, `<a href="/editions?sort=year&q=&jur=uk&show=llm" class="btn btn-primary">Earliest</a>`)
+		require.Contains(t, out, `<a href="/editions?sort=year" class="small">clear</a>`)
+
+		// Nothing matches.
+		d.Items = nil
+		require.Contains(t, render(t, "editions.html", d), "No editions match.")
+
+		// The view or the LLM tables are missing: a notice and no table.
+		missing := editionListPage{Page: Page{Title: "Editions", Section: "works"}, Sort: "llm"}
+		missing.Page.unavailable("moml_citations.edition_citation_counts or moml_citations.llm_links")
+		out = render(t, "editions.html", missing)
+		require.Contains(t, out, "make db-maintenance")
+		require.NotContains(t, out, "<table")
 	})
 
 	t.Run("viz jurisdictions", func(t *testing.T) {
@@ -86,6 +148,115 @@ func TestRenderPages(t *testing.T) {
 		require.Contains(t, out, `id="color-region"`)
 		require.Contains(t, out, `id="zoom-in"`)
 		require.Contains(t, out, `href="/#viz"`)
+	})
+
+	t.Run("viz stephen", func(t *testing.T) {
+		out := render(t, "viz_stephen.html", vizPage{Page{Title: "Stephen on Pleading", Section: "viz"}})
+		require.Contains(t, out, `const API = "/api/viz/stephen"`)
+		require.Contains(t, out, `from "/static/viz/stephen.js"`)
+		require.Contains(t, out, `from "/static/viz/style.js"`)
+		require.Contains(t, out, `id="viz-counts"`)
+		require.Contains(t, out, `id="viz-shares"`)
+		require.Contains(t, out, `class="viz-source"`)
+		require.Contains(t, out, `class="viz-notes"`)
+		require.Contains(t, out, `href="/#viz"`)
+	})
+
+	t.Run("work cases matrix", func(t *testing.T) {
+		eds := matrixTestEditions()
+		eds[0].HasCounts, eds[0].Cites, eds[0].Linked = true, 994, 243
+		name := "Hesketh v Lee"
+		cases := []matrixCase{
+			{CaseRef: CaseRef{Source: "er", ID: "100", Name: &name, Year: ptr(1670), Cite: ptr("85 E.R. 756")},
+				Editions: 2, Cites: 4, Span: ptr(7), First: 1, Last: 3, Positions: []int{1, 3}, Counts: []int{3, 1}},
+			{CaseRef: CaseRef{Source: "cap", ID: "7", Year: ptr(1828)},
+				Editions: 1, Cites: 1, First: 2, Last: 2, Positions: []int{2}, Counts: []int{1}},
+		}
+		d := WorkCasesPage{
+			Page:   Page{Title: "Cases across the editions of A treatise on pleading", Section: "works"},
+			WorkID: 1107, Title: "A treatise on pleading", Author: ptr("Stephen, Henry John"),
+			Editions: eds, Outside: 1, US: 1, UK: 2, Cites: 994, Linked: 243, Sort: "entered",
+			Rows: matrixRows(cases, eds, "entered"), Total: 2,
+		}
+		out := render(t, "work_cases.html", d)
+
+		// The heading and the totals.
+		require.Contains(t, out, `Cases across the editions of <a href="/works/1107">A treatise on pleading</a>`)
+		require.Contains(t, out, `<span class="label">Author</span><span>Stephen, Henry John</span>`)
+		require.Contains(t, out, "All 3 editions (2 UK, 1 US), 1824–1831; 1 outside the treatise view, never shown")
+		require.Contains(t, out, `<span class="label">Cases cited</span><span>2</span>`)
+		require.Contains(t, out, "24% of the 994 found in these editions")
+		require.Contains(t, out, "The pipeline (the detector and linker) for all 3 editions")
+		require.NotContains(t, out, `class="src`, "no method marks when no column is the LLM reading")
+
+		// The editions shown and the order, each link keeping the other.
+		require.Contains(t, out, `<a href="/works/1107/cases?sort=entered" class="btn btn-primary">All editions</a>`)
+		require.Contains(t, out, `<a href="/works/1107/cases?jur=us&amp;sort=entered" class="btn btn-outline-secondary">US editions</a>`)
+		require.Contains(t, out, `<a href="/works/1107/cases?jur=uk&amp;sort=entered" class="btn btn-outline-secondary">UK editions</a>`)
+		require.Contains(t, out, `<a href="/works/1107/cases?sort=entered" class="btn btn-primary">First cited</a>`)
+		require.Contains(t, out, `<a href="/works/1107/cases" class="btn btn-outline-secondary">Most editions</a>`)
+		require.Contains(t, out, `<a href="/works/1107/cases?sort=span" class="btn btn-outline-secondary">Longest span</a>`)
+
+		// A column for each edition, coloured by jurisdiction and linked to it.
+		require.Contains(t, out, `<col class="uk"><col class="us"><col class="uk">`)
+		require.Contains(t, out, `<a href="/editions/ed1">1824</a>`)
+		require.Contains(t, out, `<a href="/editions/ed3">n.d.</a>`)
+		require.Contains(t, out, `Philadelphia<br><span class="st">2nd American ed.</span>`)
+		require.Contains(t, out, `<td class="m">24%</td><td class="m">&mdash;</td>`)
+
+		// A row for each case under its group, linked to the case, with a cell
+		// for each edition: cited, not cited, and older than the case.
+		require.Contains(t, out, `<tr class="group"><th colspan="9" scope="colgroup"><span>First cited in 1824, London: 3 cases</span></th></tr>`)
+		require.Contains(t, out, `<a href="/cases/er/100" title="Hesketh v Lee">Hesketh v Lee</a>`)
+		// The editions that cite the case and the years they span, a dash
+		// where no citing edition is dated.
+		require.Contains(t, out, "<td class=\"num\">2</td>\n<td class=\"num\">7</td>")
+		require.Contains(t, out, "<td class=\"num\">1</td>\n<td class=\"num\">&mdash;</td>")
+		require.NotContains(t, out, "to a page", "one page holds every case")
+		require.Contains(t, out, `<td class="x uk"><a href="/citations?case=er%3A100&amp;edition=ed1" title="3 citations">3</a></td><td></td>`+
+			`<td class="x uk"><a href="/citations?case=er%3A100&amp;edition=ed3" title="1 citation"></a></td></tr>`)
+		require.Contains(t, out, `<td class="b"></td><td class="x us"><a href="/citations?case=cap%3A7&amp;edition=ed2" title="1 citation"></a></td><td></td></tr>`)
+
+		// Narrowed to the US editions: one column, the order kept in the links,
+		// and a key without the UK swatches.
+		us := d
+		us.Jur, us.Editions = "us", eds[1:2]
+		us.Rows = matrixRows(cases[1:], us.Editions, "entered")
+		out = render(t, "work_cases.html", us)
+		require.Contains(t, out, "The 1 US edition, of 3, 1831")
+		require.Contains(t, out, `<a href="/works/1107/cases?jur=us&amp;sort=entered" class="btn btn-primary">US editions</a>`)
+		require.Contains(t, out, `<a href="/works/1107/cases?jur=us&amp;sort=year" class="btn btn-outline-secondary">Oldest case</a>`)
+		require.Contains(t, out, `<col class="us">`)
+		require.NotContains(t, out, `<col class="uk">`)
+		require.NotContains(t, out, "A UK edition cites the case")
+		require.Contains(t, out, "A US edition cites the case")
+
+		// A work with more cases than a page holds says so and pages.
+		paged := d
+		paged.Total = 21083
+		paged.Nav = Pagination{Page: 2, PageSize: 2100, Shown: 2, Total: 21083, HasPrev: true, HasNext: true,
+			PrevURL: "/works/1107/cases?page=1", NextURL: "/works/1107/cases?page=3"}
+		out = render(t, "work_cases.html", paged)
+		require.Contains(t, out, "21,083, 2,100 to a page in the order chosen")
+		require.Contains(t, out, `href="/works/1107/cases?page=3"`)
+		require.Contains(t, out, "2,101&ndash;2,102 of 21,083")
+
+		// A work whose editions are all on one side has nothing to narrow to.
+		one := d
+		one.UK, one.Editions = 0, eds[1:2]
+		out = render(t, "work_cases.html", one)
+		require.NotContains(t, out, ">US editions</a>")
+		require.NotContains(t, out, "A UK edition cites the case")
+		require.Contains(t, out, ">First cited</a>")
+
+		// Nothing linked, and no editions to show.
+		d.Rows = nil
+		require.Contains(t, render(t, "work_cases.html", d), "No linked citations in these editions.")
+		d.Editions = nil
+		out = render(t, "work_cases.html", d)
+		require.Contains(t, out, "There are no such editions in the treatise view.")
+		require.Contains(t, out, ">All editions</a>", "the filter stays, to get back")
+		require.NotContains(t, out, `<table class="matrix">`)
 	})
 
 	t.Run("linking dashboard, treatises", func(t *testing.T) {

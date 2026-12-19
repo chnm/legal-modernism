@@ -2,6 +2,8 @@ package citations
 
 import (
 	"context"
+
+	"github.com/lmullen/legal-modernism/go/sources"
 )
 
 // LinkerStore is the lookup tables every linker loads before it links anything:
@@ -66,6 +68,12 @@ type LinkerStore interface {
 	// registry has been built (make db-stubs).
 	LoadStubCases(ctx context.Context) (map[string]struct{}, error)
 
+	// LoadNamedStubCases loads the keys of the stubs that have a row in
+	// legalhist.stub_case_metadata: the cases someone identified, as against
+	// the cite strings make db-stubs counted up. The linker takes one of these
+	// for a case missing from a reporter a source does hold (issue #459).
+	LoadNamedStubCases(ctx context.Context) (map[string]struct{}, error)
+
 	// LoadCAPCaseYears loads cap.cases.decision_year keyed by case id. The
 	// linker refuses a link to a case decided after the citing document's year
 	// (issue #319), which the corpus store puts on each citation as SourceYear.
@@ -79,4 +87,30 @@ type LinkerStore interface {
 	// for the same test: murrell_year, falling back to er_year where Murrell
 	// gives none.
 	LoadERCaseYears(ctx context.Context) (map[string]int, error)
+
+	// LoadCAPCaseNames loads cap.cases.name_abbreviation keyed by case id, for
+	// comparing with the case name printed before a citation (issue #323).
+	LoadCAPCaseNames(ctx context.Context) (map[int64]string, error)
+
+	// LoadCAPCasePages loads, for each CAP case of more than one page, the
+	// number of pages after its first (last_page - first_page), keyed by case
+	// id. The linker uses it to find the case a pin cite falls in (issue
+	// #522). A case of one page, or with no page numbers, is left out.
+	LoadCAPCasePages(ctx context.Context) (map[int64]int32, error)
+
+	// LoadERCaseNames loads the two names of each English Reports case keyed
+	// by id, for the same comparison.
+	LoadERCaseNames(ctx context.Context) (map[string]ERNames, error)
+
+	// LoadOCRCorrections loads legalhist.ocr_corrections, the substitutions
+	// the detectors apply to a document before detecting. The linker applies
+	// them to a recorded case name before comparing it with a printed one,
+	// which was read from the corrected text (issue #323).
+	LoadOCRCorrections(ctx context.Context) ([]*sources.OCRSubstitution, error)
+
+	// LoadReporterTitles loads legalhist.reporters.reporter_title keyed by
+	// reporter_standard, statute rows left out. The linker finds by them the
+	// reporter a spelling writes out or abbreviates in a way the whitelist
+	// does not list (issue #506).
+	LoadReporterTitles(ctx context.Context) (map[string]string, error)
 }

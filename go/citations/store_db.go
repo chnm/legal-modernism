@@ -244,7 +244,7 @@ func (r *DBStore) GetSingleVolReporterAbbrs(ctx context.Context) ([]SingleVolRep
 // are left out; the whitelist would reject what they found anyway.
 func (r *DBStore) GetYearCitedReporterAbbrs(ctx context.Context) ([]YearCitedReporter, error) {
 	query := `
-	SELECT w.reporter_standard, w.reporter_found
+	SELECT w.reporter_standard, w.reporter_found, r.cited_by_year_from
 	  FROM legalhist.whitelist w
 	  JOIN legalhist.reporters r ON r.reporter_standard = w.reporter_standard
 	 WHERE r.cited_by_year_from IS NOT NULL
@@ -260,7 +260,7 @@ func (r *DBStore) GetYearCitedReporterAbbrs(ctx context.Context) ([]YearCitedRep
 	var reporters []YearCitedReporter
 	for rows.Next() {
 		var yc YearCitedReporter
-		if err := rows.Scan(&yc.Standard, &yc.Abbr); err != nil {
+		if err := rows.Scan(&yc.Standard, &yc.Abbr, &yc.From); err != nil {
 			return nil, fmt.Errorf("scanning year-cited reporter: %w", err)
 		}
 		reporters = append(reporters, yc)

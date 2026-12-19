@@ -26,18 +26,21 @@ func (f *fakeFinderSource) GetYearCitedReporterAbbrs(context.Context) ([]YearCit
 func TestLoadFinders(t *testing.T) {
 	src := &fakeFinderSource{
 		single: []SingleVolReporter{{Standard: "Toth", Abbr: "Toth"}, {Standard: "Toth", Abbr: "Tothill"}},
-		year:   []YearCitedReporter{{Standard: "K.B.", Abbr: "K. B."}},
+		year:   []YearCitedReporter{{Standard: "K.B.", Abbr: "K. B.", From: 1901}},
 	}
 	finders, err := LoadFinders(context.Background(), src)
 	require.NoError(t, err)
-	// The two generic detectors, then one per single-volume spelling, then one
-	// per year-cited spelling, in that order.
-	require.Len(t, finders, 5)
+	// The two generic detectors and the idem detector, then one per
+	// single-volume spelling, then one per year-cited spelling, in that order.
+	require.Len(t, finders, 6)
 	assert.Same(t, GenericDetector, finders[0])
 	assert.Same(t, GenericOCRDigitDetector, finders[1])
-	assert.IsType(t, &Detector{}, finders[2])
+	assert.IsType(t, IdemDetector{}, finders[2])
 	assert.IsType(t, &Detector{}, finders[3])
-	assert.IsType(t, &YearDetector{}, finders[4])
+	assert.IsType(t, &Detector{}, finders[4])
+	if yd, ok := finders[5].(*YearDetector); assert.True(t, ok) {
+		assert.Equal(t, 1901, yd.CitedFrom, "the year detector knows when its reporter began to be cited by year")
+	}
 
 	_, err = LoadFinders(context.Background(), &fakeFinderSource{err: errors.New("db down")})
 	assert.Error(t, err)

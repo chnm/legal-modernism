@@ -5,6 +5,7 @@ import (
 	"fmt"
 
 	"github.com/jackc/pgx/v5/pgxpool"
+	"github.com/lmullen/legal-modernism/go/sources"
 )
 
 // LinkerDBStore implements LinkerStore using PostgreSQL via pgx.
@@ -45,7 +46,9 @@ func (s *LinkerDBStore) GetReporterWhitelist(ctx context.Context) (map[string]*W
 		COALESCE(f.jurisdiction, '') AS fallback_jurisdiction,
 		COALESCE(r.paged_volumes, 0) AS paged_volumes,
 		COALESCE(f.paged_volumes, 0) AS fallback_paged_volumes,
-		w.fallback_any_miss
+		w.fallback_any_miss,
+		COALESCE(r.year_start, 0) AS year_start,
+		COALESCE(f.year_start, 0) AS fallback_year_start
 	FROM legalhist.whitelist w
 	LEFT JOIN legalhist.reporters r ON r.reporter_standard = w.reporter_standard
 	LEFT JOIN legalhist.reporters f ON f.reporter_standard = w.fallback_standard
@@ -62,7 +65,8 @@ func (s *LinkerDBStore) GetReporterWhitelist(ctx context.Context) (map[string]*W
 		var e, fb WhitelistEntry
 		err := rows.Scan(&found, &e.ReporterStandard, &e.ReporterCAP, &e.Junk, &e.UK, &e.CAPDifferent, &e.SingleVol, &e.Statute, &e.CitedByYearFrom,
 			&fb.ReporterStandard, &fb.ReporterCAP, &fb.UK, &fb.CAPDifferent, &fb.SingleVol, &fb.CitedByYearFrom,
-			&e.Jurisdiction, &fb.Jurisdiction, &e.PagedVolumes, &fb.PagedVolumes, &e.FallbackAnyMiss)
+			&e.Jurisdiction, &fb.Jurisdiction, &e.PagedVolumes, &fb.PagedVolumes, &e.FallbackAnyMiss,
+			&e.YearStart, &fb.YearStart)
 		if err != nil {
 			return nil, fmt.Errorf("scanning reporter whitelist row: %w", err)
 		}
@@ -73,6 +77,55 @@ func (s *LinkerDBStore) GetReporterWhitelist(ctx context.Context) (map[string]*W
 	}
 	if err := rows.Err(); err != nil {
 		return nil, fmt.Errorf("iterating reporter whitelist: %w", err)
+	}
+	rows.Close()
+
+	// What a spelling means in the opinions of one state (issue #522). A
+	// reading of a spelling the whitelist does not list, or lists as junk or
+	// as a statute, has nothing to attach to and is left out.
+	stateRows, err := s.DB.Query(ctx, `
+	SELECT
+		s.reporter_found,
+		s.jurisdiction,
+		s.reporter_standard,
+		r.reporter_cap,
+		COALESCE(r.jurisdiction LIKE 'uk%', false) AS uk,
+		EXISTS (
+			SELECT 1 FROM legalhist.reporters_diffvols d
+			WHERE d.reporter_standard = s.reporter_standard
+		) AS cap_different,
+		COALESCE(r.single_vol, false) AS single_vol,
+		COALESCE(r.cited_by_year_from, 0) AS cited_by_year_from,
+		COALESCE(r.jurisdiction, '') AS reporter_jurisdiction,
+		COALESCE(r.paged_volumes, 0) AS paged_volumes,
+		COALESCE(r.year_start, 0) AS year_start
+	FROM legalhist.whitelist_state_readings s
+	JOIN legalhist.reporters r ON r.reporter_standard = s.reporter_standard
+	WHERE COALESCE(r.type, '') <> 'statute'
+	`)
+	if err != nil {
+		return nil, fmt.Errorf("querying whitelist state readings: %w", err)
+	}
+	defer stateRows.Close()
+	for stateRows.Next() {
+		var found, state string
+		var e WhitelistEntry
+		err := stateRows.Scan(&found, &state, &e.ReporterStandard, &e.ReporterCAP, &e.UK, &e.CAPDifferent,
+			&e.SingleVol, &e.CitedByYearFrom, &e.Jurisdiction, &e.PagedVolumes, &e.YearStart)
+		if err != nil {
+			return nil, fmt.Errorf("scanning whitelist state reading: %w", err)
+		}
+		own, ok := whitelist[found]
+		if !ok || own.Junk || own.Statute {
+			continue
+		}
+		if own.StateReadings == nil {
+			own.StateReadings = make(map[string]*WhitelistEntry)
+		}
+		own.StateReadings[state] = &e
+	}
+	if err := stateRows.Err(); err != nil {
+		return nil, fmt.Errorf("iterating whitelist state readings: %w", err)
 	}
 	return whitelist, nil
 }
@@ -370,7 +423,8 @@ func (s *LinkerDBStore) LoadCodeReporterCitations(ctx context.Context) (map[stri
 // is only one value to take.
 func (s *LinkerDBStore) LoadEnglishReportsCitations(ctx context.Context) (map[string]ERCase, error) {
 	query := `
-	SELECT cite, min(id) AS id, count(DISTINCT id) AS cases
+	SELECT cite, min(id) AS id, count(DISTINCT id) AS cases,
+	       array_agg(DISTINCT id ORDER BY id) AS ids
 	FROM (
 		SELECT er_cite AS cite, id FROM english_reports.cases
 		UNION ALL
@@ -390,11 +444,14 @@ func (s *LinkerDBStore) LoadEnglishReportsCitations(ctx context.Context) (map[st
 	for rows.Next() {
 		var cite, id string
 		var cases int
-		if err := rows.Scan(&cite, &id, &cases); err != nil {
+		var ids []string
+		if err := rows.Scan(&cite, &id, &cases, &ids); err != nil {
 			return nil, fmt.Errorf("scanning English Reports citation: %w", err)
 		}
 		if cases > 1 {
-			m[cite] = ERCase{Ambiguous: true, Cases: cases}
+			// The cases are kept so that a printed case name can choose among
+			// them (issue #323).
+			m[cite] = ERCase{Ambiguous: true, Cases: cases, IDs: ids}
 			continue
 		}
 		m[cite] = ERCase{ID: id, Cases: 1}
@@ -430,6 +487,29 @@ func (s *LinkerDBStore) LoadStubCases(ctx context.Context) (map[string]struct{},
 	return m, nil
 }
 
+// LoadNamedStubCases loads the cite strings of the stubs that have metadata,
+// which are the cases identified by a reader and not minted by count.
+func (s *LinkerDBStore) LoadNamedStubCases(ctx context.Context) (map[string]struct{}, error) {
+	rows, err := s.DB.Query(ctx, `SELECT cite FROM legalhist.stub_case_metadata`)
+	if err != nil {
+		return nil, fmt.Errorf("loading named stub cases: %w", err)
+	}
+	defer rows.Close()
+
+	m := make(map[string]struct{})
+	for rows.Next() {
+		var cite string
+		if err := rows.Scan(&cite); err != nil {
+			return nil, fmt.Errorf("scanning named stub case: %w", err)
+		}
+		m[cite] = struct{}{}
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("iterating named stub cases: %w", err)
+	}
+	return m, nil
+}
+
 // LoadCAPCaseYears loads cap.cases.decision_year by case id.
 func (s *LinkerDBStore) LoadCAPCaseYears(ctx context.Context) (map[int64]int, error) {
 	return loadYears[int64](ctx, s.DB, "CAP case years",
@@ -448,6 +528,134 @@ func (s *LinkerDBStore) LoadERCaseYears(ctx context.Context) (map[string]int, er
 	return loadYears[string](ctx, s.DB, "English Reports case years",
 		`SELECT id, coalesce(murrell_year, er_year) FROM english_reports.cases
 		WHERE coalesce(murrell_year, er_year) IS NOT NULL`, 125_000)
+}
+
+// LoadCAPCaseNames loads cap.cases.name_abbreviation by case id: the short
+// form of the name, "Smith v. Jones", which is how a treatise or an opinion
+// prints the case it cites.
+func (s *LinkerDBStore) LoadCAPCaseNames(ctx context.Context) (map[int64]string, error) {
+	rows, err := s.DB.Query(ctx, `SELECT id, name_abbreviation FROM cap.cases WHERE name_abbreviation <> ''`)
+	if err != nil {
+		return nil, fmt.Errorf("loading CAP case names: %w", err)
+	}
+	defer rows.Close()
+
+	m := make(map[int64]string, 7_000_000)
+	for rows.Next() {
+		var id int64
+		var name string
+		if err := rows.Scan(&id, &name); err != nil {
+			return nil, fmt.Errorf("scanning CAP case name: %w", err)
+		}
+		m[id] = name
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("iterating CAP case names: %w", err)
+	}
+	return m, nil
+}
+
+// LoadCAPCasePages loads the number of pages after the first for each CAP
+// case of more than one page. It is taken from the case's own first and last
+// page, and added by the linker to the page of the case's cite, which for
+// some early volumes is not first_page (issue #462).
+func (s *LinkerDBStore) LoadCAPCasePages(ctx context.Context) (map[int64]int32, error) {
+	rows, err := s.DB.Query(ctx, `SELECT id, last_page - first_page FROM cap.cases WHERE last_page > first_page`)
+	if err != nil {
+		return nil, fmt.Errorf("loading CAP case pages: %w", err)
+	}
+	defer rows.Close()
+
+	m := make(map[int64]int32, 5_000_000)
+	for rows.Next() {
+		var id int64
+		var pages int32
+		if err := rows.Scan(&id, &pages); err != nil {
+			return nil, fmt.Errorf("scanning CAP case pages: %w", err)
+		}
+		m[id] = pages
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("iterating CAP case pages: %w", err)
+	}
+	return m, nil
+}
+
+// LoadERCaseNames loads er_name and murrell_title for each English Reports
+// case by id. A case with neither is left out.
+func (s *LinkerDBStore) LoadERCaseNames(ctx context.Context) (map[string]ERNames, error) {
+	rows, err := s.DB.Query(ctx, `
+		SELECT id, COALESCE(er_name, ''), COALESCE(murrell_title, '')
+		FROM english_reports.cases
+		WHERE COALESCE(er_name, '') <> '' OR COALESCE(murrell_title, '') <> ''`)
+	if err != nil {
+		return nil, fmt.Errorf("loading English Reports case names: %w", err)
+	}
+	defer rows.Close()
+
+	m := make(map[string]ERNames, 125_000)
+	for rows.Next() {
+		var id string
+		var n ERNames
+		if err := rows.Scan(&id, &n.Name, &n.Title); err != nil {
+			return nil, fmt.Errorf("scanning English Reports case name: %w", err)
+		}
+		m[id] = n
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("iterating English Reports case names: %w", err)
+	}
+	return m, nil
+}
+
+// LoadOCRCorrections loads the detectors' OCR corrections, the same rows
+// sources.PgxStore.GetOCRSubstitutions gives a detector.
+func (s *LinkerDBStore) LoadOCRCorrections(ctx context.Context) ([]*sources.OCRSubstitution, error) {
+	rows, err := s.DB.Query(ctx, `SELECT mistake, correction FROM legalhist.ocr_corrections`)
+	if err != nil {
+		return nil, fmt.Errorf("loading OCR corrections: %w", err)
+	}
+	defer rows.Close()
+
+	var subs []*sources.OCRSubstitution
+	for rows.Next() {
+		var sub sources.OCRSubstitution
+		if err := rows.Scan(&sub.Mistake, &sub.Correction); err != nil {
+			return nil, fmt.Errorf("scanning OCR correction: %w", err)
+		}
+		subs = append(subs, &sub)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("iterating OCR corrections: %w", err)
+	}
+	return subs, nil
+}
+
+// LoadReporterTitles loads the titles of the reporters that have one, keyed
+// by reporter_standard. A statute row is not a reporter of cases and is left
+// out.
+func (s *LinkerDBStore) LoadReporterTitles(ctx context.Context) (map[string]string, error) {
+	rows, err := s.DB.Query(ctx, `
+		SELECT reporter_standard, reporter_title
+		FROM legalhist.reporters
+		WHERE reporter_title IS NOT NULL AND COALESCE(type, '') <> 'statute'`)
+	if err != nil {
+		return nil, fmt.Errorf("loading reporter titles: %w", err)
+	}
+	defer rows.Close()
+
+	titles := make(map[string]string)
+	for rows.Next() {
+		var std, title string
+		if err := rows.Scan(&std, &title); err != nil {
+			return nil, fmt.Errorf("scanning reporter title: %w", err)
+		}
+		titles[std] = title
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("iterating reporter titles: %w", err)
+	}
+	return titles, nil
 }
 
 // loadYears runs a query that returns (id, year) rows and collects them into a

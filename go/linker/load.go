@@ -6,6 +6,7 @@ import (
 	"log/slog"
 
 	"github.com/lmullen/legal-modernism/go/citations"
+	"github.com/lmullen/legal-modernism/go/sources"
 )
 
 // Load reads every lookup table the cascade needs from store and assembles the
@@ -108,6 +109,11 @@ func Load(ctx context.Context, store citations.LinkerStore) (*Tables, error) {
 		slog.Warn("no stub cases loaded; citations to reporters no source covers stay no_match — the registry is built by make db-stubs from the linkers' misses, then a truncate and relink links citations to it")
 	}
 	slog.Info("loaded stub cases", "entries", len(stubs))
+	namedStubs, err := store.LoadNamedStubCases(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("could not load named stub cases: %w", err)
+	}
+	slog.Info("loaded named stub cases", "entries", len(namedStubs))
 
 	// The years that refuse an anachronistic link (issue #319): those of the
 	// cases; the citing document's year arrives on each citation. The CAP map
@@ -120,10 +126,49 @@ func Load(ctx context.Context, store citations.LinkerStore) (*Tables, error) {
 	slog.Info("loaded case years",
 		"cap_cases", len(years.CAP), "code_cases", len(years.Code), "er_cases", len(years.ER))
 
+	// The recorded names of the cases, compared with the case name printed
+	// before a citation (issue #323).
+	slog.Info("loading case names")
+	var names Names
+	if names.CAP, err = store.LoadCAPCaseNames(ctx); err != nil {
+		return nil, fmt.Errorf("could not load CAP case names: %w", err)
+	}
+	if names.ER, err = store.LoadERCaseNames(ctx); err != nil {
+		return nil, fmt.Errorf("could not load English Reports case names: %w", err)
+	}
+	// How long each CAP case is, for finding the case a pin cite falls in
+	// (issue #522).
+	if names.CAPPages, err = store.LoadCAPCasePages(ctx); err != nil {
+		return nil, fmt.Errorf("could not load CAP case pages: %w", err)
+	}
+	// The recorded names go through the detectors' OCR corrections before
+	// they are compared, as the printed ones did (see Names.Rewrite).
+	ocr, err := store.LoadOCRCorrections(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("could not load OCR corrections: %w", err)
+	}
+	names.Rewrite = sources.NewOCRReplacer(ocr).Replace
+	if len(names.CAP) == 0 && len(names.ER) == 0 {
+		slog.Warn("no case names loaded; no link will be checked against the printed case name (issue #323)")
+	}
+	slog.Info("loaded case names", "cap_cases", len(names.CAP), "er_cases", len(names.ER), "cap_cases_paged", len(names.CAPPages), "ocr_corrections", len(ocr))
+
 	// Assemble the lookup tables, which also walks every loaded cite string once
 	// to build the reporter/volume indexes a no_match is attributed with.
 	slog.Info("indexing cite strings by reporter and volume")
 	t := NewTables(whitelist, diffvols, capCites, capShared, freelawCites, altAbbrs, codeCites, erCites, stubs, years)
+	t.namedStubs = stubIndex(namedStubs)
+	t.SetNames(names)
+
+	// The reporters' titles, for reading a spelling nothing lists by the case
+	// name printed with it (issue #506).
+	slog.Info("loading reporter titles")
+	titles, err := store.LoadReporterTitles(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("could not load reporter titles: %w", err)
+	}
+	t.SetReporterTitles(titles)
+	slog.Info("indexed near spellings", "reporters", len(t.near.entries), "spellings", len(t.near.keys), "remnants", len(t.near.byDeletion))
 	stats := t.Stats()
 	slog.Info("indexed cite strings",
 		"us_reporters", stats.USReporters, "us_volumes", stats.USVolumes,
