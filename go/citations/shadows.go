@@ -59,7 +59,9 @@ import (
 // dropped for beginning inside the first, and the second does not begin inside
 // the first. As above, only a citation with a capital letter in its
 // abbreviation blocks the readings after it, and a citation that carries a
-// year is never dropped.
+// year is never dropped. Nor is a citation of the year books (issue #526):
+// its first number was read as a regnal year by NormalizeYearBooks, from the
+// reign after it, so it is not the page of "50 Buck. (k) 1" before it.
 //
 // Containment must be strict: two single-volume detectors whose abbreviations
 // are prefixes of one another ("Toth" and "Tothill") produce identical spans for
@@ -100,7 +102,7 @@ func overlappingVolumed(cites []*Citation) map[*Citation]bool {
 	dropped := make(map[*Citation]bool)
 	var last *Citation // the last citation kept that blocks what follows
 	for _, c := range volumed {
-		if last != nil && c.Year == nil && c.Start > last.Start && c.Start < last.End {
+		if last != nil && c.Year == nil && !isYearBook(c.ReporterAbbr) && c.Start > last.Start && c.Start < last.End {
 			dropped[c] = true
 			continue
 		}
