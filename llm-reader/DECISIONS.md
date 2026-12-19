@@ -134,8 +134,8 @@ differ from the cite in `cap.citations` (Hopkins v. Hopkins, cited
 
 Readers link a stub only when one exists at the case's first page (they
 cannot create stubs: `llm_links.stub_cite` is a foreign key onto
-`legalhist.stub_cases`, which `make db-stubs` derives from the pipeline's
-misses). A case the reader identified (name, volume, reporter, corrected
+`legalhist.stub_cases`, which `make db-stubs` derived from the pipeline's
+misses until the linkers began writing it themselves, issue #533). A case the reader identified (name, volume, reporter, corrected
 page) in a reporter with no source and no stub at that page is recorded as
 `no_match` with the reading kept (until issues #464 and #459, below): Lutwyche pages with no stub, Root,
 Weekly Notes of Cases, the Kentucky Law Reporter, Law Reports of the 1890s,

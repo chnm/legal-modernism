@@ -51,16 +51,14 @@ db-status:
 db-schema:
 	dbmate --env DBMATE_URL dump
 
-# A cite string must recur this many times across the corpus to get a row in
-# legalhist.stub_cases (issue #248); override with make db-stubs STUB_THRESHOLD=N.
-STUB_THRESHOLD ?= 5
-
-# Rebuild legalhist.stub_cases from the linker's misses. Uses LAW_DBSTR directly
-# (needs write access). Run after cite-linker, then TRUNCATE
-# moml_citations.citation_links and run cite-linker again so the citations to
-# those reporters link to the stubs.
+# Tidy legalhist.stub_cases, the registry of cases no source holds: delete the
+# stubs no link points at any more and report what is left. The linkers write
+# the registry themselves as they link (issue #533), so there is nothing to
+# build, and no relink after it. Uses LAW_DBSTR directly (needs write access).
+# Run after both linkers have finished; it prunes nothing while either ledger
+# is only partly linked.
 db-stubs:
-	psql "$(DBMATE_URL)" -X -v ON_ERROR_STOP=1 -v threshold=$(STUB_THRESHOLD) -f db/stub_cases.sql
+	psql "$(DBMATE_URL)" -X -v ON_ERROR_STOP=1 -f db/stub_cases.sql
 
 # Post-linker maintenance: vacuum/analyze the tables the pipeline writes, then
 # refresh the materialized views that read them, in dependency order, a few at

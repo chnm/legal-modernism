@@ -1,38 +1,39 @@
 #!/usr/bin/env bash
 #
 # Rebuild all citation data in one run, from a workstation with ssh access to
-# hopper (issue #321), for one of two corpora: the MOML treatises (--corpus
-# moml, the default) or the opinions of the Caselaw Access Project (--corpus
-# cap, issue #74). The phases of a MOML run, in order:
+# hopper (issues #321 and #533): both corpora, the MOML treatises and the
+# opinions of the Caselaw Access Project (issue #74), and every database step,
+# pending migrations included. The phases, in order:
 #
-#   preflight           check tools, database, migrations, ssh, and the queue
+#   preflight           check tools, database, ssh, and the queue; ask once
+#   migrate             make db-up, when migrations are pending
 #   sync                make sync-hopper: build the linux binaries, rsync them
 #                       and the slurm scripts to hopper
-#   truncate-citations  TRUNCATE moml_citations.citations_unlinked CASCADE
-#   detect              sbatch cite-detector-moml on hopper and wait (~55m,
+#   truncate-citations  TRUNCATE each corpus's citations_unlinked CASCADE
+#   detect-moml         sbatch cite-detector-moml on hopper and wait (~55m,
 #                       about 50 of them scanning on 24 CPUs)
-#   link                sbatch cite-linker and wait (~10m for a full rebuild)
-#   stubs               make db-stubs: rebuild legalhist.stub_cases from misses
-#   truncate-links      TRUNCATE moml_citations.citation_links
-#   relink              sbatch cite-linker again, so citations to reporters no
-#                       source covers link to the stubs
+#   detect-cap          sbatch cite-detector-cap and wait (~10m)
+#   truncate-links      TRUNCATE each corpus's citation_links
+#   link-moml           sbatch cite-linker and wait (~10m for a full rebuild)
+#   link-cap            sbatch cite-linker-cap and wait (~3m)
+#   stubs               make db-stubs: prune the stub cases nothing links to
 #   maintenance         make db-maintenance: vacuum, refresh materialized views
 #
-# A full MOML rebuild takes about an hour and a half. A CAP run has the same
-# phases, so --from and --job read the same way. What differs: the tables are
-# opinion_citations.citations_unlinked and citation_links, and the jobs are
-# cite-detector-cap and cite-linker-cap. A CAP detector run takes a few
-# minutes of scanning (the first, job 1223521 on 2026-09-26, scanned 1.56M
-# opinions in 3m10s) and its linker about three minutes, so a full CAP run is
-# about a quarter of an hour. A CAP run's maintenance phase is the same
-# db/maintenance.sh, which refreshes every materialized view in the database,
-# MOML's included.
+# A full rebuild takes about an hour and a half, nearly all of it the MOML
+# detector. --from PHASE starts later in the list, which is how the shorter
+# runs are made: --from truncate-links relinks both corpora after a whitelist
+# or linker change, and --from link-moml links whatever is new. --corpus moml
+# or --corpus cap leaves the other corpus's tables and jobs alone.
 #
-# The stub registry is built from both corpora's misses (issue #346), so the
-# stubs phase of either corpus's run can prune stubs the other corpus links
-# to, or mint stubs its misses could link to. make db-stubs prints the stale
-# links per ledger; follow the run with --corpus OTHER --from truncate-links
-# to relink the other corpus.
+# Each corpus is linked once. The linker makes the stub case for a citation
+# whose reporter no source holds as it links (issue #533), so there is no
+# registry to build between two linker passes, and nothing one corpus's run
+# leaves stale in the other's links. Until 2026-12 a rebuild was linker,
+# make db-stubs, truncate, linker again, for one corpus per invocation, and a
+# relink of the other corpus after it.
+#
+# The jobs run one at a time, never a CAP job beside a MOML one: the database
+# allows 97 connections, a detector opens up to 64 and a linker 34.
 #
 # The database steps run here, through the Makefile targets, against
 # LAW_DBSTR. The Slurm jobs run on hopper and are watched by polling
@@ -49,6 +50,9 @@
 # its wall time is resubmitted once: the linker resumes from committed work,
 # and a detector rescans from the first row but inserts nothing twice.
 #
+# Nothing asks for anything after the preflight: it signs in to hopper, lists
+# the migrations it will apply and the tables it will truncate, and asks once.
+#
 # Failure is loud: a non-zero exit, a banner naming the phase and the command
 # to resume, the tail of the fetched job log, a terminal bell, and a macOS
 # notification. Ctrl-C never cancels a Slurm job; it prints the job id and the
@@ -60,11 +64,10 @@
 # indexed arrays only, no mapfile, no associative arrays.
 #
 # Usage:
-#   caffeinate -i ./scripts/pipeline.sh            # the full MOML rebuild
+#   caffeinate -i ./scripts/pipeline.sh            # the full rebuild, both corpora
 #   ./scripts/pipeline.sh --from truncate-links    # relink after a whitelist change
-#   ./scripts/pipeline.sh --from link              # routine incremental link
-#   caffeinate -i ./scripts/pipeline.sh --corpus cap             # the CAP corpus
-#   ./scripts/pipeline.sh --corpus cap --from truncate-links     # relink CAP
+#   ./scripts/pipeline.sh --from link-moml         # routine incremental link
+#   caffeinate -i ./scripts/pipeline.sh --corpus cap   # the CAP corpus alone
 #   ./scripts/pipeline.sh --dry-run                # print every command, run none
 #   ./scripts/pipeline.sh --help
 
@@ -93,23 +96,21 @@ SSH_OPTS=(-o BatchMode=yes -o ConnectTimeout=30 -o ServerAliveInterval=15 -o Ser
 export RSYNC_RSH="ssh ${SSH_OPTS[*]}"
 MASTER_OPENED=0   # set by ensure_master when it had to open a new master
 
-# The corpus, chosen by --corpus: moml (the default) or cap. set_corpus below
-# fills the settings that depend on it.
-CORPUS=moml
+# The corpora, in the order their jobs run. --corpus all (the default) takes
+# both; --corpus moml or cap takes one, and CORPORA holds the choice.
+ALL_CORPORA=(moml cap)
+CORPUS=all
+CORPORA=()
 
 # Slurm job names (the --job-name in each slurm script), for both corpora.
 # Preflight checks the queue for all four whatever the corpus, because a CAP
 # job and a MOML job must never run at the same time (the reason is there).
-MOML_DETECTOR_JOB=cite-detector-moml
-MOML_LINKER_JOB=cite-linker
-CAP_DETECTOR_JOB=cite-detector-cap
-CAP_LINKER_JOB=cite-linker-cap
-ALL_JOBS="$MOML_DETECTOR_JOB,$MOML_LINKER_JOB,$CAP_DETECTOR_JOB,$CAP_LINKER_JOB"
+ALL_JOBS="cite-detector-moml,cite-linker,cite-detector-cap,cite-linker-cap"
 
 # The last line each program logs (JSON to stderr) when it finishes properly.
 # The CAP programs log the same lines as the MOML ones, so the markers are
 # shared; only the numeric fields on the detector's line differ, and those
-# are per corpus (DETECTOR_FIELDS).
+# are per corpus (corpus_setting detector-fields).
 DETECTOR_DONE='"msg":"done detecting citations"'
 LINKER_DONE='"msg":"done linking citations"'
 
@@ -118,57 +119,41 @@ LOCK_TIMEOUT=60s   # how long a TRUNCATE waits for a lock before failing
 HEARTBEAT=600   # seconds between "still running" lines while waiting on a job
 SACCT_RETRIES=6 # how many times, 10s apart, to ask sacct for a final state
 
-# Per-corpus settings, filled by set_corpus once the command line is parsed:
-# the jobs to submit and where make sync-hopper puts their scripts on hopper
-# (slurm/ lands in ~/legal-modernism/jobs/), the numeric fields to report from
-# the detector's done line, the TRUNCATE statements and what the confirmation
-# says each costs to rebuild, and the phases.
-DETECTOR_JOB=""
-LINKER_JOB=""
-DETECTOR_SCRIPT=""
-LINKER_SCRIPT=""
-DETECTOR_FIELDS=()
-TRUNCATE_CITATIONS_SQL=""
-TRUNCATE_LINKS_SQL=""
-TRUNCATE_CITATIONS_NOTE=""
-TRUNCATE_LINKS_NOTE=""
-PHASES=()
-JOB_PHASES=()   # phases that --job can attach to
-
-set_corpus() {  # set_corpus moml|cap; fails on any other name
-  case "$1" in
-    moml)
-      DETECTOR_JOB=$MOML_DETECTOR_JOB
-      LINKER_JOB=$MOML_LINKER_JOB
-      # shellcheck disable=SC2088  # the tilde is expanded by the shell on hopper
-      DETECTOR_SCRIPT='~/legal-modernism/jobs/cite-detector-moml.sh'
-      # shellcheck disable=SC2088
-      LINKER_SCRIPT='~/legal-modernism/jobs/cite-linker.sh'
-      DETECTOR_FIELDS=(pages_processed citations_saved)
-      TRUNCATE_CITATIONS_SQL='TRUNCATE moml_citations.citations_unlinked CASCADE;'
-      TRUNCATE_LINKS_SQL='TRUNCATE moml_citations.citation_links;'
-      TRUNCATE_CITATIONS_NOTE='every detected citation, about 56M rows and 12 minutes of scanning to rebuild; CASCADE also empties citation_links'
-      TRUNCATE_LINKS_NOTE='every link; the linker rebuilds them in about ten minutes'
-      PHASES=(preflight sync truncate-citations detect link stubs truncate-links relink maintenance)
-      JOB_PHASES=(detect link relink)
-      ;;
-    cap)
-      DETECTOR_JOB=$CAP_DETECTOR_JOB
-      LINKER_JOB=$CAP_LINKER_JOB
-      # shellcheck disable=SC2088
-      DETECTOR_SCRIPT='~/legal-modernism/jobs/cite-detector-cap.sh'
-      # shellcheck disable=SC2088
-      LINKER_SCRIPT='~/legal-modernism/jobs/cite-linker-cap.sh'
-      DETECTOR_FIELDS=(opinions_processed citations_saved)
-      TRUNCATE_CITATIONS_SQL='TRUNCATE opinion_citations.citations_unlinked CASCADE;'
-      TRUNCATE_LINKS_SQL='TRUNCATE opinion_citations.citation_links;'
-      TRUNCATE_CITATIONS_NOTE='every detected citation, about 9.8M rows and a few minutes of scanning to rebuild; CASCADE also empties citation_links'
-      TRUNCATE_LINKS_NOTE='every link; the linker rebuilds them in minutes'
-      # The same phases as MOML: CAP misses feed make db-stubs too (#346).
-      PHASES=(preflight sync truncate-citations detect link stubs truncate-links relink maintenance)
-      JOB_PHASES=(detect link relink)
-      ;;
+# What differs between the corpora: the jobs to submit (make sync-hopper puts
+# slurm/NAME.sh at ~/legal-modernism/jobs/NAME.sh on hopper, NAME being the
+# job's name), the numeric fields to report from the detector's done line,
+# the tables to truncate, and what the confirmation says each truncate costs
+# to rebuild. A function and not a table, for bash 3.2.
+corpus_setting() {  # corpus_setting moml|cap KEY
+  case "$1:$2" in
+    moml:detector-job)    echo cite-detector-moml ;;
+    moml:linker-job)      echo cite-linker ;;
+    moml:detector-fields) echo "pages_processed citations_saved" ;;
+    moml:citations-table) echo moml_citations.citations_unlinked ;;
+    moml:links-table)     echo moml_citations.citation_links ;;
+    moml:citations-note)  echo "every citation detected in the treatises, about 56M rows and 50 minutes of scanning to rebuild; CASCADE also empties citation_links" ;;
+    moml:links-note)      echo "every link from the treatises; the linker rebuilds them in about ten minutes" ;;
+    cap:detector-job)     echo cite-detector-cap ;;
+    cap:linker-job)       echo cite-linker-cap ;;
+    cap:detector-fields)  echo "opinions_processed citations_saved" ;;
+    cap:citations-table)  echo opinion_citations.citations_unlinked ;;
+    cap:links-table)      echo opinion_citations.citation_links ;;
+    cap:citations-note)   echo "every citation detected in the CAP opinions, about 9.8M rows and a few minutes of scanning to rebuild; CASCADE also empties citation_links" ;;
+    cap:links-note)       echo "every link from the CAP opinions; the linker rebuilds them in minutes" ;;
     *) return 1 ;;
+  esac
+}
+
+# Every phase, in order. A phase named for a corpus (detect-cap, link-moml)
+# runs only when that corpus is chosen; the truncates act on the chosen
+# corpora. preflight and migrate run in every run, whatever --from says.
+PHASES=(preflight migrate sync truncate-citations detect-moml detect-cap truncate-links link-moml link-cap stubs maintenance)
+ALWAYS_PHASES=(preflight migrate)
+
+phase_corpus() {  # phase_corpus PHASE: the corpus a per-corpus phase belongs to, or nothing
+  case "$1" in
+    detect-moml|link-moml) echo moml ;;
+    detect-cap|link-cap)   echo cap ;;
   esac
 }
 
@@ -180,7 +165,6 @@ SKIP_SYNC=0
 DRY_RUN=0
 YES=0
 POLL=60
-STUB_THRESHOLD="${STUB_THRESHOLD:-5}"
 
 LAW_DBSTR="${LAW_DBSTR:-}"
 # psql and dbmate cannot parse the pgx-only pool_max_conns parameter; strip it
@@ -188,7 +172,9 @@ LAW_DBSTR="${LAW_DBSTR:-}"
 PSQL_URL="$(printf '%s' "$LAW_DBSTR" | sed 's/[&?]pool_max_conns=[0-9]\{1,3\}//')"
 export DBMATE_URL="$PSQL_URL"
 
-ACTIVE_PHASES=()  # the phases this run executes, after --from and --skip-sync
+ACTIVE_PHASES=()  # the phases this run executes, after --from, --corpus and --skip-sync
+PENDING_MIGRATIONS=""  # the migration files dbmate has not applied, one a line; set by preflight
+SCHEMA_DUMPED=0   # set by the migrate phase when make db-up rewrote db/schema.sql
 HUSER=""          # the user name on hopper, for /scratch/$HUSER/logs and squeue -u
 RUN_DIR=""        # logs/pipeline/<timestamp>: the run log and fetched job logs (not created under --dry-run)
 CURRENT_PHASE=""
@@ -284,10 +270,16 @@ print_summary() {
 # failed, attaching to the Slurm job that is still running if there is one.
 resume_cmd() {
   local cmd="./scripts/pipeline.sh"
-  if [[ "$CORPUS" != moml ]]; then cmd="$cmd --corpus $CORPUS"; fi
-  if [[ -n "$CURRENT_PHASE" && "$CURRENT_PHASE" != preflight ]]; then
-    cmd="$cmd --from $CURRENT_PHASE"
-    if [[ -n "$CURRENT_JOB_ID" ]]; then cmd="$cmd --job $CURRENT_JOB_ID"; fi
+  if [[ "$CORPUS" != all ]]; then cmd="$cmd --corpus $CORPUS"; fi
+  # preflight and migrate run in every run, so a failure in one of them is
+  # resumed with whatever --from and --job this run was given.
+  local from="$CURRENT_PHASE" job="$CURRENT_JOB_ID"
+  case "$CURRENT_PHASE" in
+    ""|preflight|migrate) from="$FROM"; job="$JOB_ATTACH" ;;
+  esac
+  if [[ -n "$from" ]]; then
+    cmd="$cmd --from $from"
+    if [[ -n "$job" ]]; then cmd="$cmd --job $job"; fi
   fi
   if [[ $SKIP_SYNC -eq 1 ]]; then cmd="$cmd --skip-sync"; fi
   printf '%s' "$cmd"
@@ -554,8 +546,23 @@ phase_active() {  # phase_active NAME: is NAME among the phases this run execute
   return 1
 }
 
+corpus_chosen() {  # corpus_chosen NAME: is NAME among the corpora of this run?
+  local c
+  for c in "${CORPORA[@]}"; do
+    if [[ "$c" == "$1" ]]; then return 0; fi
+  done
+  return 1
+}
+
+# Where make sync-hopper puts a job's script on hopper: slurm/NAME.sh lands in
+# ~/legal-modernism/jobs/. The tilde is expanded by the shell there.
+job_script() {  # job_script JOBNAME
+  # shellcheck disable=SC2088
+  printf '%s' "~/legal-modernism/jobs/$1.sh"
+}
+
 phase_preflight() {
-  local tool missing="" out="" rc=0 statements="" n
+  local tool missing="" out="" rc=0 statements="" n corpus
 
   for tool in git make go rsync ssh psql dbmate; do
     if ! command -v "$tool" >/dev/null 2>&1; then missing="$missing $tool"; fi
@@ -565,8 +572,15 @@ phase_preflight() {
   if [[ -z "$LAW_DBSTR" ]]; then die "LAW_DBSTR is not set"; fi
   run psql "$PSQL_URL" -X -q -At -v ON_ERROR_STOP=1 -c 'select 1' >/dev/null \
     || die "cannot connect to the database with LAW_DBSTR"
-  run dbmate --env DBMATE_URL --migrations-dir db/migrations status --exit-code \
-    || die "migrations are pending (or dbmate cannot reach the database): run make db-up, then make db-schema, and commit db/schema.sql"
+  # Pending migrations are applied by the migrate phase, after the
+  # confirmation below has named them. dbmate lists a pending one as "[ ] FILE".
+  log "+ dbmate --env DBMATE_URL --migrations-dir db/migrations status"
+  if [[ $DRY_RUN -eq 0 ]]; then
+    out=$(dbmate --env DBMATE_URL --migrations-dir db/migrations status 2>&1) \
+      || { printf '%s\n' "$out" | tail -n 5 >&2; die "dbmate cannot read the migration status"; }
+    PENDING_MIGRATIONS=$(printf '%s\n' "$out" | sed -n 's/^\[ \] //p')
+    out=""
+  fi
 
   ensure_master || die "cannot sign in to $HOPPER"
   log "+ ssh $HOPPER true"
@@ -603,22 +617,52 @@ phase_preflight() {
     fi
   fi
 
-  # One confirmation for every destructive statement this run will execute.
-  # It comes here rather than at each truncate because truncate-links fires
-  # half an hour into a MOML run, and after the detector in a CAP one, when
-  # nobody may be watching the terminal. The statements and the notes name
-  # the corpus's tables and what rebuilding them costs.
-  if phase_active truncate-citations; then
+  # One confirmation for everything this run will change that running it
+  # again does not put back: the migrations and the truncates. It comes here
+  # rather than at each step because truncate-links fires an hour into a full
+  # run, when nobody may be watching the terminal. The statements and the
+  # notes name each chosen corpus's tables and what rebuilding them costs.
+  if [[ -n "$PENDING_MIGRATIONS" ]]; then
     statements="$statements
-    $TRUNCATE_CITATIONS_SQL   ($TRUNCATE_CITATIONS_NOTE)"
+    make db-up, which applies:
+$(printf '%s\n' "$PENDING_MIGRATIONS" | sed 's/^/      /')"
   fi
-  if phase_active truncate-links; then
-    statements="$statements
-    $TRUNCATE_LINKS_SQL   ($TRUNCATE_LINKS_NOTE)"
-  fi
+  for corpus in "${CORPORA[@]}"; do
+    if phase_active truncate-citations; then
+      statements="$statements
+    TRUNCATE $(corpus_setting "$corpus" citations-table) CASCADE;   ($(corpus_setting "$corpus" citations-note))"
+    fi
+    if phase_active truncate-links; then
+      statements="$statements
+    TRUNCATE $(corpus_setting "$corpus" links-table);   ($(corpus_setting "$corpus" links-note))"
+    fi
+  done
   if [[ -n "$statements" ]]; then
     log "this run will execute against \$LAW_DBSTR:$statements"
     confirm "Proceed?"
+  fi
+}
+
+# Apply the pending migrations, if there are any. make db-up also dumps
+# db/schema.sql, which is then the owner's to commit: the script says so here
+# and again when the run ends.
+phase_migrate() {
+  if [[ $DRY_RUN -eq 1 ]]; then
+    log "would run make db-up if dbmate listed pending migrations"
+    return 0
+  fi
+  if [[ -z "$PENDING_MIGRATIONS" ]]; then
+    log "no migrations are pending"
+    return 0
+  fi
+  log "applying $(printf '%s\n' "$PENDING_MIGRATIONS" | wc -l | tr -d ' ') pending migration(s)"
+  run make db-up || die "make db-up failed; fix the migration, then run again"
+  dbmate --env DBMATE_URL --migrations-dir db/migrations status --exit-code >/dev/null 2>&1 \
+    || die "migrations are still pending after make db-up"
+  PENDING_MIGRATIONS=""
+  if [[ -n "$(git status --porcelain -- db/schema.sql 2>/dev/null)" ]]; then
+    SCHEMA_DUMPED=1
+    log "NOTE: make db-up rewrote db/schema.sql; commit it"
   fi
 }
 
@@ -626,43 +670,59 @@ phase_sync() {
   run make sync-hopper || die "make sync-hopper failed"
 }
 
+# The truncates take every chosen corpus's table in one transaction (psql
+# sends the -c string as one), so a lock that cannot be had leaves them all as
+# they were.
+truncate_tables() {  # truncate_tables KEY SUFFIX: KEY is citations-table or links-table
+  local corpus sql=""
+  for corpus in "${CORPORA[@]}"; do
+    sql="$sql TRUNCATE $(corpus_setting "$corpus" "$1")$2;"
+  done
+  psql_exec "${sql# }"
+}
+
 phase_truncate_citations() {
-  psql_exec "$TRUNCATE_CITATIONS_SQL" || die "truncating citations_unlinked failed"
-}
-
-phase_detect() {
-  run_slurm_job "$DETECTOR_JOB" "$DETECTOR_SCRIPT" "$DETECTOR_DONE" "${DETECTOR_FIELDS[@]}"
-}
-
-phase_link() {
-  run_slurm_job "$LINKER_JOB" "$LINKER_SCRIPT" "$LINKER_DONE" processed
-}
-
-phase_stubs() {
-  # -s keeps make from echoing the recipe, which expands the connection string.
-  run make -s db-stubs STUB_THRESHOLD="$STUB_THRESHOLD" || die "make db-stubs failed"
-  # The registry is shared by both corpora (#346), and this run relinks only
-  # its own. db-stubs prints each ledger's stale stub links; the other
-  # corpus's are cleared by relinking it.
-  local other=cap
-  if [[ "$CORPUS" == cap ]]; then other=moml; fi
-  log "the stub registry is shared: if make db-stubs reported stale $other links, or to link $other misses to new stubs, run ./scripts/pipeline.sh --corpus $other --from truncate-links"
+  truncate_tables citations-table " CASCADE" || die "truncating citations_unlinked failed"
 }
 
 phase_truncate_links() {
-  psql_exec "$TRUNCATE_LINKS_SQL" || die "truncating citation_links failed"
+  truncate_tables links-table "" || die "truncating citation_links failed"
+}
+
+phase_detect() {  # phase_detect CORPUS
+  local job fields
+  job=$(corpus_setting "$1" detector-job)
+  fields=$(corpus_setting "$1" detector-fields)
+  # shellcheck disable=SC2086  # the fields are two words on purpose
+  run_slurm_job "$job" "$(job_script "$job")" "$DETECTOR_DONE" $fields
+}
+
+phase_link() {  # phase_link CORPUS
+  local job
+  job=$(corpus_setting "$1" linker-job)
+  run_slurm_job "$job" "$(job_script "$job")" "$LINKER_DONE" processed
+}
+
+# The linkers have written the stub registry as they linked (issue #533);
+# this prunes the stubs no link points at any more and prints what is left.
+phase_stubs() {
+  # -s keeps make from echoing the recipe, which expands the connection string.
+  run make -s db-stubs || die "make db-stubs failed"
 }
 
 phase_maintenance() {
   run make db-maintenance || die "make db-maintenance failed"
 }
 
-# Run one phase with timing, or skip it when --from or --skip-sync says so.
-phase() {  # phase NAME FUNC
-  local name="$1" fn="$2" secs
+# Run one phase with timing, or skip it when --from, --corpus or --skip-sync
+# says so.
+phase() {  # phase NAME FUNC [ARG]
+  local name="$1" fn="$2" arg="${3:-}" secs
   if ! phase_active "$name"; then
     if [[ "$name" == sync && $SKIP_SYNC -eq 1 ]]; then
       log "--- $name skipped (--skip-sync)"
+    elif [[ -n "$(phase_corpus "$name")" ]] && ! corpus_chosen "$(phase_corpus "$name")"; then
+      log "--- $name skipped (--corpus $CORPUS)"
     else
       log "--- $name skipped (--from $FROM)"
     fi
@@ -674,11 +734,11 @@ phase() {  # phase NAME FUNC
   PHASE_START=$(date +%s)
   log "=== $name: begin"
   # The phases that reach hopper check the connection first: a local phase
-  # before them (stubs, a truncate) may have outlasted a sleeping laptop.
+  # before them (a migration, a truncate) may have outlasted a sleeping laptop.
   case "$name" in
-    sync|detect|link|relink) ensure_master || die "cannot sign in to $HOPPER" ;;
+    sync|detect-*|link-*) ensure_master || die "cannot sign in to $HOPPER" ;;
   esac
-  "$fn"
+  if [[ -n "$arg" ]]; then "$fn" "$arg"; else "$fn"; fi
   secs=$(( $(date +%s) - PHASE_START ))
   log "=== $name: done in $(fmt_duration "$secs")"
   record "$name" ok "$secs" "$PHASE_JOBS"
@@ -690,13 +750,13 @@ run_phases() {
   for p in "${PHASES[@]}"; do
     case "$p" in
       preflight)          phase "$p" phase_preflight ;;
+      migrate)            phase "$p" phase_migrate ;;
       sync)               phase "$p" phase_sync ;;
       truncate-citations) phase "$p" phase_truncate_citations ;;
-      detect)             phase "$p" phase_detect ;;
-      link)               phase "$p" phase_link ;;
-      stubs)              phase "$p" phase_stubs ;;
+      detect-*)           phase "$p" phase_detect "$(phase_corpus "$p")" ;;
       truncate-links)     phase "$p" phase_truncate_links ;;
-      relink)             phase "$p" phase_link ;;
+      link-*)             phase "$p" phase_link "$(phase_corpus "$p")" ;;
+      stubs)              phase "$p" phase_stubs ;;
       maintenance)        phase "$p" phase_maintenance ;;
     esac
   done
@@ -728,6 +788,9 @@ on_exit() {
     else
       log "pipeline finished; run directory $RUN_DIR"
     fi
+    if [[ $SCHEMA_DUMPED -eq 1 ]]; then
+      log "NOTE: the migrate phase rewrote db/schema.sql; commit it"
+    fi
     notify "Citation pipeline finished" "all phases completed"
   elif [[ $INTERRUPTED -eq 1 ]]; then
     print_summary
@@ -742,6 +805,9 @@ on_exit() {
       if [[ $DRY_RUN -eq 0 ]]; then echo "Run directory: $RUN_DIR"; fi
       if [[ -n "$CURRENT_JOB_ID" ]]; then
         echo "Slurm job $CURRENT_JOB_ID ($CURRENT_JOB_NAME) was not cancelled; check it with: ssh $HOPPER squeue -j $CURRENT_JOB_ID"
+      fi
+      if [[ $SCHEMA_DUMPED -eq 1 ]]; then
+        echo "The migrate phase rewrote db/schema.sql; commit it."
       fi
       echo "Resume with:"
       echo "  $(resume_cmd)"
@@ -761,46 +827,46 @@ usage() {
   cat <<EOF
 usage: scripts/pipeline.sh [options]
 
-Rebuild all citation data for one corpus: sync the programs to $HOPPER,
-truncate the detections, run the detector and the linker there, then refresh
-the database. That includes building the stub cases from both corpora's
-misses, truncating the links and linking again. For the MOML treatises (the
-default) a full run takes about an hour and a half: the detector about 55
-minutes, 50 of them scanning, and each linker pass about 10. For the CAP opinions
-(--corpus cap) it takes about a quarter of an hour: a few minutes of scanning,
-two linker passes of about three, the stubs, and the maintenance. Run it from
-the repository root, under
-caffeinate -i on a laptop.
+Rebuild all citation data in one run: apply pending migrations, sync the
+programs to $HOPPER, truncate the detections, run the detectors and the
+linkers there for the MOML treatises and the CAP opinions, then prune the stub
+cases and refresh the database. A full run takes about an hour and a half:
+the MOML detector about 55 minutes, 50 of them scanning, the CAP detector
+about ten, the linkers about ten and three, and the maintenance. Each corpus
+is linked once; the linkers make the stub cases as they go. Run it from the
+repository root, under caffeinate -i on a laptop. It asks for nothing after
+the preflight, which signs in to $HOPPER and asks once before it changes
+anything.
 
 options
-  --corpus NAME   which corpus to detect and link: moml (the default) or cap
-  --from PHASE    resume at PHASE; earlier phases are skipped (preflight always runs)
-  --job ID        with --from detect, link, or relink: attach to Slurm job ID
-                  instead of submitting a new one
+  --corpus NAME   which corpus to detect and link: all (the default), moml or cap
+  --from PHASE    start at PHASE; earlier phases are skipped (preflight always
+                  runs, and migrate whenever migrations are pending)
+  --job ID        with --from detect-moml, detect-cap, link-moml or link-cap:
+                  attach to Slurm job ID instead of submitting a new one
   --skip-sync     do not run make sync-hopper
   --dry-run       print every local and remote command; execute nothing, write nothing
-  --yes, -y       skip the confirmation that guards the TRUNCATE statements
+  --yes, -y       skip the confirmation that guards the migrations and the
+                  TRUNCATE statements
   --poll SECONDS  how often to poll squeue while a job runs (default $POLL)
   -h, --help      show this help
 
 environment
   LAW_DBSTR       required; the write-access connection string
-  STUB_THRESHOLD  passed through to make db-stubs (default $STUB_THRESHOLD)
 
 phases, in order
-  moml: $(set_corpus moml && echo "${PHASES[*]}")
-  cap:  $(set_corpus cap && echo "${PHASES[*]}")
-        (the stub registry is built from both corpora's misses, so after a
-        stubs phase relink the other corpus with --from truncate-links; a
-        cap maintenance refreshes every materialized view, MOML's included)
+  ${PHASES[*]}
+  (--corpus moml skips detect-cap and link-cap and truncates only the
+  treatises' tables; --corpus cap the other way round. stubs and maintenance
+  are the same for every corpus: they read both ledgers.)
 
 examples
-  caffeinate -i ./scripts/pipeline.sh              the full MOML rebuild
-  ./scripts/pipeline.sh --from truncate-links      relink after a whitelist or linker change
-  ./scripts/pipeline.sh --from link                routine incremental link and maintenance
-  ./scripts/pipeline.sh --from detect --job 12345  reattach to a detector job already running
-  caffeinate -i ./scripts/pipeline.sh --corpus cap             the CAP corpus, end to end
-  ./scripts/pipeline.sh --corpus cap --from truncate-links     relink the CAP corpus
+  caffeinate -i ./scripts/pipeline.sh                the full rebuild, both corpora
+  ./scripts/pipeline.sh --from truncate-links        relink both after a whitelist or linker change
+  ./scripts/pipeline.sh --from link-moml             routine incremental link and maintenance
+  ./scripts/pipeline.sh --from detect-moml --job 12345   reattach to a detector job already running
+  caffeinate -i ./scripts/pipeline.sh --corpus cap   the CAP corpus alone, end to end
+  ./scripts/pipeline.sh --corpus cap --from truncate-links   relink the CAP corpus alone
 
 Logs land in logs/pipeline/<timestamp>/: pipeline.log for the run and the
 fetched <jobid>-<jobname>.log for each Slurm job.
@@ -813,7 +879,7 @@ usage_error() {
 }
 
 parse_args() {
-  local p found
+  local p c found
   while [[ $# -gt 0 ]]; do
     case "$1" in
       --corpus)
@@ -840,9 +906,11 @@ parse_args() {
     esac
   done
 
-  # The phases, and so what --from and --job may name, depend on the corpus,
-  # so it is fixed before either is checked.
-  set_corpus "$CORPUS" || usage_error "unknown corpus '$CORPUS'; corpora are: moml cap"
+  case "$CORPUS" in
+    all)      CORPORA=("${ALL_CORPORA[@]}") ;;
+    moml|cap) CORPORA=("$CORPUS") ;;
+    *) usage_error "unknown corpus '$CORPUS'; corpora are: all ${ALL_CORPORA[*]}" ;;
+  esac
 
   if [[ -n "$FROM" ]]; then
     found=0
@@ -850,26 +918,32 @@ parse_args() {
       if [[ "$p" == "$FROM" ]]; then found=1; fi
     done
     if [[ $found -eq 0 ]]; then usage_error "unknown phase '$FROM'; phases are: ${PHASES[*]}"; fi
+    c=$(phase_corpus "$FROM")
+    if [[ -n "$c" ]] && ! corpus_chosen "$c"; then
+      usage_error "--from $FROM is a phase of the $c corpus, which --corpus $CORPUS leaves out"
+    fi
   fi
   if [[ -n "$JOB_ATTACH" ]]; then
     if [[ ! "$JOB_ATTACH" =~ ^[0-9]+$ ]]; then usage_error "--job needs a numeric Slurm job id"; fi
-    found=0
-    for p in "${JOB_PHASES[@]}"; do
-      if [[ "$p" == "$FROM" ]]; then found=1; fi
-    done
-    if [[ $found -eq 0 ]]; then usage_error "--job needs --from with one of: ${JOB_PHASES[*]}"; fi
+    # A job belongs to a phase that submits one, which is a phase of a corpus.
+    if [[ -z "$FROM" || -z "$(phase_corpus "$FROM")" ]]; then
+      usage_error "--job needs --from with one of: detect-moml detect-cap link-moml link-cap"
+    fi
   fi
   if [[ ! "$POLL" =~ ^[0-9]+$ || $POLL -lt 5 ]]; then usage_error "--poll needs a whole number of seconds, at least 5"; fi
 
   # The phases this run executes: everything from --from on, minus sync under
-  # --skip-sync. preflight always runs.
-  ACTIVE_PHASES=(preflight)
+  # --skip-sync and the phases of a corpus that was not chosen. preflight and
+  # migrate always run; migrate does nothing when no migration is pending.
+  ACTIVE_PHASES=("${ALWAYS_PHASES[@]}")
   found=0
   if [[ -z "$FROM" ]]; then found=1; fi
   for p in "${PHASES[@]}"; do
     if [[ "$p" == "$FROM" ]]; then found=1; fi
-    if [[ $found -eq 0 || "$p" == preflight ]]; then continue; fi
+    if [[ $found -eq 0 ]] || phase_active "$p"; then continue; fi
     if [[ "$p" == sync && $SKIP_SYNC -eq 1 ]]; then continue; fi
+    c=$(phase_corpus "$p")
+    if [[ -n "$c" ]] && ! corpus_chosen "$c"; then continue; fi
     ACTIVE_PHASES+=("$p")
   done
 }
@@ -888,7 +962,7 @@ main() {
   log "pipeline start: $0 $*"
   if [[ $DRY_RUN -eq 1 ]]; then log "DRY RUN: commands are printed, not executed"; fi
   log "repository $REPO_ROOT at $(git rev-parse --short HEAD 2>/dev/null || echo unknown) with $(git status --porcelain 2>/dev/null | wc -l | tr -d ' ') uncommitted change(s)"
-  log "corpus: $CORPUS ($DETECTOR_JOB, $LINKER_JOB)"
+  log "corpora: ${CORPORA[*]}"
   log "phases to run: ${ACTIVE_PHASES[*]}"
   run_phases
 }

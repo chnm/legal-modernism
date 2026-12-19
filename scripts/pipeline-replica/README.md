@@ -110,10 +110,14 @@ On 2026-12-01 the real database scored 46.6% recall and 92.5% precision on
 
 ## The stub registry
 
-`db/stub_cases.sql` can be run on the replica, but the replica holds the
-citations of a few thousand pages, so the registry it builds is a small part
-of the real one. Copy `legalhist.stub_cases` aside first and put it back
-after, without `TRUNCATE ... CASCADE`, which would empty `llm_links` too.
+The linker writes `legalhist.stub_cases` as it links (issue #533), so a run on
+the replica adds the stubs of the replica's own citations to the copy of the
+real registry it was loaded with; that changes nothing a score reads.
+`db/stub_cases.sql` can be run on the replica too, but there it prunes nearly
+the whole registry, because the replica holds the citations of a few thousand
+pages and a stub nothing links to is what it deletes. Copy
+`legalhist.stub_cases` aside first and put it back after, without
+`TRUNCATE ... CASCADE`, which would empty `llm_links` too.
 
 ## Other queries kept here
 
