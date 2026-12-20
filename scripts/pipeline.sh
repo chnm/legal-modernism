@@ -8,7 +8,8 @@
 #   preflight           check tools, database, ssh, and the queue; ask once
 #   migrate             make db-up, when migrations are pending
 #   sync                make sync-hopper: build the linux binaries, rsync them
-#                       and the slurm scripts to hopper
+#                       and the slurm scripts to hopper, in every run that
+#                       submits a job
 #   truncate-citations  TRUNCATE each corpus's citations_unlinked CASCADE
 #   detect-moml         sbatch cite-detector-moml on hopper and wait (~55m,
 #                       about 50 of them scanning on 24 CPUs)
@@ -25,6 +26,12 @@
 # runs are made: --from truncate-links relinks both corpora after a whitelist
 # or linker change, and --from link-moml links whatever is new. --corpus moml
 # or --corpus cap leaves the other corpus's tables and jobs alone.
+#
+# The jobs always run the programs of this checkout. sync runs in every run
+# that submits a job, wherever --from starts it (issue #548): it costs seconds
+# and sends nothing when nothing changed, and without it a relink after a
+# linker change ran the binaries the last full run had left on hopper, every
+# phase reporting ok. --skip-sync is for the run that means to use those.
 #
 # Each corpus is linked once. The linker makes the stub case for a citation
 # whose reporter no source holds as it links (issue #533), so there is no
@@ -149,7 +156,8 @@ corpus_setting() {  # corpus_setting moml|cap KEY
 
 # Every phase, in order. A phase named for a corpus (detect-cap, link-moml)
 # runs only when that corpus is chosen; the truncates act on the chosen
-# corpora. preflight and migrate run in every run, whatever --from says.
+# corpora. preflight and migrate run in every run, whatever --from says, and
+# so does sync when the run has a detector or a linker to submit.
 PHASES=(preflight migrate sync truncate-citations detect-moml detect-cap truncate-links link-moml link-cap stubs maintenance)
 ALWAYS_PHASES=(preflight migrate)
 
@@ -275,11 +283,13 @@ print_summary() {
 resume_cmd() {
   local cmd="./scripts/pipeline.sh"
   if [[ "$CORPUS" != all ]]; then cmd="$cmd --corpus $CORPUS"; fi
-  # preflight and migrate run in every run, so a failure in one of them is
-  # resumed with whatever --from and --job this run was given.
+  # preflight, migrate and sync run whatever --from says, so a failure in one
+  # of them is resumed with whatever --from and --job this run was given.
+  # --from sync would truncate and detect again after a failed sync in a run
+  # that had only meant to relink.
   local from="$CURRENT_PHASE" job="$CURRENT_JOB_ID"
   case "$CURRENT_PHASE" in
-    ""|preflight|migrate) from="$FROM"; job="$JOB_ATTACH" ;;
+    ""|preflight|migrate|sync) from="$FROM"; job="$JOB_ATTACH" ;;
   esac
   if [[ -n "$from" ]]; then
     cmd="$cmd --from $from"
@@ -726,7 +736,9 @@ phase() {  # phase NAME FUNC [ARG]
   local name="$1" fn="$2" arg="${3:-}" secs
   if ! phase_active "$name"; then
     if [[ "$name" == sync && $SKIP_SYNC -eq 1 ]]; then
-      log "--- $name skipped (--skip-sync)"
+      log "--- $name skipped (--skip-sync): the jobs run whatever programs are on $HOPPER"
+    elif [[ "$name" == sync ]]; then
+      log "--- $name skipped (this run submits no job)"
     elif [[ -n "$(phase_corpus "$name")" ]] && ! corpus_chosen "$(phase_corpus "$name")"; then
       log "--- $name skipped (--corpus $CORPUS)"
     else
@@ -847,11 +859,13 @@ anything.
 
 options
   --corpus NAME   which corpus to detect and link: all (the default), moml or cap
-  --from PHASE    start at PHASE; earlier phases are skipped (preflight always
-                  runs, and migrate whenever migrations are pending)
+  --from PHASE    start at PHASE; earlier phases are skipped, except that
+                  preflight always runs, migrate whenever migrations are
+                  pending, and sync whenever the run submits a job
   --job ID        with --from detect-moml, detect-cap, link-moml or link-cap:
                   attach to Slurm job ID instead of submitting a new one
-  --skip-sync     do not run make sync-hopper
+  --skip-sync     do not run make sync-hopper: the jobs run the programs
+                  already on $HOPPER, whatever this checkout holds
   --dry-run       print every local and remote command; execute nothing, write nothing
   --yes, -y       skip the confirmation that guards the migrations and the
                   TRUNCATE statements
@@ -887,7 +901,8 @@ usage_error() {
 }
 
 parse_args() {
-  local p c found
+  local p c found submits_job=0
+  local later=()
   while [[ $# -gt 0 ]]; do
     case "$1" in
       --corpus)
@@ -940,20 +955,34 @@ parse_args() {
   fi
   if [[ ! "$POLL" =~ ^[0-9]+$ || $POLL -lt 5 ]]; then usage_error "--poll needs a whole number of seconds, at least 5"; fi
 
-  # The phases this run executes: everything from --from on, minus sync under
-  # --skip-sync and the phases of a corpus that was not chosen. preflight and
-  # migrate always run; migrate does nothing when no migration is pending.
-  ACTIVE_PHASES=("${ALWAYS_PHASES[@]}")
+  # The phases this run executes: everything from --from on, minus the phases
+  # of a corpus that was not chosen. preflight and migrate always run; migrate
+  # does nothing when no migration is pending. sync runs whenever a phase of a
+  # corpus does, since each of those submits a job (or attaches to one, and
+  # the phases after it submit theirs), unless --skip-sync says not to: the
+  # programs on hopper are then the ones of this checkout, wherever --from
+  # starts the run (issue #548).
   found=0
   if [[ -z "$FROM" ]]; then found=1; fi
   for p in "${PHASES[@]}"; do
     if [[ "$p" == "$FROM" ]]; then found=1; fi
-    if [[ $found -eq 0 ]] || phase_active "$p"; then continue; fi
-    if [[ "$p" == sync && $SKIP_SYNC -eq 1 ]]; then continue; fi
+    case "$p" in
+      preflight|migrate|sync) continue ;;
+    esac
+    if [[ $found -eq 0 ]]; then continue; fi
     c=$(phase_corpus "$p")
-    if [[ -n "$c" ]] && ! corpus_chosen "$c"; then continue; fi
-    ACTIVE_PHASES+=("$p")
+    if [[ -n "$c" ]]; then
+      if ! corpus_chosen "$c"; then continue; fi
+      submits_job=1
+    fi
+    later+=("$p")
   done
+  ACTIVE_PHASES=("${ALWAYS_PHASES[@]}")
+  if [[ $submits_job -eq 1 && $SKIP_SYNC -eq 0 ]]; then ACTIVE_PHASES+=(sync); fi
+  # maintenance is the last phase and belongs to no corpus, so later is never
+  # empty; the test is for bash 3.2, where expanding an empty array is an
+  # error under set -u.
+  if [[ ${#later[@]} -gt 0 ]]; then ACTIVE_PHASES+=("${later[@]}"); fi
 }
 
 main() {

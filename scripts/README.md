@@ -93,7 +93,7 @@ one run covers both.
 |---|---|---|---|
 | `preflight` | Checks tools, database, ssh, hopper's environment, and the queue; lists the pending migrations and the truncates and asks once | local and hopper | seconds |
 | `migrate` | `make db-up`, when migrations are pending; it also dumps `db/schema.sql` | local dbmate | seconds, or as long as the migrations take |
-| `sync` | `make sync-hopper`: build the linux binaries, rsync them and `slurm/` to hopper | local | a minute |
+| `sync` | `make sync-hopper`: build the linux binaries, rsync them and `slurm/` to hopper, in every run that submits a job | local | under a minute |
 | `truncate-citations` | `TRUNCATE moml_citations.citations_unlinked CASCADE` and `TRUNCATE opinion_citations.citations_unlinked CASCADE`, which also empty each `citation_links` | local psql | seconds |
 | `detect-moml` | `sbatch` `cite-detector-moml`, wait, fetch its log | hopper | about 55 minutes, 50 of them scanning, on 24 CPUs of a normal-partition node, sized to start on a partly used node (19 minutes of scanning on 64 CPUs, which queued for hours on 2026-10-23) |
 | `detect-cap` | `sbatch` `cite-detector-cap`, wait, fetch its log | hopper | about nine minutes of scanning on 24 CPUs of a normal-partition node (3m10s on 64 CPUs on 2026-09-26) |
@@ -103,7 +103,14 @@ one run covers both.
 | `stubs` | `make db-stubs`: count each stub's citations across both corpora and take the links to a stub cited fewer than five times back to `no_match` | local psql | a few minutes |
 | `maintenance` | `make db-maintenance`: vacuum the churned tables of both corpora, refresh the materialized views that read them (`make db-maintenance-all` adds the views over static source data) | local psql | a few minutes |
 
-`preflight` and `migrate` run in every run. `--from PHASE` starts at a later
+`preflight` and `migrate` run in every run, and so does `sync` in every run
+that submits a job, wherever `--from` starts it (issue #548): the jobs always
+run the programs of the checkout the script is run from. `make sync-hopper`
+sends nothing when nothing changed, and without it `--from truncate-links`
+after a linker change relinked with the binaries the last full run had left
+on hopper, every phase reporting `ok`. A run of `stubs` or `maintenance`
+alone submits nothing and does not sync, and `--skip-sync` is for the run
+that means to use what is on hopper. `--from PHASE` starts at a later
 phase, and `--corpus moml` or `--corpus cap` leaves the other corpus alone:
 its detector and linker are skipped and its tables are not truncated.
 `stubs` and `maintenance` are the same whatever the corpus, since they read
@@ -189,11 +196,13 @@ On hopper:
 
 ```
 --corpus NAME   which corpus to detect and link: all (the default), moml or cap
---from PHASE    start at PHASE; earlier phases are skipped (preflight always
-                runs, and migrate whenever migrations are pending)
+--from PHASE    start at PHASE; earlier phases are skipped, except that
+                preflight always runs, migrate whenever migrations are
+                pending, and sync whenever the run submits a job
 --job ID        with --from detect-moml, detect-cap, link-moml or link-cap:
                 attach to Slurm job ID instead of submitting a new one
---skip-sync     do not run make sync-hopper
+--skip-sync     do not run make sync-hopper: the jobs run the programs
+                already on hopper, whatever this checkout holds
 --dry-run       print every local and remote command; execute nothing, write nothing
 --yes, -y       skip the confirmation that guards the migrations and the
                 TRUNCATE statements
